@@ -61,7 +61,7 @@ Cette approche a une limite. Une représentation suffisante pour reconstruire un
 
 ## Des enregistrements à la simulation
 
-Une séquence contient T + 1 images et T commandes. La commande t fait passer de l'image t à l'image t + 1. Pour Pong, elle regroupe les touches des deux raquettes. Les coordonnées, vitesses, scores et récompenses ne sont jamais fournis au modèle.
+Une séquence contient T + 1 images et T commandes. La commande t fait passer de l'image t à l'image t + 1. Pour le jeu de raquettes, elle regroupe les touches des deux joueurs. Le score apparaît uniquement dans les pixels. Le modèle doit le prédire avec le reste de l'image, sans accès aux coordonnées, vitesses ou récompenses.
 
 On sépare les parties avant de construire les fenêtres. Pour Pong, on mélange des commandes aléatoires maintenues plusieurs pas et des contrôleurs avec des retards variés pour obtenir aussi des échanges longs.
 
@@ -79,9 +79,38 @@ uv run flake8 .
 
 `load_config()` lit [pipeline.toml](pipeline.toml) même si le script est lancé depuis un autre répertoire. La fonction vérifie le jeu sélectionné, la longueur de l'historique et les proportions des trois ensembles de données.
 
-Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environments/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. La section `[games.pong]` fournit les paramètres spécifiques à Pong. Un jeu sans paramètres peut se passer de section. Le dossier de Pong est pour l'instant réservé à son implémentation future.
+Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environments/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. Un jeu sans paramètres peut se passer de section.
 
 La commande `uv run pytest` utilise le mode compact par défaut. Chaque point représente un succès et chaque `F` un échec. Les détails des échecs restent visibles. GitHub Actions lance Flake8 et pytest sur les PR vers `main` et les envois sur cette branche.
+
+## Jouer à Traverse
+
+Depuis la racine du dépôt, garder `game = "pong"` dans `[experiment]` et lancer le jeu à deux.
+
+```bash
+uv sync --locked
+uv run python -m scripts.play
+```
+
+Le match commence à l'ouverture de la fenêtre. Z et S déplacent la raquette gauche, les flèches haut et bas déplacent celle de droite. Deux directions opposées immobilisent la raquette. Une frappe sur une extrémité oriente le retour vers cette extrémité. Au centre, la balle garde sa direction verticale.
+
+La graine détermine le côté du premier service. Après chaque point, une barre apparaît en haut de l'image du joueur qui marque et la balle repart du centre vers lui. Le premier à trois points gagne. Le score final reste affiché jusqu'à la fermeture de la fenêtre.
+
+Dans `[games.pong]`, `points_to_win` fixe le seuil de victoire. À 10 FPS, chaque pas dure 100 ms à l'écran. Chaque raquette avance au maximum d'un pixel par pas. La balle se déplace d'un pixel sur chaque axe. Modifier `fps` change le rythme sans changer le calcul d'une transition. Le paramètre `scale` agrandit la fenêtre sans modifier la résolution du tenseur.
+
+### Simuler sans fenêtre
+
+```python
+from environments.pong.game import Pong
+from utils.config import load_config
+
+game = Pong(load_config())
+history = game.reset(seed=42)
+image, done = game.step(["z", "down"])
+inputs = game.encode_inputs(["z", "down"])
+```
+
+Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est répétée dans l'historique sans avancer le jeu. Les 6 premières lignes des 48 pixels de hauteur contiennent le score. Seul le dernier point du match donne `done = True`.
 
 ## Interface des jeux
 
@@ -110,11 +139,11 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 |---|---|
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
-| `scripts/` | Points d'entrée. Les futurs lanceurs `play.py` et `collect.py` liront `experiment.game` et délégueront à l'environnement choisi. |
-| `environments/` | Chaque jeu regroupera ses règles, sa simulation sans fenêtre et ses propres scripts de jeu et de collecte. |
+| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. |
+| `environments/` | Interface commune, règles de chaque jeu, simulation sans fenêtre et affichage. |
 | `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
 | `data/` | Enregistrements, partitions et latents en cache |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | `tests/` | Tests unitaires et tests du pipeline |
 
-Le dépôt contient le socle Python et la configuration. Les jeux et les modèles sont encore à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+La collecte des données et l'entraînement des modèles restent à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
