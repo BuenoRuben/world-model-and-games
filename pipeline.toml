@@ -8,9 +8,14 @@ results_dir = "results"
 [games.pong]
 width = 64
 height = 48
-pixel_format = "binary"
-players = 2
-actions_per_player = ["up", "idle", "down"]
+fps = 10
+scale = 10
+points_to_win = 3
+score_height = 6
+ball_size = 2
+paddle_width = 2
+paddle_height = 10
+paddle_margin = 2
 
 [collection]
 transitions = 100000
