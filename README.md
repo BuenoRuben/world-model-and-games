@@ -83,6 +83,15 @@ Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `enviro
 
 La commande `uv run pytest` utilise le mode compact par défaut. Chaque point représente un succès et chaque `F` un échec. Les détails des échecs restent visibles. GitHub Actions lance Flake8 et pytest sur les PR vers `main` et les envois sur cette branche.
 
+## Interface des jeux
+
+Chaque jeu implémente [BaseEnvironment](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamics.history_length` reste celle utilisée par le modèle.
+
+- `reset(seed=42)` démarre un match. Le jeu peut appeler `_initial_history()` pour répéter son image initiale sans jouer de transition. Avec deux images de 64 × 48 à un canal, le tenseur a la forme `(2, 1, 48, 64)`.
+- `step(keys)` avance d'une image et renvoie la nouvelle image et un booléen de fin de match. Une liste vide signifie qu'aucune touche n'est pressée.
+- `render()` produit un tenseur PyTorch `uint8` de forme `(canaux, hauteur, largeur)`. Le score fait partie de l'image lorsqu'il est affiché.
+- `encode_inputs(keys)` traduit les touches pour le modèle. Chaque environnement choisit sa représentation.
+
 ## Conserver les paramètres d'une expérience
 
 Au début d'une expérience, le script peut appeler cette fonction une seule fois.
