@@ -1,1 +1,1 @@
-"""Emplacement réservé au premier environnement de jeu."""
+"""Jeu de raquettes Ricochet, en noir et blanc."""
