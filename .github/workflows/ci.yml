@@ -16,4 +16,6 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --python 3.12
       - run: uv run --locked flake8 .
-      - run: uv run --locked pytest
+      - run: xvfb-run -a uv run --locked pytest
+        env:
+          TEST_DISPLAY: "1"
