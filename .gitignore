@@ -1,0 +1,16 @@
+.venv/
+.uv-cache/
+.uv-python/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.env
+/data/*
+!/data/.gitkeep
+/results/*
+!/results/.gitkeep
+*.pt
+*.pth
+*.ckpt
+*.safetensors
