@@ -79,9 +79,44 @@ uv run flake8 .
 
 `load_config()` lit [pipeline.toml](pipeline.toml) même si le script est lancé depuis un autre répertoire. La fonction vérifie le jeu sélectionné, la longueur de l'historique et les proportions des trois ensembles de données.
 
-Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environments/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. La section `[games.pong]` fournit les paramètres spécifiques à Pong. Un jeu sans paramètres peut se passer de section. Le dossier de Pong est pour l'instant réservé à son implémentation future.
+Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environments/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. La section `[games.pong]` fournit les paramètres spécifiques à Pong. Un jeu sans paramètres peut se passer de section.
 
 La commande `uv run pytest` utilise le mode compact par défaut. Chaque point représente un succès et chaque `F` un échec. Les détails des échecs restent visibles. GitHub Actions lance Flake8 et pytest sur les PR vers `main` et les envois sur cette branche.
+
+## Jouer à Ricochet
+
+Dans `pipeline.toml`, `game = "pong"` sélectionne le jeu de raquettes. Depuis la racine du dépôt, avec Tkinter disponible, lancer `uv run python -m scripts.play`.
+
+| Touche | Action |
+|---|---|
+| Z et S | Monter ou descendre à gauche |
+| ↑ et ↓ | Monter ou descendre à droite |
+| Espace | Servir, mettre en pause ou reprendre |
+| Échap | Quitter |
+
+Déplace la raquette au moment du contact pour orienter le retour vers le haut ou le bas. Une balle manquée termine l'échange. Le paramètre `scale` règle le grossissement et `fps` la cadence visée. L'affichage laisse l'image source en 64 × 48 avec seulement des 0 et des 1.
+
+### Enregistrer un échange sans fenêtre
+
+```python
+from environments.pong.game import Rally
+from utils.recording import load_recording, save_recording
+from utils.sequence import Sequence
+
+game = Rally(seed=42)
+frames = [game.frame()]
+actions = []
+while not game.done:
+    actions.append(("up", "down"))
+    frame, done = game.step(actions[-1])
+    frames.append(frame)
+
+sequence = Sequence(game.width, game.height, tuple(frames), tuple(actions))
+save_recording("data/example.zip", sequence)
+assert load_recording("data/example.zip") == sequence
+```
+
+Chaque archive contient `sequence.json` (version, dimensions, canaux et commandes) et `frames.bin` (un octet par canal, pixels rangés ligne par ligne). La sauvegarde refuse d'écraser un fichier existant. Le lecteur fonctionne sans moteur de jeu. La collecte automatique relève de l'issue #3.
 
 ## Conserver les paramètres d'une expérience
 
@@ -101,11 +136,11 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 |---|---|
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
-| `scripts/` | Points d'entrée. Les futurs lanceurs `play.py` et `collect.py` liront `experiment.game` et délégueront à l'environnement choisi. |
-| `environments/` | Chaque jeu regroupera ses règles, sa simulation sans fenêtre et ses propres scripts de jeu et de collecte. |
+| `scripts/` | Points d'entrée. `play.py` délègue au jeu choisi via `experiment.game`. |
+| `environments/` | Règles, simulation sans fenêtre et interface clavier de chaque jeu. |
 | `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
 | `data/` | Enregistrements, partitions et latents en cache |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | `tests/` | Tests unitaires et tests du pipeline |
 
-Le dépôt contient le socle Python et la configuration. Les jeux et les modèles sont encore à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+Le premier environnement est jouable. L'entraînement des modèles est prévu après la collecte des données. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
