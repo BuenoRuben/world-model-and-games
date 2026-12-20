@@ -1,0 +1,35 @@
+# Traverse, environnement `pong`
+
+Le [lanceur](../../scripts/play.py) ouvre le jeu avec `uv run python -m scripts.play` depuis la racine, lorsque `experiment.game` vaut `"pong"`. Les valeurs ci-dessous correspondent aux réglages de référence de [pipeline.toml](../../pipeline.toml).
+
+## Du clavier à l'image
+
+[play.py](play.py) mémorise les touches maintenues et les pressions brèves entre deux images. À 10 FPS, un pas dure environ 100 ms à l'écran. Hors écran, le moteur avance uniquement quand on appelle `step`.
+
+[controls.py](controls.py) encode Z, S, haut, bas dans cet ordre. Z et S ensemble donnent `[1, 1, 0, 0]` et immobilisent la raquette gauche. On conserve ainsi l'information sur les touches pressées même lorsque leurs effets s'annulent.
+
+[game.py](game.py) déplace les raquettes, fait avancer la balle, met à jour le score puis demande à [render.py](render.py) de produire une nouvelle image. Le modèle reçoit le score à travers les pixels uniquement.
+
+## Repères dans l'image
+
+Les coordonnées commencent à zéro. Le coin supérieur gauche d'un objet définit sa position. La colonne x augmente vers la droite et la ligne y vers le bas.
+
+| Zone | Coordonnées de référence |
+|---|---|
+| Image de 64 × 48 | Colonnes 0 à 63, lignes 0 à 47 |
+| Score | Lignes 0 à 5. Chaque barre blanche occupe les lignes 1 à 4. |
+| Terrain | Lignes 6 à 47 |
+| Raquettes au départ | Lignes 22 à 31, colonnes 2 et 3 à gauche, 60 et 61 à droite |
+| Balle au service | Colonnes 31 et 32, lignes 26 et 27 |
+
+## Pourquoi la zone de contact compte
+
+[physics.py](physics.py) calcule d'abord le déplacement vertical. Au contact, la direction horizontale s'inverse. Si le centre de la balle tombe dans le tiers central de la raquette, elle conserve sa direction verticale. Le tiers supérieur oriente le retour vers le haut et le tiers inférieur vers le bas.
+
+Dans le [test du contact central](../../tests/environments/pong/test_physics.py), la balle descend de la ligne 25 à la ligne 26. Elle couvre alors les lignes 26 et 27, les deux lignes centrales d'une raquette qui va de 22 à 31. Une balle arrivant vers le bas et la gauche repart vers le bas et la droite.
+
+Une seule ligne de recouvrement suffit. Une balle occupant les lignes 21 et 22 touche le haut de cette raquette. Sur les lignes 20 et 21, elle la manque.
+
+## Point et fin de match
+
+La graine détermine le côté du premier service. Après un point, le score apparaît sur l'image renvoyée par ce même pas et la balle repart du centre vers le joueur qui vient de marquer. Au dernier point, elle reste à sa position finale. Seul ce dernier point termine l'épisode. Appeler `reset()` pour démarrer un nouveau match.

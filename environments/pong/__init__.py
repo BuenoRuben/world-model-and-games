@@ -1,1 +1,1 @@
-"""Emplacement réservé au premier environnement de jeu."""
+"""Environnement de raquettes en noir et blanc."""

@@ -1,0 +1,25 @@
+# Lire et lancer les tests
+
+Depuis la racine du dépôt, après `uv sync --locked`, choisir la portée de la vérification.
+
+| Commande | Ce qu'elle vérifie |
+|---|---|
+| `uv run pytest` | Toute la suite |
+| `uv run pytest tests/environments/test_render_contract.py` | Format des images de chaque jeu |
+| `uv run pytest tests/environments/pong` | Rendu, commandes, collisions et matchs du jeu de raquettes |
+
+Ajouter `-v` pour voir les noms de cas. Par défaut, un point représente un succès et un F, un échec.
+
+## Pourquoi deux contrôles du format par jeu ?
+
+Une image peut être correcte au premier affichage et perdre une dimension après une commande. [Les tests communs](environments/test_render_contract.py) examinent séparément `render()` après initialisation et l'image renvoyée par `step([])`. Rappeler `render()` dans le second test pourrait masquer un défaut de la valeur renvoyée par `step`.
+
+Chaque image doit être un tenseur `uint8` de forme `(channels, height, width)`. Ses valeurs doivent rester dans la plage déclarée par le jeu. Une image toute noire peut être valide. Le nombre d'objets visibles relève des scénarios propres à chaque jeu.
+
+## Comment pytest trouve les jeux
+
+[available_games()](../utils/config.py) énumère les environnements lors de la collecte des tests. Pour chaque nom, pytest charge `tests.environments.<nom>.factory` et appelle `make_game()` pour créer une instance neuve par cas. Un jeu sans fabrique provoque une erreur explicite. Sans jeu, ce module ne déclare aucun test.
+
+Pour le [jeu de raquettes](../environments/pong/README.md), [config.toml](environments/pong/config.toml) fixe les dimensions, le score cible et la graine. [factory.py](environments/pong/factory.py) lit cette configuration à chaque création de match. Les scénarios restent reproductibles même si le joueur modifie `pipeline.toml`. [conftest.py](environments/pong/conftest.py) expose cette même fabrique aux tests qui demandent le paramètre `game`.
+
+Les tests de [configuration](test_config.py) vérifient séparément le chargement du TOML. Les tests de [la classe abstraite](test_base.py) utilisent un jeu fictif pour vérifier la construction de l'historique.

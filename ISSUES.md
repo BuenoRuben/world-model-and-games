@@ -12,15 +12,17 @@ Chaque section propose une issue GitHub. Les sous-tâches peuvent devenir des PR
 
 ## 2. Premier jeu et interface commune
 
-- [ ] 2.1 Définir le format d'une séquence avec T + 1 images et T commandes, indépendant du jeu.
-- [ ] 2.2 Prévoir un lecteur d'enregistrements sans dépendance au simulateur.
-- [ ] 2.3 Produire des échanges de raquettes reproductibles hors écran en 64 × 48 binaire.
-- [ ] 2.4 Tester collisions, limites, remise en jeu et reproductibilité.
-- [ ] 2.5 Ajouter une vue agrandie et les commandes clavier pour les deux joueurs.
+Les tâches 2.1 et 2.2 sur les enregistrements ont été transférées à [l'issue #3](https://github.com/BuenoRuben/world-model-and-games/issues/3).
+
+- [x] Définir l'interface visuelle commune et tester les images après initialisation et après une commande.
+- [x] 2.3 Produire des matchs reproductibles hors écran en 64 × 48 binaire, score compris.
+- [x] 2.4 Tester collisions, limites, remise en jeu et reproductibilité.
+- [x] 2.5 Ajouter une vue agrandie et les commandes clavier pour les deux joueurs.
 
 ## 3. Collecte et préparation des données
 
-- [ ] 3.1 Enregistrer un échange manuel et vérifier visuellement la synchronisation image/commande.
+- [ ] Définir un format commun de T + 1 images et T commandes, avec un lecteur indépendant du simulateur.
+- [ ] 3.1 Enregistrer un match manuel et vérifier visuellement la synchronisation image/commande.
 - [ ] 3.2 Générer des échanges avec actions aléatoires et contrôleurs retardés.
 - [ ] 3.3 Inspecter les durées, commandes et contacts avant de passer à 100 000 transitions.
 - [ ] 3.4 Répartir les parties par graine entre entraînement, validation et test (80/10/10).
