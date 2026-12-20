@@ -1,0 +1,52 @@
+# Proposed defaults for the first experiment
+[experiment]
+game = "pong"
+seed = 42
+data_dir = "data"
+results_dir = "results"
+
+[games.pong]
+width = 64
+height = 48
+pixel_format = "binary"
+players = 2
+actions_per_player = ["up", "idle", "down"]
+
+[collection]
+transitions = 100000
+random_episode_fraction = 0.5
+
+[dataset]
+train_fraction = 0.8
+validation_fraction = 0.1
+test_fraction = 0.1
+
+[autoencoder]
+architecture = "conv"
+latent_channels = 8
+loss = "binary_cross_entropy"
+learning_rate = 0.001
+batch_size = 64
+epochs = 20
+
+[dynamics]
+architecture = "conv"
+history_length = 2
+action_embedding_dim = 8
+loss = "mse"
+learning_rate = 0.001
+batch_size = 64
+epochs = 20
+
+[dynamics.conv]
+hidden_channels = 64
+
+[dynamics.transformer]
+embedding_dim = 128
+layers = 2
+heads = 4
+
+[evaluation]
+horizons = [1, 5, 15, 30]
+history_lengths = [1, 2, 4]
+training_fractions = [0.1, 0.3, 1.0]

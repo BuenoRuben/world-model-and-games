@@ -1,1 +1,105 @@
 # World Model and Games
+
+L'objectif est d'apprendre à simuler un jeu à partir de parties enregistrées. On fournit quelques images pour démarrer, puis les commandes du joueur. À chaque pas, le modèle produit l'image suivante. Une fois la partie lancée, le jeu d'origine peut rester éteint.
+
+Le même code doit pouvoir s'entraîner sur différents jeux. Pour ajouter un jeu, on décrit le format de ses images et de ses commandes et on fournit des enregistrements synchronisés. On commence par entraîner un modèle par jeu. La généralisation à un jeu jamais vu reste une question ouverte.
+
+## Pourquoi commencer par Pong ?
+
+L'idée vient d'Oasis et de Minecraft. Dans [Projet-World-Model](https://github.com/BuenoRuben/Projet-World-Model), je suis parti de CarRacing-v3, avec des images RGB de 96 × 96 pixels et des pistes générées à chaque partie. Je soupçonne que j'avais trop peu de données et un réseau trop petit pour cette tâche. Augmenter sa capacité aurait aussi rallongé l'entraînement.
+
+Pour la première expérience, on réduit le problème à deux raquettes et une balle sur une image binaire de 64 × 48 pixels. On pourra observer précisément quand le modèle perd la balle, rate un rebond ou cesse de répondre aux commandes.
+
+## Deux apprentissages séparés
+
+Cette démarche s'inspire de [*World Models* de David Ha et Jürgen Schmidhuber (2018)](https://worldmodels.github.io/). Les auteurs entraînent d'abord un autoencodeur variationnel pour compresser chaque image. Ils utilisent ensuite ces représentations et les actions enregistrées pour entraîner un réseau récurrent à prédire la distribution des représentations futures.
+
+On reprend cette séparation avec des modèles plus simples. L'autoencodeur décrit ce qui est visible à un instant donné. Le modèle de dynamique apprend comment cette représentation évolue au fil des images et sous l'effet des commandes.
+
+### 1. Représenter une image
+
+```text
+image t → encodeur → z_t → décodeur → reconstruction de l'image t
+```
+
+On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on commence avec un autoencodeur convolutif déterministe et une perte binaire par pixel. Avant de figer les poids, on vérifie sur des parties inédites que la balle reste visible, y compris au contact d'une raquette. Le fond noir domine suffisamment l'image pour masquer cette erreur dans une moyenne.
+
+### 2. Prédire la prochaine représentation
+
+```text
+images t-1 et t → encodeur appliqué à chaque image → deux représentations
+commandes t-1 et t → projection → commandes projetées
+représentations et commandes projetées → dynamique → prédiction de z_{t+1}
+prédiction de z_{t+1} → décodeur → image t+1
+```
+
+On fige l'autoencodeur et on entraîne la projection des commandes et la dynamique. La cible est l'encodage de la vraie image suivante. On peut préparer les latents une seule fois pour comparer plusieurs modèles de dynamique.
+
+Deux positions successives donnent une indication sur la direction de la balle. Pour commencer, on concatène les grilles latentes dans l'ordre temporel avec les commandes projetées, puis on applique un petit réseau convolutif. Le paramètre `history_length` règle la longueur de l'historique. Une nouvelle longueur implique de réentraîner ce réseau.
+
+### À quel moment combiner les deux images ?
+
+On testera aussi un encodeur qui reçoit les deux images ensemble, la plus ancienne dans le premier canal et la plus récente dans le second. Une seule représentation devra permettre de reconstruire les deux images dans l'ordre. L'encodeur pourra ainsi apprendre à représenter le déplacement de la balle dès la compression.
+
+Pour cette variante, la dynamique apprend à passer de la paire (t-1, t) à la paire (t, t+1). Seule l'image t+1 est affichée. On comparera les deux approches à taille totale de représentation égale, en regardant notamment si la balle repart dans la bonne direction après un rebond.
+
+Le Transformer causal viendra ensuite, avec les mêmes données, le même autoencodeur et le même historique. On pourra alors mesurer ce qu'apporte l'attention et ce qu'apporte simplement un historique plus long.
+
+### Pourquoi figer l'autoencodeur ?
+
+Si la balle disparaît après un rebond, on peut d'abord encoder puis décoder la vraie image qui suit le contact. Si la balle manque déjà dans cette reconstruction, on sait qu'il faut examiner l'autoencodeur. Si elle est bien visible, on peut comparer la représentation prédite à celle de la vraie image pour comprendre où la trajectoire dévie.
+
+Les poids figés permettent aussi de réutiliser les mêmes représentations pour chaque expérience. On économise le calcul de l'encodage à chaque époque et on compare les deux modèles de dynamique sur des entrées identiques.
+
+Cette approche a une limite. Une représentation suffisante pour reconstruire une image peut perdre une information utile pour prédire la suite. Par exemple, si deux positions très proches de la balle donnent presque le même encodage, le modèle risque de mal estimer sa vitesse à partir des deux images. Si on observe ce problème, on pourra tester un ajustement conjoint de l'encodeur, de la dynamique et du décodeur, puis mesurer son effet sur plusieurs pas de simulation.
+
+## Des enregistrements à la simulation
+
+Une séquence contient T + 1 images et T commandes. La commande t fait passer de l'image t à l'image t + 1. Pour Pong, elle regroupe les touches des deux raquettes. Les coordonnées, vitesses, scores et récompenses ne sont jamais fournis au modèle.
+
+On sépare les parties avant de construire les fenêtres. Pour Pong, on mélange des commandes aléatoires maintenues plusieurs pas et des contrôleurs avec des retards variés pour obtenir aussi des échanges longs.
+
+Après l'amorce, chaque latent prédit rejoint l'historique et le décodeur affiche l'image. On rejoue les commandes enregistrées sans fournir de nouvelle image réelle. On compare cette simulation à la copie de la dernière image et on mesure séparément les erreurs de reconstruction et de prédiction.
+
+## Préparer le projet
+
+Avec Python 3.12 et uv, exécuter ces commandes à la racine du dépôt.
+
+```bash
+uv sync --locked
+uv run python -c "from utils.config import load_config; print(load_config()['experiment'])"
+uv run flake8 .
+```
+
+`load_config()` lit [pipeline.toml](pipeline.toml) même si le script est lancé depuis un autre répertoire. La fonction vérifie le jeu sélectionné, la longueur de l'historique et les proportions des trois ensembles de données.
+
+Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environments/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. La section `[games.pong]` fournit les paramètres spécifiques à Pong. Un jeu sans paramètres peut se passer de section. Le dossier de Pong est pour l'instant réservé à son implémentation future.
+
+La commande `uv run pytest` utilise le mode compact par défaut. Chaque point représente un succès et chaque `F` un échec. Les détails des échecs restent visibles. GitHub Actions lance Flake8 et pytest sur les PR vers `main` et les envois sur cette branche.
+
+## Conserver les paramètres d'une expérience
+
+Au début d'une expérience, le script peut appeler cette fonction une seule fois.
+
+```python
+from utils.experiment import start_experiment
+
+config, run_dir = start_experiment()
+```
+
+Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dans `run_dir`. Chaque lancement crée un dossier distinct sous `experiment.results_dir`, relatif au fichier TOML. Il contient une copie exacte de la configuration et un fichier `metadata.json` avec la date UTC, la graine et le commit Git (`null` si indisponible). Les modifications locales non commitées ne sont pas archivées. Chaque script reste responsable d'appliquer la graine à ses générateurs aléatoires.
+
+## Organisation du projet
+
+| Chemin | Rôle |
+|---|---|
+| `pipeline.toml` | Paramètres des expériences, regroupés par étape |
+| `pyproject.toml` | Dépendances et outils de développement |
+| `scripts/` | Points d'entrée. Les futurs lanceurs `play.py` et `collect.py` liront `experiment.game` et délégueront à l'environnement choisi. |
+| `environments/` | Chaque jeu regroupera ses règles, sa simulation sans fenêtre et ses propres scripts de jeu et de collecte. |
+| `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
+| `data/` | Enregistrements, partitions et latents en cache |
+| `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
+| `tests/` | Tests unitaires et tests du pipeline |
+
+Le dépôt contient le socle Python et la configuration. Les jeux et les modèles sont encore à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
