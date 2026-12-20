@@ -140,10 +140,10 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
 | `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. |
-| `environments/` | Interface commune, règles de chaque jeu, simulation sans fenêtre et affichage. |
+| [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
 | `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
 | `data/` | Enregistrements, partitions et latents en cache |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
-| `tests/` | Tests unitaires et tests du pipeline |
+| [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
 La collecte des données et l'entraînement des modèles restent à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
