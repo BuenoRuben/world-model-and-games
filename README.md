@@ -1,14 +1,20 @@
 # World Model and Games
 
-L'objectif est d'apprendre à simuler un jeu à partir de parties enregistrées. On fournit quelques images pour démarrer, puis les commandes du joueur. À chaque pas, le modèle produit l'image suivante. Une fois la partie lancée, le jeu d'origine peut rester éteint.
+## Pourquoi simuler des jeux avec un modèle du monde ?
+
+C’est en découvrant Oasis, inspiré de Minecraft, que j’ai eu envie de tenter l’expérience. Peut-on apprendre à simuler un jeu à partir des seules images et commandes de parties enregistrées ? L’intérêt d’un jeu, c’est qu’on peut tester le modèle en jouant directement dans ses prédictions.
+
+On fournit quelques images pour démarrer, puis les commandes du joueur. À chaque pas, le modèle produit l'image suivante. Une fois la partie lancée, le jeu d'origine peut rester éteint.
 
 Le même code doit pouvoir s'entraîner sur différents jeux. Pour ajouter un jeu, on décrit le format de ses images et de ses commandes et on fournit des enregistrements synchronisés. On commence par entraîner un modèle par jeu. La généralisation à un jeu jamais vu reste une question ouverte.
 
 ## Pourquoi commencer par Pong ?
 
-L'idée vient d'Oasis et de Minecraft. Dans [Projet-World-Model](https://github.com/BuenoRuben/Projet-World-Model), je suis parti de CarRacing-v3, avec des images RGB de 96 × 96 pixels et des pistes générées à chaque partie. Je soupçonne que j'avais trop peu de données et un réseau trop petit pour cette tâche. Augmenter sa capacité aurait aussi rallongé l'entraînement.
+J’ai choisi Pong pour sa simplicité. Deux raquettes et une balle suffisent pour tester si le modèle suit le mouvement, prédit les rebonds et répond aux commandes.
 
-Pour la première expérience, on réduit le problème à deux raquettes et une balle sur une image binaire de 64 × 48 pixels. On pourra observer précisément quand le modèle perd la balle, rate un rebond ou cesse de répondre aux commandes.
+Dans [Projet-World-Model](https://github.com/BuenoRuben/Projet-World-Model), je suis parti de CarRacing-v3, avec des images RGB de 96 × 96 pixels et des pistes générées à chaque partie. Je soupçonne que j'avais trop peu de données et un réseau trop petit pour cette tâche. Augmenter sa capacité aurait aussi rallongé l'entraînement.
+
+Avec Pong, une image en noir et blanc de 64 × 48 pixels suffit. On peut repérer à l’œil le moment où la balle disparaît ou repart dans la mauvaise direction.
 
 ## Deux apprentissages séparés
 
