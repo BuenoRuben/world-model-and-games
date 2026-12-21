@@ -27,4 +27,6 @@ Le [premier environnement](pong/README.md) illustre la séparation entre les tou
 
 La [boucle commune](../utils/collection.py) utilise `create_game(settings, seed)` puis construit un seul `Controller(seed, parameters)` du module `controller.py` de l’environnement. Sa méthode `choose_action(game)` lit l’objet du jeu et renvoie toutes les touches du pas. Elle ne modifie pas le jeu. Seul `step` fait avancer la simulation et décide de sa fin.
 
+Définir les réglages du contrôleur dans une classe de données `Parameters` sans argument obligatoire, sérialisable en JSON. Le lanceur sauvegarde ces valeurs dans `collection.json`.
+
 La graine de collecte permet de tirer sans remise une paire de graines par épisode. L’une initialise le jeu et figure dans le NPZ. L’autre pilote les choix du contrôleur. Son tirage reste indépendant de la durée des épisodes précédents. Un nouveau contrôleur est créé à chaque épisode.

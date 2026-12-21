@@ -9,6 +9,16 @@ from .controls import KEY_ORDER
 from .game import Pong
 
 
+def _extra_keys() -> tuple[str, ...]:
+    """Recenser les touches nommées comme au clavier, en éliminant les alias."""
+    names = {pygame.key.name(code) for name, code in vars(pygame).items()
+             if name.startswith("K_")}
+    return tuple(sorted(names.difference(KEY_ORDER, {""})))
+
+
+EXTRA_KEYS = _extra_keys()
+
+
 @dataclass(frozen=True)
 class Parameters:
     """Réglages propres à Pong, appliqués à chaque nouvelle commande."""
@@ -19,6 +29,7 @@ class Parameters:
     away_if_not_toward: float = 0.5
     both_if_stationary: float = 0.5
     extra_key_probability: float = 0.005
+    extra_keys: tuple[str, ...] = EXTRA_KEYS
 
     def __post_init__(self):
         """Refuser les intervalles vides et les probabilités hors de [0, 1]."""
@@ -29,16 +40,6 @@ class Parameters:
                       self.both_if_stationary, self.extra_key_probability):
             if type(value) not in (float, int) or not 0 <= value <= 1:
                 raise ValueError("Probabilité attendue entre 0 et 1")
-
-
-def _extra_keys() -> tuple[str, ...]:
-    """Recenser les touches nommées comme au clavier, en éliminant les alias."""
-    names = {pygame.key.name(code) for name, code in vars(pygame).items()
-             if name.startswith("K_")}
-    return tuple(sorted(names.difference(KEY_ORDER, {""})))
-
-
-EXTRA_KEYS = _extra_keys()
 
 
 class Controller:
@@ -73,7 +74,7 @@ class Controller:
             for side, top in enumerate(game.paddles):
                 offset = ball_center - (2 * top + game.rules.paddle_height)
                 keys.extend(self._directions(offset, *KEY_ORDER[2 * side:2 * side + 2]))
-            keys.extend(key for key in EXTRA_KEYS
+            keys.extend(key for key in p.extra_keys
                         if self.random.random() < p.extra_key_probability)
             self.keys = sorted(keys)
         self.remaining -= 1
