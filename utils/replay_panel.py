@@ -8,11 +8,12 @@ class ReplayPanel:
 
     height = 212
 
-    def __init__(self, screen: pygame.Surface):
+    def __init__(self, screen: pygame.Surface, seed: int):
         """Réserver la zone inférieure de la fenêtre."""
         self.screen = screen
         self.top = screen.get_height() - self.height
         self.width = screen.get_width()
+        self.seed = seed
         self.track = pygame.Rect(22, self.top + 16, self.width - 44, 6)
         self.font = pygame.font.SysFont("segoeui", 17)
         self.bold = pygame.font.SysFont("segoeui", 18, bold=True)
@@ -22,6 +23,34 @@ class ReplayPanel:
         self.message = ""
         self.keys = ""
         self.limit = 0
+
+    def _shortcuts(self) -> None:
+        """Distinguer chaque touche de son action et séparer les groupes."""
+        escape = "Fermer"
+        groups = [("←", "Pas précédent"), ("→", "Pas suivant"),
+                  ("Espace", "Lecture / pause"), ("Échap", escape)]
+        y = self.top + 184
+        for i, (key, label) in enumerate(groups):
+            x = 20 + i * (self.width - 20) // 4
+            if i:
+                self.screen.fill("#41516B", (x - 16, y - 12, 1, 24))
+            width = 40 if i < 2 else self.bold.size(key)[0] + 24
+            box = pygame.Rect(x, y - 16, width, 32)
+            pygame.draw.rect(self.screen, "#263650", box, border_radius=6)
+            pygame.draw.rect(self.screen, "#7184A2", box, 1, border_radius=6)
+            if i < 2:
+                direction = -1 if i == 0 else 1
+                tip = box.centerx + direction * 9
+                base = tip - direction * 7
+                pygame.draw.lines(self.screen, "white", False,
+                                  [(base, y - 7), (tip, y), (base, y + 7)], 2)
+                pygame.draw.line(self.screen, "white", (tip, y),
+                                 (tip - direction * 18, y), 2)
+            else:
+                text = self.bold.render(key, True, "white")
+                self.screen.blit(text, text.get_rect(center=box.center))
+            action = self.font.render(label, True, "#D1DAE9")
+            self.screen.blit(action, action.get_rect(midleft=(box.right + 10, y)))
 
     def handle(self, event: pygame.event.Event) -> bool:
         """Suspendre la lecture quand on consulte ou copie la commande affichée."""
@@ -56,6 +85,8 @@ class ReplayPanel:
         pygame.draw.rect(screen, "#425471", self.track, border_radius=3)
         screen.fill(accent, (self.track.x, self.track.y, progress, self.track.height))
         y += 28
+        seed = self.bold.render(f"Graine   {self.seed}", True, white)
+        screen.blit(seed, seed.get_rect(topleft=(285, y + 6)))
         state = "Pause" if paused else "Lecture"
         title = f"{state}    ·    Pas {index + 1} / {len(actions)}"
         screen.blit(self.bold.render(title, True, accent), (20, y + 6))
@@ -74,6 +105,4 @@ class ReplayPanel:
         if self.limit:
             hint += "    ·    Molette pour défiler"
         screen.blit(self.font.render(hint, True, accent), (20, y + 105))
-        help_text = "Gauche / Droite    Pas précédent / suivant       "
-        help_text += "Espace    Lecture / pause       Échap    Fermer"
-        screen.blit(self.font.render(help_text, True, white), (20, y + 145))
+        self._shortcuts()

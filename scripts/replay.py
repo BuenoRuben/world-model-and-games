@@ -31,7 +31,7 @@ def replay(path: Path, fps: int = 10) -> None:
         view = screen.subsurface(
             ((window_width - view_width) // 2, 0, view_width, height * 8)
         )
-        panel = ReplayPanel(screen)
+        panel = ReplayPanel(screen, seed)
         clock = pygame.time.Clock()
         elapsed = 0.0
         index = 0
