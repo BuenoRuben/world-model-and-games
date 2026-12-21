@@ -36,10 +36,10 @@ class Recording:
         if len(frames) != len(self.actions) + 1:
             raise ValueError("Il faut T + 1 images pour T commandes")
 
-    def save(self, directory: Path) -> Path:
+    def save(self, directory: Path, *, filename: str | None = None) -> Path:
         """Écrire un match complet sans sérialisation d'objets Python."""
         directory.mkdir(parents=True, exist_ok=True)
-        path = directory / f"{uuid4().hex}.npz"
+        path = directory / (filename or f"{uuid4().hex}.npz")
         images = {} if self.frames is None else {"frames": self.frames}
         np.savez_compressed(
             path, version=1, game=self.game, settings=json.dumps(self.settings),
@@ -70,7 +70,7 @@ class Recorder:
     def __init__(self, config: dict, initial: np.ndarray):
         """Lire le choix de stockage avant le premier pas."""
         self.experiment = config["experiment"]
-        self.settings = config["games"][self.experiment["game"]]
+        self.settings = config.get("games", {}).get(self.experiment["game"], {})
         save_frames = config.get("recording", {}).get("save_frames", True)
         self.frames = [initial] if save_frames else None
         self.actions = []
@@ -81,7 +81,7 @@ class Recorder:
         if self.frames is not None:
             self.frames.append(pixels)
 
-    def save(self) -> Path:
+    def save(self, path: Path | None = None) -> Path:
         """Écrire le match terminé dans le dossier du jeu."""
         game = self.experiment["game"]
         match = Recording(
@@ -91,6 +91,8 @@ class Recorder:
             actions=self.actions,
             frames=np.stack(self.frames) if self.frames is not None else None,
         )
+        if path is not None:
+            return match.save(path.parent, filename=path.name)
         return match.save(Path(self.experiment["data_dir"]) / game)
 
 
