@@ -11,6 +11,7 @@ height = 48
 fps = 10
 scale = 10
 points_to_win = 3
+max_episode_steps = 3000
 score_height = 6
 ball_size = 2
 paddle_width = 2

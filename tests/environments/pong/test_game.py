@@ -1,5 +1,7 @@
 """Vérifier le déroulement d'un match et son redémarrage."""
 
+from dataclasses import replace
+
 import pytest
 import torch
 
@@ -66,4 +68,19 @@ def test_reset_after_match(game):
     assert not game.done
     assert history.shape == (2, 1, 48, 64)
     assert all(torch.equal(image, game.render()) for image in history)
+    assert not game.step([])[1]
+
+
+def test_match_step_limit(game):
+    """Arrêter le match avant le premier point et réarmer la limite au redémarrage."""
+    game.rules = replace(game.rules, max_episode_steps=5)
+    for _ in range(4):
+        assert not game.step([])[1]
+    frame, done = game.step([])
+    assert done
+    assert game.scores == [0, 0]
+    assert torch.equal(frame, game.render())
+    with pytest.raises(RuntimeError, match="reset"):
+        game.step([])
+    game.reset()
     assert not game.step([])[1]

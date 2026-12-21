@@ -110,7 +110,7 @@ image, done = game.step(["z", "down"])
 inputs = game.encode_inputs(["z", "down"])
 ```
 
-Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est répétée dans l'historique sans avancer le jeu. Les 6 premières lignes des 48 pixels de hauteur contiennent le score. Seul le dernier point du match donne `done = True`.
+Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est répétée dans l'historique sans avancer le jeu. Les 6 premières lignes des 48 pixels de hauteur contiennent le score. Le match se termine (`done = True`) au point gagnant ou après `max_episode_steps` pas (3 000 par défaut).
 
 ## Interface des jeux
 
