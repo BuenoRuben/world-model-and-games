@@ -17,6 +17,8 @@ class ReplayPanel:
         self.fps = fps
         self.slower = pygame.Rect(self.width - 200, self.top + 44, 36, 34)
         self.faster = pygame.Rect(self.width - 56, self.top + 44, 36, 34)
+        self.speed_box = pygame.Rect(self.width - 158, self.top + 44, 96, 34)
+        self.draft: str | None = None
         self.dragging = False
         self.track = pygame.Rect(22, self.top + 16, self.width - 44, 6)
         self.font = pygame.font.SysFont("segoeui", 17)
@@ -30,8 +32,28 @@ class ReplayPanel:
 
     def change_speed(self, event: pygame.event.Event) -> bool:
         """Modifier la cadence sans interrompre la lecture ni changer de pas."""
+        if event.type == pygame.WINDOWFOCUSLOST:
+            self.draft = None
+        if self.draft is not None:
+            if event.type == pygame.TEXTINPUT:
+                for digit in event.text:
+                    if digit in "0123456789" and len(self.draft) < 4:
+                        self.draft += digit
+                return True
+            if event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    self._commit_speed()
+                elif event.key == pygame.K_ESCAPE:
+                    self.draft = None
+                elif event.key == pygame.K_BACKSPACE:
+                    self.draft = self.draft[:-1]
+                return True
         if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
             return False
+        if self.speed_box.collidepoint(event.pos):
+            self.draft = ""
+            return True
+        self._commit_speed()
         if self.slower.collidepoint(event.pos):
             self.fps = max(1, self.fps - 1)
         elif self.faster.collidepoint(event.pos):
@@ -39,6 +61,12 @@ class ReplayPanel:
         else:
             return False
         return True
+
+    def _commit_speed(self) -> None:
+        """Conserver la cadence précédente si la saisie est vide ou nulle."""
+        if self.draft:
+            self.fps = int(self.draft) or self.fps
+        self.draft = None
 
     def seek(self, event: pygame.event.Event, count: int) -> int | None:
         """Convertir le clic ou le glissement en indice entre le début et la fin."""
@@ -59,7 +87,7 @@ class ReplayPanel:
 
     def _shortcuts(self) -> None:
         """Distinguer chaque touche de son action et séparer les groupes."""
-        escape = "Fermer"
+        escape = "Annuler" if self.draft is not None else "Fermer"
         groups = [("←", "Pas précédent"), ("→", "Pas suivant"),
                   ("Espace", "Lecture / pause"), ("Échap", escape)]
         y = self.top + 184
@@ -127,9 +155,12 @@ class ReplayPanel:
             pygame.draw.rect(screen, "#294657", rect, border_radius=6)
             icon = self.bold.render(symbol, True, accent)
             screen.blit(icon, icon.get_rect(center=rect.center))
-        speed = self.bold.render(f"{self.fps} FPS", True, white)
-        middle = (self.width - 110, self.slower.centery)
-        screen.blit(speed, speed.get_rect(center=middle))
+        editing = self.draft is not None
+        border = accent if editing else "#7184A2"
+        pygame.draw.rect(screen, border, self.speed_box, 1, border_radius=6)
+        value = f"{self.draft}|" if editing else str(self.fps)
+        speed = self.bold.render(f"{value} FPS", True, white)
+        screen.blit(speed, speed.get_rect(center=self.speed_box.center))
         state = "Pause" if paused else "Lecture"
         title = f"{state}    ·    Pas {index + 1} / {len(actions)}"
         screen.blit(self.bold.render(title, True, accent), (20, y + 6))
@@ -148,4 +179,8 @@ class ReplayPanel:
         if self.limit:
             hint += "    ·    Molette pour défiler"
         screen.blit(self.font.render(hint, True, accent), (20, y + 105))
+        if editing:
+            prompt = self.font.render("Entrée pour valider · Échap pour annuler",
+                                      True, accent)
+            screen.blit(prompt, prompt.get_rect(topright=(self.width - 20, y + 105)))
         self._shortcuts()

@@ -21,8 +21,8 @@ Les tâches 2.1 et 2.2 sur les enregistrements ont été transférées à [l'iss
 
 ## 3. Collecte et préparation des données
 
-- [ ] Définir un format commun de T + 1 images et T commandes, avec un lecteur indépendant du simulateur.
-- [ ] 3.1 Enregistrer un match manuel et vérifier visuellement la synchronisation image/commande.
+- [x] Enregistrer T commandes et, par défaut, T + 1 images lisibles sans simulateur. Permettre aussi de recalculer les images à partir des commandes, de la graine et des réglages.
+- [x] 3.1 Enregistrer un match manuel et vérifier visuellement la synchronisation image/commande.
 - [ ] 3.2 Générer des échanges avec actions aléatoires et contrôleurs retardés.
 - [ ] 3.3 Inspecter les durées, commandes et contacts avant de passer à 100 000 transitions.
 - [ ] 3.4 Répartir les parties par graine entre entraînement, validation et test (80/10/10).
