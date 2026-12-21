@@ -18,6 +18,9 @@ paddle_width = 2
 paddle_height = 10
 paddle_margin = 2
 
+[recording]
+save_frames = true
+
 [collection]
 transitions = 100000
 random_episode_fraction = 0.5

@@ -18,7 +18,7 @@ Chaque jeu hérite de [BaseEnvironment](base.py). Il indique `channels`, `height
 ## Brancher un nouveau jeu
 
 1. Créer un sous-dossier directement sous `environments/` avec un nom de module Python. Les noms commençant par un point ou un tiret bas sont ignorés.
-2. Implémenter l'interface et, pour le jeu manuel, fournir `play(config)` dans `play.py`. Le [lanceur](../scripts/play.py) sélectionne ce module selon `experiment.game`. Un jeu qui n'a besoin d'aucun paramètre spécifique peut se passer de section TOML.
+2. Implémenter l'interface et, pour le jeu manuel, fournir `play(config)` dans `play.py`. Pour prendre en charge `--record`, accepter aussi le paramètre nommé `record=False` et construire un [Recording](../utils/recording.py) à la fin du match. Pour la relecture sans images, fournir `create_game(settings, seed)` dans `game.py`. Cette fonction renvoie le jeu initialisé avec les réglages et la graine du match. Le [lanceur](../scripts/play.py) sélectionne ce module selon `experiment.game`. Un jeu qui n'a besoin d'aucun paramètre spécifique peut se passer de section TOML.
 3. Créer la fabrique de référence décrite dans le [guide des tests](../tests/README.md). Vérifier que les deux tests communs passent et couvrir les règles propres au jeu.
 
 Le [premier environnement](pong/README.md) illustre la séparation entre les touches enregistrées, leurs effets et les pixels observés.

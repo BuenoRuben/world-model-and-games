@@ -8,6 +8,8 @@ Depuis la racine du dépôt, après `uv sync --locked`, choisir la portée de la
 | `uv run pytest tests/environments/test_render_contract.py` | Format des images de chaque jeu |
 | `uv run pytest tests/environments/pong` | Rendu, commandes, collisions et matchs du jeu de raquettes |
 
+Le [test de relecture sans images](environments/pong/test_recording.py) tire les commandes avec la graine 123 et initialise Pong avec la graine 17. Avec `save_frames = false`, il joue sans fenêtre, vérifie l’absence des images en mémoire dans l’enregistreur et dans le NPZ, puis recalcule la partie. Il compare les pixels après 10, 20, 30, 40 et 50 pas. L’image initiale porte le numéro 0. Les [tests du format et de la visionneuse](test_recording.py) utilisent un jeu fictif sans simulateur.
+
 Ajouter `-v` pour voir les noms de cas. Par défaut, un point représente un succès et un F, un échec.
 
 ## Pourquoi deux contrôles du format par jeu ?

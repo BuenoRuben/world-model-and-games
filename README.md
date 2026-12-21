@@ -112,6 +112,19 @@ inputs = game.encode_inputs(["z", "down"])
 
 Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est répétée dans l'historique sans avancer le jeu. Les 6 premières lignes des 48 pixels de hauteur contiennent le score. Le match se termine (`done = True`) au point gagnant ou après `max_episode_steps` pas (3 000 par défaut).
 
+## Enregistrer et revoir un match
+
+Lancer `uv run python -m scripts.play --record`. Le jeu affiche le chemin du fichier NPZ à la fin du match, y compris si la limite de pas est atteinte. Fermer la fenêtre avant la fin abandonne la capture.
+
+Remplacer le chemin dans `uv run python -m scripts.replay data/pong/mon_match.npz --fps 10` par celui affiché. La lecture démarre en pause. Cliquer sur la valeur des FPS pour saisir un entier de 1 à 9 999. Entrée ou un clic à côté valide la saisie, Échap l’annule. Les boutons − et + modifient la vitesse de lecture par pas de 1 FPS (minimum 1), sans modifier le fichier. Les flèches gauche et droite changent de pas, Espace lance ou suspend la lecture et Échap ferme la fenêtre. Le bandeau sous les images indique le pas, la graine, les touches et les raccourcis. Cliquer sur la barre de progression ou faire glisser le curseur pour se placer sur un pas et mettre la lecture en pause. Les touches affichées font passer de l’image de gauche à celle de droite. Cliquer sur leur encadré copie toute la commande du pas dans le presse-papiers. Si la liste déborde, la molette permet de la parcourir. Ces deux gestes mettent la lecture en pause. La visionneuse accepte les images binaires à un canal.
+
+Le match enregistré contient le jeu (`game`), ses réglages (`settings`), la graine (`seed`), la version du format NPZ (`version = 1`) et les commandes (`actions`). Chaque pas conserve la liste des touches, y compris celles que le jeu ignore. Une liste vide représente un pas sans touche.
+
+Dans [pipeline.toml](pipeline.toml), la section `[recording]` accepte deux modes.
+
+- `save_frames = true` (par défaut) ajoute `frames`, les T + 1 images uint8 au format temps, canaux, hauteur, largeur. La visionneuse peut alors fonctionner sans le jeu.
+- `save_frames = false` économise la place des images. À l’ouverture, `Recording.render()` recalcule les images avec les paramètres enregistrés. Cette option suppose un moteur déterministe compatible. La version du format ne garantit pas que la physique du jeu reste identique après une mise à jour.
+
 ## Interface des jeux
 
 Chaque jeu implémente [BaseEnvironment](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamics.history_length` reste celle utilisée par le modèle.
@@ -139,11 +152,11 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 |---|---|
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
-| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. |
+| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. `replay.py` relit un match avec ou sans images archivées. |
 | [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
 | `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
 | `data/` | Enregistrements, partitions et latents en cache |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
-La collecte des données et l'entraînement des modèles restent à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+La collecte automatique et l'entraînement des modèles restent à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
