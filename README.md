@@ -134,6 +134,8 @@ Deux dossiers portent le même identifiant de lancement.
 - `data/pong/collections/<identifiant>/` contient les épisodes numérotés à partir de `000001.npz` et le fichier `manifest.json` avec leurs graines et leurs durées en pas. Chaque fichier s’ouvre avec `scripts.replay`.
 - `results/<identifiant>/` contient `pipeline.toml`, `metadata.json` et `collection.json`. Ce dernier archive les paramètres effectifs du contrôleur, y compris les touches supplémentaires.
 
+Le bilan `summary.json` dans le dossier de résultats indique les durées en pas, les octets des NPZ, le temps de simulation et d’écriture des épisodes, et la fréquence de chaque touche observée (fraction des pas, touches simultanées incluses). Pour Pong, `contacts` compte les rebonds sur les raquettes hors remises en jeu. `limit_reached` compte les épisodes terminés sans victoire. Ils sont conservés.
+
 ## Interface des jeux
 
 Chaque jeu implémente [BaseEnvironment](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamics.history_length` reste celle utilisée par le modèle.

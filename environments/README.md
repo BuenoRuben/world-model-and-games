@@ -29,4 +29,6 @@ La [boucle commune](../utils/collection.py) utilise `create_game(settings, seed)
 
 Définir les réglages du contrôleur dans une classe de données `Parameters` sans argument obligatoire, sérialisable en JSON. Le lanceur sauvegarde ces valeurs dans `collection.json`.
 
+Pour ajouter des compteurs propres au jeu, fournir `Diagnostics(game)` dans `diagnostics.py`. La boucle appelle `observe(game)` après chaque pas et additionne les valeurs numériques de `result(game)` sur les épisodes.
+
 La graine de collecte permet de tirer sans remise une paire de graines par épisode. L’une initialise le jeu et figure dans le NPZ. L’autre pilote les choix du contrôleur. Son tirage reste indépendant de la durée des épisodes précédents. Un nouveau contrôleur est créé à chaque épisode.
