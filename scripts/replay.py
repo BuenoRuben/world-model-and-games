@@ -8,6 +8,7 @@ import pygame
 
 from utils.display import render
 from utils.recording import load
+from utils.replay_panel import ReplayPanel
 
 
 def replay(path: Path, fps: int = 10) -> None:
@@ -22,8 +23,17 @@ def replay(path: Path, fps: int = 10) -> None:
         raise ValueError("La cadence doit être positive")
     pygame.display.init()
     try:
-        view = pygame.display.set_mode(((2 * width + 1) * 8, height * 8))
+        pygame.font.init()
+        view_width = (2 * width + 1) * 8
+        window_width = max(850, view_width)
+        window_height = height * 8 + ReplayPanel.height
+        screen = pygame.display.set_mode((window_width, window_height))
+        view = screen.subsurface(
+            ((window_width - view_width) // 2, 0, view_width, height * 8)
+        )
+        panel = ReplayPanel(screen)
         clock = pygame.time.Clock()
+        elapsed = 0.0
         index = 0
         paused = True
         divider = np.ones((1, height, 1), dtype=np.uint8)
@@ -32,10 +42,13 @@ def replay(path: Path, fps: int = 10) -> None:
             pygame.display.set_caption(
                 f"Pas {index + 1}/{len(actions)} | {keys} | graine {seed}"
             )
+            panel.draw(index, actions, paused)
             render(view, np.concatenate(
                 (frames[index], divider, frames[index + 1]), axis=2
             ))
-            clock.tick(fps)
+            delta_ms = clock.tick(max(60, fps))
+            if not paused:
+                elapsed += delta_ms * fps / 1000
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     return
@@ -49,10 +62,14 @@ def replay(path: Path, fps: int = 10) -> None:
                     paused = True
                     delta = 1 if event.key == pygame.K_RIGHT else -1
                     index = max(0, min(index + delta, len(actions) - 1))
-            if not paused and index < len(actions) - 1:
-                index += 1
-            else:
-                paused = True
+            if paused:
+                elapsed = 0.0
+            elif elapsed >= 1:
+                elapsed -= 1
+                index = min(index + 1, len(actions) - 1)
+                if index == len(actions) - 1:
+                    paused = True
+                    elapsed = 0.0
     finally:
         pygame.display.quit()
 
