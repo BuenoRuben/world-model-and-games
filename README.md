@@ -63,7 +63,7 @@ Cette approche a une limite. Une représentation suffisante pour reconstruire un
 
 Une séquence contient T + 1 images et T commandes. La commande t fait passer de l'image t à l'image t + 1. Pour le jeu de raquettes, elle regroupe les touches des deux joueurs. Le score apparaît uniquement dans les pixels. Le modèle doit le prédire avec le reste de l'image, sans accès aux coordonnées, vitesses ou récompenses.
 
-On sépare les parties avant de construire les fenêtres. Pour Pong, on mélange des commandes aléatoires maintenues plusieurs pas et des contrôleurs avec des retards variés pour obtenir aussi des échanges longs.
+On sépare les épisodes avant de construire les fenêtres. `collection.episodes` fixe le nombre d’épisodes complets (1 000 par défaut). Le nombre de transitions dépend de leur durée. Dans Pong, un épisode va du premier service à la victoire ou à la limite de pas.
 
 Après l'amorce, chaque latent prédit rejoint l'historique et le décodeur affiche l'image. On rejoue les commandes enregistrées sans fournir de nouvelle image réelle. On compare cette simulation à la copie de la dernière image et on mesure séparément les erreurs de reconstruction et de prédiction.
 
