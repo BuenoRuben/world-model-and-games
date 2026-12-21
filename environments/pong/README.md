@@ -33,3 +33,17 @@ Une seule ligne de recouvrement suffit. Une balle occupant les lignes 21 et 22 t
 ## Point et fin de match
 
 La graine détermine le côté du premier service. Après un point, le score apparaît sur l'image renvoyée par ce même pas et la balle repart du centre vers le joueur qui vient de marquer. Au dernier point, elle reste à sa position finale. La limite `games.pong.max_episode_steps` termine aussi le match, même à égalité. Les 3 000 pas par défaut correspondent à cinq minutes à 10 FPS. Seuls les appels à `step` comptent. Un point marqué au dernier pas est compté sans nouveau service. Appeler `reset()` pour démarrer un nouveau match.
+
+## Commandes automatiques
+
+Un [contrôleur](controller.py) pilote les deux raquettes. Il compare le centre de la balle à celui de chaque raquette au moment du tirage. Si les centres sont alignés, il choisit la direction de référence à chances égales. Il tire les deux côtés indépendamment et garde toute la commande pendant 2 à 10 pas inclus, sauf si l’épisode se termine avant.
+
+| Réglage dans `Parameters` | Valeur | Effet au tirage |
+|---|---|---|
+| `toward_probability` | 0,5 | 50 % vers la balle |
+| `away_if_not_toward` | 0,5 | 50 % des 50 % restants, soit 25 % à l’opposé |
+| `both_if_stationary` | 0,5 | Sur les 25 % immobiles, 12,5 points pour les deux touches et 12,5 pour aucune |
+| `extra_key_probability` | 0,005 | 0,5 % par autre touche nommée par Pygame, indépendamment |
+| `min_hold_steps`, `max_hold_steps` | 2, 10 | Durée uniforme en pas par commande |
+
+Ces probabilités concernent la décision initiale. La balle peut ensuite passer de l’autre côté du centre et une raquette peut rester bloquée au bord. Deux tirages consécutifs identiques peuvent donner plus de dix pas de mouvement continu. Les touches supplémentaires restent visibles dans les enregistrements.
