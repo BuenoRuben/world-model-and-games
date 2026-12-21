@@ -10,6 +10,7 @@ width = 64
 height = 48
 score_height = 6
 points_to_win = 3
+max_episode_steps = 3000
 ball_size = 2
 paddle_width = 2
 paddle_height = 10

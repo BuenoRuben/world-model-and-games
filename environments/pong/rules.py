@@ -12,6 +12,7 @@ class Rules:
     fps: int
     scale: int
     points_to_win: int
+    max_episode_steps: int
     score_height: int
     ball_size: int
     paddle_width: int

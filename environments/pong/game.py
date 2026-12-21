@@ -13,7 +13,7 @@ from .rules import Rules
 
 
 class Pong(BaseEnvironment):
-    """Un épisode s'étend du premier service au point de match."""
+    """Un épisode s'étend du premier service à la victoire ou à la limite de pas."""
 
     channels = 1
     pixel_min = 0
@@ -42,6 +42,7 @@ class Pong(BaseEnvironment):
         """Réinitialiser le match et tirer le côté du premier service."""
         self.scores = [0, 0]
         self.done = False
+        self.steps = 0
         center = (self.height + self.rules.score_height) // 2
         self.paddles = [center - self.rules.paddle_height // 2] * 2
         self._serve(Random(seed).randrange(2))
@@ -56,9 +57,11 @@ class Pong(BaseEnvironment):
             self.height - self.rules.paddle_height,
         )
         scorer = self.ball.advance(self.rules, self.paddles)
+        self.steps += 1
+        self.done = self.steps >= self.rules.max_episode_steps
         if scorer is not None:
             self.scores[scorer] += 1
-            self.done = self.scores[scorer] >= self.rules.points_to_win
+            self.done = self.done or self.scores[scorer] >= self.rules.points_to_win
             if not self.done:
                 self._serve(scorer)
         return self.render(), self.done

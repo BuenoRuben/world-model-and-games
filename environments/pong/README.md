@@ -32,4 +32,4 @@ Une seule ligne de recouvrement suffit. Une balle occupant les lignes 21 et 22 t
 
 ## Point et fin de match
 
-La graine détermine le côté du premier service. Après un point, le score apparaît sur l'image renvoyée par ce même pas et la balle repart du centre vers le joueur qui vient de marquer. Au dernier point, elle reste à sa position finale. Seul ce dernier point termine l'épisode. Appeler `reset()` pour démarrer un nouveau match.
+La graine détermine le côté du premier service. Après un point, le score apparaît sur l'image renvoyée par ce même pas et la balle repart du centre vers le joueur qui vient de marquer. Au dernier point, elle reste à sa position finale. La limite `games.pong.max_episode_steps` termine aussi le match, même à égalité. Les 3 000 pas par défaut correspondent à cinq minutes à 10 FPS. Seuls les appels à `step` comptent. Un point marqué au dernier pas est compté sans nouveau service. Appeler `reset()` pour démarrer un nouveau match.
