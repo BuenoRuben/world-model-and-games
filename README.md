@@ -112,6 +112,12 @@ inputs = game.encode_inputs(["z", "down"])
 
 Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est répétée dans l'historique sans avancer le jeu. Les 6 premières lignes des 48 pixels de hauteur contiennent le score. Le match se termine (`done = True`) au point gagnant ou après `max_episode_steps` pas (3 000 par défaut).
 
+## Format des enregistrements
+
+Le match enregistré contient le jeu (`game`), ses réglages (`settings`), la graine (`seed`), la version du format NPZ (`version = 1`) et les commandes (`actions`). Chaque pas conserve la liste des touches, y compris celles que le jeu ignore. Une liste vide représente un pas sans touche.
+
+Chaque fichier contient aussi les T + 1 images du match pour T commandes.
+
 ## Interface des jeux
 
 Chaque jeu implémente [BaseEnvironment](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamics.history_length` reste celle utilisée par le modèle.
