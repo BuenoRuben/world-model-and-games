@@ -17,9 +17,35 @@ class ReplayPanel:
         self.font = pygame.font.SysFont("segoeui", 17)
         self.bold = pygame.font.SysFont("segoeui", 18, bold=True)
         self.box = pygame.Rect(20, self.top + 89, self.width - 40, 43)
+        self.index = -1
+        self.offset = 0
+        self.message = ""
+        self.keys = ""
+        self.limit = 0
+
+    def handle(self, event: pygame.event.Event) -> bool:
+        """Suspendre la lecture quand on consulte ou copie la commande affichée."""
+        if event.type == pygame.MOUSEWHEEL and self.limit:
+            self.offset = max(0, min(self.limit, self.offset - event.y * 100))
+            return True
+        if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
+                and self.box.collidepoint(event.pos) and self.keys):
+            try:
+                if not pygame.scrap.get_init():
+                    pygame.scrap.init()
+                pygame.scrap.put(pygame.SCRAP_TEXT, self.keys.encode() + b"\0")
+                self.message = "Touches copiées"
+            except (pygame.error, NotImplementedError):
+                self.message = "Copie indisponible"
+            return True
+        return False
 
     def draw(self, index: int, actions: list[list[str]], paused: bool) -> None:
         """Relier la commande aux deux images et afficher les raccourcis."""
+        if index != self.index:
+            self.index = index
+            self.offset = 0
+            self.message = ""
         self.keys = " + ".join(actions[index])
         screen = self.screen
         y = self.top
@@ -42,7 +68,12 @@ class ReplayPanel:
         area.left += 92
         area.width -= 92
         text = self.bold.render(self.keys or "Aucune touche", True, white)
-        screen.blit(text, (area.x, y + 70), area.move(-area.x, -area.y))
+        self.limit = max(0, text.get_width() - area.width)
+        screen.blit(text, (area.x, y + 70), (self.offset, 0, area.width, 38))
+        hint = self.message or ("Cliquer pour tout copier" if self.keys else "")
+        if self.limit:
+            hint += "    ·    Molette pour défiler"
+        screen.blit(self.font.render(hint, True, accent), (20, y + 105))
         help_text = "Gauche / Droite    Pas précédent / suivant       "
         help_text += "Espace    Lecture / pause       Échap    Fermer"
         screen.blit(self.font.render(help_text, True, white), (20, y + 145))

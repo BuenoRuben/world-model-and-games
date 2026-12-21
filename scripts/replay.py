@@ -52,6 +52,9 @@ def replay(path: Path, fps: int = 10) -> None:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     return
+                if panel.handle(event):
+                    paused = True
+                    continue
                 if event.type != pygame.KEYDOWN:
                     continue
                 if event.key == pygame.K_ESCAPE:

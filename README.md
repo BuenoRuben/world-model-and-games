@@ -116,7 +116,7 @@ Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est ré
 
 Lancer `uv run python -m scripts.play --record`. Le jeu affiche le chemin du fichier NPZ à la fin du match, y compris si la limite de pas est atteinte. Fermer la fenêtre avant la fin abandonne la capture.
 
-Remplacer le chemin dans `uv run python -m scripts.replay data/pong/mon_match.npz --fps 10` par celui affiché. La lecture démarre en pause. Les flèches gauche et droite changent de pas, Espace lance ou suspend la lecture et Échap ferme la fenêtre. Le bandeau sous les images indique le pas, les touches et les raccourcis. Les touches affichées font passer de l’image de gauche à celle de droite. La visionneuse accepte les images binaires à un canal.
+Remplacer le chemin dans `uv run python -m scripts.replay data/pong/mon_match.npz --fps 10` par celui affiché. La lecture démarre en pause. Les flèches gauche et droite changent de pas, Espace lance ou suspend la lecture et Échap ferme la fenêtre. Le bandeau sous les images indique le pas, les touches et les raccourcis. Les touches affichées font passer de l’image de gauche à celle de droite. Cliquer sur leur encadré copie toute la commande du pas dans le presse-papiers. Si la liste déborde, la molette permet de la parcourir. Ces deux gestes mettent la lecture en pause. La visionneuse accepte les images binaires à un canal.
 
 Le match enregistré contient le jeu (`game`), ses réglages (`settings`), la graine (`seed`), la version du format NPZ (`version = 1`) et les commandes (`actions`). Chaque pas conserve la liste des touches, y compris celles que le jeu ignore. Une liste vide représente un pas sans touche.
 
