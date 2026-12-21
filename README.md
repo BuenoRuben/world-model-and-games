@@ -112,7 +112,9 @@ inputs = game.encode_inputs(["z", "down"])
 
 Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est répétée dans l'historique sans avancer le jeu. Les 6 premières lignes des 48 pixels de hauteur contiennent le score. Le match se termine (`done = True`) au point gagnant ou après `max_episode_steps` pas (3 000 par défaut).
 
-## Format des enregistrements
+## Enregistrer un match
+
+Lancer `uv run python -m scripts.play --record`. Le jeu affiche le chemin du fichier NPZ à la fin du match, y compris si la limite de pas est atteinte. Fermer la fenêtre avant la fin abandonne la capture.
 
 Le match enregistré contient le jeu (`game`), ses réglages (`settings`), la graine (`seed`), la version du format NPZ (`version = 1`) et les commandes (`actions`). Chaque pas conserve la liste des touches, y compris celles que le jeu ignore. Une liste vide représente un pas sans touche.
 
@@ -152,4 +154,4 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
-La collecte des données et l'entraînement des modèles restent à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+La collecte automatique et l'entraînement des modèles restent à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.

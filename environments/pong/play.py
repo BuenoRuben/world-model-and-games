@@ -1,23 +1,16 @@
 """Jouer à deux à partir des mêmes images que le modèle."""
 
+from pathlib import Path
+
 import numpy as np
 import pygame
-from torch import Tensor
 
+from utils.display import render
+from utils.recording import Recording
 from .game import Pong
 
 
-def _draw(screen: pygame.Surface, frame: Tensor) -> None:
-    """Afficher les pixels binaires sans interpolation ni superposition."""
-    pixels = frame[0].numpy() * 255
-    rgb = np.repeat(pixels[:, :, None], 3, axis=2)
-    height, width = pixels.shape
-    surface = pygame.image.frombuffer(rgb, (width, height), "RGB")
-    screen.blit(pygame.transform.scale(surface, screen.get_size()), (0, 0))
-    pygame.display.flip()
-
-
-def play(config: dict) -> None:
+def play(config: dict, *, record: bool = False) -> None:
     """Lancer un match et conserver le score final jusqu'à la fermeture."""
     game = Pong(config)
     scale = game.rules.scale
@@ -27,7 +20,10 @@ def play(config: dict) -> None:
         pygame.display.set_caption("Traverse")
         clock = pygame.time.Clock()
         held = set()
-        _draw(screen, game.render())
+        initial = game.render().numpy()
+        frames = [initial]
+        actions = []
+        render(screen, initial)
         while True:
             clock.tick(game.rules.fps)
             # Une pression brève entre deux images doit durer au moins un pas.
@@ -44,8 +40,21 @@ def play(config: dict) -> None:
                 elif event.type == pygame.KEYUP:
                     held.discard(event.key)
             if not game.done:
-                keys = [pygame.key.name(key) for key in held | pressed]
-                frame, _ = game.step(keys)
-                _draw(screen, frame)
+                keys = sorted(pygame.key.name(key) for key in held | pressed)
+                frame, done = game.step(keys)
+                pixels = frame.numpy()
+                render(screen, pixels)
+                if record:
+                    actions.append(keys)
+                    frames.append(pixels)
+                    if done:
+                        experiment = config["experiment"]
+                        name = experiment["game"]
+                        match = Recording(
+                            name, config["games"][name], experiment["seed"],
+                            actions, np.stack(frames),
+                        )
+                        path = match.save(Path(experiment["data_dir"]) / name)
+                        print(f"Match enregistré dans {path}")
     finally:
         pygame.display.quit()
