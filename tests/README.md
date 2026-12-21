@@ -16,6 +16,8 @@ Les [tests généraux de collecte](test_collection.py) vérifient les graines et
 
 Les [trois tests de collecte par environnement](environments/test_collection_contract.py) sont exécutés pour chaque jeu détecté. Ils lisent son `tests/environments/<jeu>/config.toml`, utilisent la graine 42 et écrivent dans des dossiers temporaires. Ils comparent deux collectes, rejouent un épisode sans images et interdisent l’ouverture d’une fenêtre Pygame.
 
+Pour [le contrôleur de Pong](environments/pong/test_controller.py), les probabilités fixées à 0 ou 1 isolent chaque choix. Quand les centres coïncident et que le suivi est forcé, chaque raquette doit recevoir une direction. Les deux sens sont acceptés.
+
 ## Pourquoi deux contrôles du format par jeu ?
 
 Une image peut être correcte au premier affichage et perdre une dimension après une commande. [Les tests communs](environments/test_render_contract.py) examinent séparément `render()` après initialisation et l'image renvoyée par `step([])`. Rappeler `render()` dans le second test pourrait masquer un défaut de la valeur renvoyée par `step`.
