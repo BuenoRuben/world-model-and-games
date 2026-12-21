@@ -47,3 +47,14 @@ Un [contrôleur](controller.py) pilote les deux raquettes. Il compare le centre 
 | `min_hold_steps`, `max_hold_steps` | 2, 10 | Durée uniforme en pas par commande |
 
 Ces probabilités concernent la décision initiale. La balle peut ensuite passer de l’autre côté du centre et une raquette peut rester bloquée au bord. Deux tirages consécutifs identiques peuvent donner plus de dix pas de mouvement continu. Les touches supplémentaires restent visibles dans les enregistrements.
+
+## Première collecte
+
+Un lancement local de `uv run python -m scripts.collect` avec la graine 42, les réglages ci-dessus, 1 000 épisodes et `save_frames = true` a produit 285 342 transitions. La simulation et l’écriture des NPZ ont pris 26,04 s pour 8,30 Mo de fichiers compressés. Ces mesures décrivent un seul lancement sous Windows, sans entraînement ni partition.
+
+- Les épisodes durent de 140 à 680 pas, avec une moyenne de 285,34. Aucun n’atteint la limite de 3 000 pas.
+- On compte 2 999 contacts balle-raquette. 27 épisodes se terminent sans contact.
+- Les 16 combinaisons des quatre touches de jeu apparaissent. La moins fréquente, aucune touche de jeu, représente 4 265 pas.
+- 135 360 pas (47,44 %) contiennent au moins une touche supplémentaire. Avec 129 touches possibles et 0,5 % par touche, la probabilité par tirage est de `1 − 0,995¹²⁹`, soit environ 47,62 %. Les durées de maintien pondèrent la fréquence observée par pas.
+
+Une nouvelle collecte des trois premiers épisodes avec la même graine et `save_frames = false` a donné les mêmes commandes et les mêmes pixels après relecture. La présence de toutes les commandes ne garantit pas la diversité des trajectoires ni la qualité du futur modèle.

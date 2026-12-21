@@ -163,7 +163,7 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 |---|---|
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
-| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. `replay.py` relit un match avec ou sans images archivées. |
+| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. `replay.py` relit un match avec ou sans images archivées. `collect.py` génère des épisodes hors écran. |
 | [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
 | `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
 | `data/` | Enregistrements, partitions et latents en cache |
