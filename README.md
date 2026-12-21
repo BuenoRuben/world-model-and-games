@@ -112,9 +112,11 @@ inputs = game.encode_inputs(["z", "down"])
 
 Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est répétée dans l'historique sans avancer le jeu. Les 6 premières lignes des 48 pixels de hauteur contiennent le score. Le match se termine (`done = True`) au point gagnant ou après `max_episode_steps` pas (3 000 par défaut).
 
-## Enregistrer un match
+## Enregistrer et revoir un match
 
 Lancer `uv run python -m scripts.play --record`. Le jeu affiche le chemin du fichier NPZ à la fin du match, y compris si la limite de pas est atteinte. Fermer la fenêtre avant la fin abandonne la capture.
+
+Remplacer le chemin dans `uv run python -m scripts.replay data/pong/mon_match.npz --fps 10` par celui affiché. La lecture démarre en pause. Les flèches gauche et droite changent de pas, Espace lance ou suspend la lecture et Échap ferme la fenêtre.
 
 Le match enregistré contient le jeu (`game`), ses réglages (`settings`), la graine (`seed`), la version du format NPZ (`version = 1`) et les commandes (`actions`). Chaque pas conserve la liste des touches, y compris celles que le jeu ignore. Une liste vide représente un pas sans touche.
 
@@ -147,7 +149,7 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 |---|---|
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
-| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. |
+| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. `replay.py` relit un match avec ou sans images archivées. |
 | [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
 | `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
 | `data/` | Enregistrements, partitions et latents en cache |
