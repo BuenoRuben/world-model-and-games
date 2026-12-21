@@ -120,7 +120,10 @@ Remplacer le chemin dans `uv run python -m scripts.replay data/pong/mon_match.np
 
 Le match enregistré contient le jeu (`game`), ses réglages (`settings`), la graine (`seed`), la version du format NPZ (`version = 1`) et les commandes (`actions`). Chaque pas conserve la liste des touches, y compris celles que le jeu ignore. Une liste vide représente un pas sans touche.
 
-Chaque fichier contient aussi les T + 1 images du match pour T commandes.
+Dans [pipeline.toml](pipeline.toml), la section `[recording]` accepte deux modes.
+
+- `save_frames = true` (par défaut) ajoute `frames`, les T + 1 images uint8 au format temps, canaux, hauteur, largeur. La visionneuse peut alors fonctionner sans le jeu.
+- `save_frames = false` économise la place des images. À l’ouverture, `Recording.render()` recalcule les images avec les paramètres enregistrés. Cette option suppose un moteur déterministe compatible. La version du format ne garantit pas que la physique du jeu reste identique après une mise à jour.
 
 ## Interface des jeux
 

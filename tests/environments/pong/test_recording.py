@@ -2,13 +2,16 @@
 
 import tomllib
 from pathlib import Path
+from random import Random
 from unittest.mock import patch
 
+import numpy as np
 import pygame
 import pytest
 
+from environments.pong.game import Pong
 from environments.pong.play import play
-from utils.recording import load
+from utils.recording import Recorder, load
 
 
 @pytest.fixture
@@ -45,3 +48,35 @@ def test_interrupted_match(tmp_path, config):
     with patch.object(pygame.event, "get", side_effect=[[], [], [close]]):
         play(config, record=True)
     assert not list(tmp_path.rglob("*.npz"))
+
+
+def test_seeded_replay_without_frames(config):
+    """Comparer cinq images recalculées aux images du match de référence."""
+    config["recording"] = {"save_frames": False}
+    config["games"]["pong"]["max_episode_steps"] = 50
+    game = Pong(config)
+    random = Random(123)
+    recorder = Recorder(config, game.render().numpy())
+    expected = {}
+    actions = []
+    for step in range(1, 51):
+        keys = [key for key in ("z", "s", "up", "down", "x") if random.randrange(2)]
+        actions.append(keys)
+        frame, done = game.step(keys)
+        recorder.append(keys, frame.numpy())
+        assert done == (step == 50)
+        if step in (10, 20, 30, 40, 50):
+            expected[step] = frame.numpy().copy()
+
+    assert recorder.frames is None
+    path = recorder.save()
+    with np.load(path) as archive:
+        assert "frames" not in archive.files
+    match = load(path)
+    assert match.frames is None
+    assert match.seed == 17
+    assert match.actions == actions
+    frames = match.render()
+    assert len(frames) == 51
+    for step, image in expected.items():
+        np.testing.assert_array_equal(frames[step], image, strict=True)

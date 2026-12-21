@@ -1,12 +1,9 @@
 """Jouer à deux à partir des mêmes images que le modèle."""
 
-from pathlib import Path
-
-import numpy as np
 import pygame
 
 from utils.display import render
-from utils.recording import Recording
+from utils.recording import Recorder
 from .game import Pong
 
 
@@ -21,8 +18,7 @@ def play(config: dict, *, record: bool = False) -> None:
         clock = pygame.time.Clock()
         held = set()
         initial = game.render().numpy()
-        frames = [initial]
-        actions = []
+        recorder = Recorder(config, initial) if record else None
         render(screen, initial)
         while True:
             clock.tick(game.rules.fps)
@@ -44,17 +40,10 @@ def play(config: dict, *, record: bool = False) -> None:
                 frame, done = game.step(keys)
                 pixels = frame.numpy()
                 render(screen, pixels)
-                if record:
-                    actions.append(keys)
-                    frames.append(pixels)
+                if recorder is not None:
+                    recorder.append(keys, pixels)
                     if done:
-                        experiment = config["experiment"]
-                        name = experiment["game"]
-                        match = Recording(
-                            name, config["games"][name], experiment["seed"],
-                            actions, np.stack(frames),
-                        )
-                        path = match.save(Path(experiment["data_dir"]) / name)
+                        path = recorder.save()
                         print(f"Match enregistré dans {path}")
     finally:
         pygame.display.quit()

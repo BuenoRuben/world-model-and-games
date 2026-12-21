@@ -11,9 +11,9 @@ from utils.recording import load
 
 
 def replay(path: Path, fps: int = 10) -> None:
-    """Parcourir les transitions archivées."""
+    """Parcourir les transitions archivées ou recalculées."""
     match = load(path)
-    frames = match.frames
+    frames = match.render()
     actions, seed = match.actions, match.seed
     _, channels, height, width = frames.shape
     if channels != 1 or frames.max() > 1:

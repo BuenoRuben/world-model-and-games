@@ -75,3 +75,12 @@ class Pong(BaseEnvironment):
     def encode_inputs(self, keys: list[str]) -> Tensor:
         """Encoder Z, S, haut, bas dans cet ordre."""
         return encode_keys(keys)
+
+
+def create_game(settings: dict, seed: int) -> Pong:
+    """Rejouer les règles archivées sans dépendre de la configuration courante."""
+    return Pong({
+        "games": {"pong": settings},
+        "experiment": {"seed": seed},
+        "dynamics": {"history_length": 1},
+    })
