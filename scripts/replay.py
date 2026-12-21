@@ -31,7 +31,7 @@ def replay(path: Path, fps: int = 10) -> None:
         view = screen.subsurface(
             ((window_width - view_width) // 2, 0, view_width, height * 8)
         )
-        panel = ReplayPanel(screen, seed)
+        panel = ReplayPanel(screen, seed, fps)
         clock = pygame.time.Clock()
         elapsed = 0.0
         index = 0
@@ -46,12 +46,14 @@ def replay(path: Path, fps: int = 10) -> None:
             render(view, np.concatenate(
                 (frames[index], divider, frames[index + 1]), axis=2
             ))
-            delta_ms = clock.tick(max(60, fps))
+            delta_ms = clock.tick(max(60, panel.fps))
             if not paused:
-                elapsed += delta_ms * fps / 1000
+                elapsed += delta_ms * panel.fps / 1000
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     return
+                if panel.change_speed(event):
+                    continue
                 target = panel.seek(event, len(actions))
                 if target is not None:
                     index = target

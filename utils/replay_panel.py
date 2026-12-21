@@ -8,12 +8,15 @@ class ReplayPanel:
 
     height = 212
 
-    def __init__(self, screen: pygame.Surface, seed: int):
+    def __init__(self, screen: pygame.Surface, seed: int, fps: int):
         """Réserver la zone inférieure de la fenêtre."""
         self.screen = screen
         self.top = screen.get_height() - self.height
         self.width = screen.get_width()
         self.seed = seed
+        self.fps = fps
+        self.slower = pygame.Rect(self.width - 200, self.top + 44, 36, 34)
+        self.faster = pygame.Rect(self.width - 56, self.top + 44, 36, 34)
         self.dragging = False
         self.track = pygame.Rect(22, self.top + 16, self.width - 44, 6)
         self.font = pygame.font.SysFont("segoeui", 17)
@@ -24,6 +27,18 @@ class ReplayPanel:
         self.message = ""
         self.keys = ""
         self.limit = 0
+
+    def change_speed(self, event: pygame.event.Event) -> bool:
+        """Modifier la cadence sans interrompre la lecture ni changer de pas."""
+        if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
+            return False
+        if self.slower.collidepoint(event.pos):
+            self.fps = max(1, self.fps - 1)
+        elif self.faster.collidepoint(event.pos):
+            self.fps += 1
+        else:
+            return False
+        return True
 
     def seek(self, event: pygame.event.Event, count: int) -> int | None:
         """Convertir le clic ou le glissement en indice entre le début et la fin."""
@@ -108,6 +123,13 @@ class ReplayPanel:
         y += 28
         seed = self.bold.render(f"Graine   {self.seed}", True, white)
         screen.blit(seed, seed.get_rect(topleft=(285, y + 6)))
+        for rect, symbol in ((self.slower, "-"), (self.faster, "+")):
+            pygame.draw.rect(screen, "#294657", rect, border_radius=6)
+            icon = self.bold.render(symbol, True, accent)
+            screen.blit(icon, icon.get_rect(center=rect.center))
+        speed = self.bold.render(f"{self.fps} FPS", True, white)
+        middle = (self.width - 110, self.slower.centery)
+        screen.blit(speed, speed.get_rect(center=middle))
         state = "Pause" if paused else "Lecture"
         title = f"{state}    ·    Pas {index + 1} / {len(actions)}"
         screen.blit(self.bold.render(title, True, accent), (20, y + 6))
