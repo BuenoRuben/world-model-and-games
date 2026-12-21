@@ -14,6 +14,7 @@ class ReplayPanel:
         self.top = screen.get_height() - self.height
         self.width = screen.get_width()
         self.seed = seed
+        self.dragging = False
         self.track = pygame.Rect(22, self.top + 16, self.width - 44, 6)
         self.font = pygame.font.SysFont("segoeui", 17)
         self.bold = pygame.font.SysFont("segoeui", 18, bold=True)
@@ -23,6 +24,23 @@ class ReplayPanel:
         self.message = ""
         self.keys = ""
         self.limit = 0
+
+    def seek(self, event: pygame.event.Event, count: int) -> int | None:
+        """Convertir le clic ou le glissement en indice entre le début et la fin."""
+        if event.type == pygame.WINDOWFOCUSLOST:
+            self.dragging = False
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self.dragging = self.track.inflate(22, 24).collidepoint(event.pos)
+            if not self.dragging:
+                return None
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            if not self.dragging:
+                return None
+            self.dragging = False
+        elif event.type != pygame.MOUSEMOTION or not self.dragging:
+            return None
+        fraction = (event.pos[0] - self.track.left) / self.track.width
+        return round(max(0, min(1, fraction)) * (count - 1))
 
     def _shortcuts(self) -> None:
         """Distinguer chaque touche de son action et séparer les groupes."""
@@ -84,6 +102,9 @@ class ReplayPanel:
         progress = round(self.track.width * index / max(1, len(actions) - 1))
         pygame.draw.rect(screen, "#425471", self.track, border_radius=3)
         screen.fill(accent, (self.track.x, self.track.y, progress, self.track.height))
+        center = (self.track.x + progress, self.track.centery)
+        pygame.draw.circle(screen, accent, center, 9)
+        pygame.draw.circle(screen, white, center, 4)
         y += 28
         seed = self.bold.render(f"Graine   {self.seed}", True, white)
         screen.blit(seed, seed.get_rect(topleft=(285, y + 6)))

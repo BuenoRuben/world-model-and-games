@@ -52,6 +52,11 @@ def replay(path: Path, fps: int = 10) -> None:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     return
+                target = panel.seek(event, len(actions))
+                if target is not None:
+                    index = target
+                    paused = True
+                    continue
                 if panel.handle(event):
                     paused = True
                     continue
