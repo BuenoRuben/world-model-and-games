@@ -12,6 +12,8 @@ Le [test de relecture sans images](environments/pong/test_recording.py) tire les
 
 Ajouter `-v` pour voir les noms de cas. Par défaut, un point représente un succès et un F, un échec.
 
+Les [tests généraux de collecte](test_collection.py) vérifient les graines et les fréquences de touches. Le dénominateur est le nombre total de pas, même quand les épisodes sont de durées différentes. Les valeurs invalides de `collection.episodes` sont couvertes dans [test_config.py](test_config.py).
+
 ## Pourquoi deux contrôles du format par jeu ?
 
 Une image peut être correcte au premier affichage et perdre une dimension après une commande. [Les tests communs](environments/test_render_contract.py) examinent séparément `render()` après initialisation et l'image renvoyée par `step([])`. Rappeler `render()` dans le second test pourrait masquer un défaut de la valeur renvoyée par `step`.
