@@ -142,6 +142,20 @@ Lancer `uv run python -m scripts.prepare_dataset --collection <identifiant> --na
 
 Le dossier `data/pong/datasets/essai/` conserve la configuration et `splits.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions. Le dossier contient également `actions/` avec un tableau booléen compressé par épisode. Le vocabulaire commun à toutes les touches nommées de Pygame et aux touches observées est trié puis archivé dans `splits.json`. Les touches inconnues du jeu restent représentées, y compris les pressions simultanées.
 
+Le même dataset fournit les entrées des deux apprentissages.
+
+\`\`\`python
+from pathlib import Path
+from utils.dataset import EpisodeDataset
+
+dataset = EpisodeDataset(Path("data/pong/datasets/essai"), "train")
+history, command, target = dataset[0]
+\`\`\`
+
+Chaque transition donne H images d'entrée (H = \`dynamics.history_length\` de la préparation), la commande qui produit l'image suivante et cette image cible. Les formes sont (H, C, hauteur, largeur), (nombre de touches,) et (C, hauteur, largeur). Au début de chaque épisode, les images manquantes sont remplacées par son image initiale. L'autoencodeur pourra utiliser l'historique ou l'image cible. Les commandes et les pixels sont stockés en booléens et uint8, puis convertis en float32 pour le modèle, avec les pixels normalisés entre 0 et 1.
+
+Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si ses images n'ont pas été enregistrées. Il libère le cache en changeant d'épisode. La préparation conserve les mêmes références pour tous les apprentissages.
+
 ## Interface des jeux
 
 Chaque jeu implémente [BaseEnvironment](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamics.history_length` reste celle utilisée par le modèle.
