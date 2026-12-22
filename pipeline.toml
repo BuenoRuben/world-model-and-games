@@ -1,61 +1,61 @@
-# Proposed defaults for the first experiment
-[experiment]
-game = "pong"
-seed = 42
-data_dir = "data"
-results_dir = "results"
+# R?glages propos?s pour la premi?re exp?rience
+[experience]
+jeu = "pong"
+graine = 42
+dossier_donnees = "donnees"
+dossier_resultats = "resultats"
 
-[games.pong]
-width = 64
-height = 48
+[jeux.pong]
+largeur = 64
+hauteur = 48
 fps = 10
-scale = 10
-points_to_win = 3
-max_episode_steps = 3000
-score_height = 6
-ball_size = 2
-paddle_width = 2
-paddle_height = 10
-paddle_margin = 2
+echelle = 10
+points_victoire = 3
+max_pas_episode = 3000
+hauteur_score = 6
+taille_balle = 2
+largeur_raquette = 2
+hauteur_raquette = 10
+marge_raquette = 2
 
-[recording]
-save_frames = true
+[enregistrement]
+sauvegarder_images = true
 
-[collection]
+[collecte]
 episodes = 1000
 
 [dataset]
-split_seed = 42
-train_fraction = 0.8
-validation_fraction = 0.1
-test_fraction = 0.1
+graine_split = 42
+fraction_entrainement = 0.8
+fraction_validation = 0.1
+fraction_test = 0.1
 
-[autoencoder]
+[autoencodeur]
 architecture = "conv"
-latent_channels = 8
-loss = "binary_cross_entropy"
-learning_rate = 0.001
-batch_size = 64
-epochs = 20
+canaux_latents = 8
+perte = "binary_cross_entropy"
+taux_apprentissage = 0.001
+taille_batch = 64
+epoques = 20
 
-[dynamics]
+[dynamique]
 architecture = "conv"
-history_length = 2
-action_embedding_dim = 8
-loss = "mse"
-learning_rate = 0.001
-batch_size = 64
-epochs = 20
+longueur_historique = 2
+dimension_embedding_commande = 8
+perte = "mse"
+taux_apprentissage = 0.001
+taille_batch = 64
+epoques = 20
 
-[dynamics.conv]
-hidden_channels = 64
+[dynamique.conv]
+canaux_caches = 64
 
-[dynamics.transformer]
-embedding_dim = 128
-layers = 2
-heads = 4
+[dynamique.transformer]
+dimension_embedding = 128
+couches = 2
+tetes = 4
 
 [evaluation]
 horizons = [1, 5, 15, 30]
-history_lengths = [1, 2, 4]
-training_fractions = [0.1, 0.3, 1.0]
+longueurs_historiques = [1, 2, 4]
+fractions_entrainement = [0.1, 0.3, 1.0]

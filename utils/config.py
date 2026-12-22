@@ -4,47 +4,49 @@ import math
 import tomllib
 from pathlib import Path
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "pipeline.toml"
-ENVIRONMENTS = DEFAULT_CONFIG.parent / "environments"
+from utils.formats import config_ancienne
+
+CONFIG_DEFAUT = Path(__file__).resolve().parents[1] / "pipeline.toml"
+ENVIRONNEMENTS = CONFIG_DEFAUT.parent / "environnements"
 
 
-def available_games() -> list[str]:
+def jeux_disponibles() -> list[str]:
     """Lister les jeux dans un ordre stable, sans charger le TOML."""
     return sorted(
-        folder.name for folder in ENVIRONMENTS.iterdir()
-        if folder.is_dir() and not folder.name.startswith((".", "_"))
+        dossier.name for dossier in ENVIRONNEMENTS.iterdir()
+        if dossier.is_dir() and not dossier.name.startswith((".", "_"))
     )
 
 
-def load_config(path: str | Path = DEFAULT_CONFIG) -> dict:
+def charger_config(chemin: str | Path = CONFIG_DEFAUT) -> dict:
     """Lire le TOML et vérifier les paramètres communs avant une expérience."""
-    return parse_config(Path(path).read_bytes())
+    return analyser_config(Path(chemin).read_bytes())
 
 
-def parse_config(content: bytes) -> dict:
+def analyser_config(contenu: bytes) -> dict:
     """Valider les mêmes octets que ceux archivés pour une expérience."""
-    config = tomllib.loads(content.decode("utf-8"))
+    config = config_ancienne(tomllib.loads(contenu.decode("utf-8")))
 
-    game = config["experiment"]["game"]
-    if not isinstance(game, str) or game not in available_games():
-        raise ValueError(f"Jeu inconnu : {game}")
+    jeu = config["experience"]["jeu"]
+    if not isinstance(jeu, str) or jeu not in jeux_disponibles():
+        raise ValueError(f"Jeu inconnu : {jeu}")
 
-    if "collection" in config:
-        episodes = config["collection"].get("episodes")
+    if "collecte" in config:
+        episodes = config["collecte"].get("episodes")
         if type(episodes) is not int or episodes < 1:
-            raise ValueError("collection.episodes doit être un entier positif")
+            raise ValueError("collecte.episodes doit être un entier positif")
 
-    history = config["dynamics"]["history_length"]
-    if type(history) is not int or history < 1:
-        raise ValueError("history_length doit être un entier positif")
+    historique = config["dynamique"]["longueur_historique"]
+    if type(historique) is not int or historique < 1:
+        raise ValueError("longueur_historique doit être un entier positif")
 
-    split_seed = config["dataset"].get("split_seed", config["experiment"]["seed"])
-    if type(split_seed) is not int:
-        raise ValueError("dataset.split_seed doit être un entier")
+    graine_split = config["dataset"].get("graine_split", config["experience"]["graine"])
+    if type(graine_split) is not int:
+        raise ValueError("dataset.graine_split doit être un entier")
 
     fractions = [
-        config["dataset"][f"{split}_fraction"]
-        for split in ("train", "validation", "test")
+        config["dataset"][f"fraction_{split}"]
+        for split in ("entrainement", "validation", "test")
     ]
     if not all(type(x) in (int, float) and 0 <= x <= 1 for x in fractions):
         raise ValueError("Chaque proportion doit être comprise entre 0 et 1")

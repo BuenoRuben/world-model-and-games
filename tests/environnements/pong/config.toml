@@ -1,0 +1,19 @@
+# Match de référence indépendant des réglages de la partie manuelle.
+[experience]
+graine = 42
+
+[dynamique]
+longueur_historique = 2
+
+[jeux.pong]
+largeur = 64
+hauteur = 48
+hauteur_score = 6
+points_victoire = 3
+max_pas_episode = 3000
+taille_balle = 2
+largeur_raquette = 2
+hauteur_raquette = 10
+marge_raquette = 2
+fps = 10
+echelle = 10

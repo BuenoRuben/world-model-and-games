@@ -4,11 +4,11 @@ Chaque section propose une issue GitHub. Les sous-tâches peuvent devenir des PR
 
 ## 1. Socle du projet
 
-- [ ] 1.1 Créer scripts/, utils/, environments/, tests/, data/ et results/. Ignorer les données et poids générés.
+- [ ] 1.1 Créer scripts/, utils/, environnements/, tests/, donnees/ et resultats/. Ignorer les données et poids générés.
 - [ ] 1.2 Initialiser pyproject.toml et uv.lock avec pytest et flake8.
 - [ ] 1.3 Charger pipeline.toml depuis utils/ et tester les erreurs de configuration (historique nul, proportions incohérentes, jeu inconnu).
 - [ ] 1.4 Lancer les deux contrôles sur chaque PR vers main avec GitHub Actions.
-- [ ] 1.5 Sauvegarder la configuration et la graine dans results/ pour chaque expérience.
+- [ ] 1.5 Sauvegarder la configuration et la graine dans resultats/ pour chaque expérience.
 
 ## 2. Premier jeu et interface commune
 
@@ -24,10 +24,18 @@ Les tâches 2.1 et 2.2 sur les enregistrements ont été transférées à [l'iss
 - [x] Enregistrer T commandes et, par défaut, T + 1 images lisibles sans simulateur. Permettre aussi de recalculer les images à partir des commandes, de la graine et des réglages.
 - [x] 3.1 Enregistrer un match manuel et vérifier visuellement la synchronisation image/commande.
 - [x] 3.2 Générer des épisodes hors écran avec un contrôleur probabiliste orienté vers la balle, sans retard.
-- [x] 3.3 Inspecter les durées, commandes et contacts de la [première collecte de 1 000 épisodes](environments/pong/README.md#première-collecte).
+- [x] 3.3 Inspecter les durées, commandes et contacts de la [première collecte de 1 000 épisodes](environnements/pong/README.md#première-collecte).
 - [x] 3.4 Répartir les épisodes complets entre entraînement, validation et test (80/10/10), en gardant les graines répétées dans une seule partition.
 - [x] 3.5 Construire les fenêtres de longueur configurable. Tester les historiques de 1, 2, 4 et 10 images sans franchir une fin de partie.
 - [x] 3.6 Vérifier que seules les images et les commandes entrent dans le modèle.
+
+## 3.5. Harmoniser le code en français
+
+[Issue #13](https://github.com/BuenoRuben/world-model-and-games/issues/13), entre les étapes 3 et 4.
+
+- [x] Franciser les noms du code, des paramètres, des scripts et des tests en conservant les anglicismes techniques et les interfaces des bibliothèques.
+- [x] Utiliser les noms français dans les nouvelles archives et pouvoir relire les archives existantes.
+- [x] Mettre à jour la documentation et vérifier les commandes et les tests.
 
 ## 4. Comment vérifier que la partie simulée reste jouable ?
 
@@ -54,7 +62,7 @@ Si la balle occupe 4 pixels sur 3 072 et que seule la balle disparaît, plus de 
 
 Périmètre provisoire, à revoir avant de commencer.
 
-- [ ] 6.1 Projeter les commandes et concaténer les latents dans l'ordre temporel avec history_length = 2 par défaut.
+- [ ] 6.1 Projeter les commandes et concaténer les latents dans l'ordre temporel avec longueur_historique = 2 par défaut.
 - [ ] 6.2 Prédire le latent suivant par convolutions et mesurer l'erreur quadratique sur la cible encodée.
 - [ ] 6.3 Vérifier que les poids de l'autoencodeur restent inchangés et que la cible future est inaccessible en entrée.
 - [ ] 6.4 Décoder les prédictions et comparer à la copie de la dernière image.

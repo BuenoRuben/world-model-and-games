@@ -4,55 +4,57 @@ import tomllib
 
 import pytest
 
-from utils.config import DEFAULT_CONFIG, load_config
+from utils.config import CONFIG_DEFAUT, charger_config
 
 
-def test_default_config_from_another_directory(tmp_path, monkeypatch):
+def test_config_defaut_depuis_autre_dossier(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    with DEFAULT_CONFIG.open("rb") as file:
-        assert load_config() == tomllib.load(file)
+    with CONFIG_DEFAUT.open("rb") as fichier:
+        assert charger_config() == tomllib.load(fichier)
 
 
-def test_custom_game_without_parameters(config_path):
-    config = load_config(config_path)
-    assert config["experiment"]["game"] == "demo"
-    assert config["dynamics"]["history_length"] == 4
-    assert "games" not in config
+def test_jeu_sans_parametres(chemin_config):
+    config = charger_config(chemin_config)
+    assert config["experience"]["jeu"] == "demo"
+    assert config["dynamique"]["longueur_historique"] == 4
+    assert "jeux" not in config
 
 
-def test_parameters_without_environment(config_path):
-    content = config_path.read_text().replace('"demo"', '"unknown"')
-    config_path.write_text(content + "[games.unknown]\n")
+def test_parametres_sans_environnement(chemin_config):
+    contenu = chemin_config.read_text().replace('"demo"', '"unknown"')
+    chemin_config.write_text(contenu + "[jeux.unknown]\n")
     with pytest.raises(ValueError, match="Jeu inconnu : unknown"):
-        load_config(config_path)
+        charger_config(chemin_config)
 
 
-@pytest.mark.parametrize("value", ["0", "-1", "true", "2.5"])
-def test_invalid_history(config_path, value):
-    content = config_path.read_text().replace("length = 4", f"length = {value}")
-    config_path.write_text(content)
-    with pytest.raises(ValueError, match="history_length"):
-        load_config(config_path)
+@pytest.mark.parametrize("valeur", ["0", "-1", "true", "2.5"])
+def test_historique_invalide(chemin_config, valeur):
+    contenu = chemin_config.read_text().replace(
+        "longueur_historique = 4", f"longueur_historique = {valeur}"
+    )
+    chemin_config.write_text(contenu)
+    with pytest.raises(ValueError, match="longueur_historique"):
+        charger_config(chemin_config)
 
 
 @pytest.mark.parametrize(
-    "train, validation, message",
+    "entrainement, validation, message",
     [(0.7, 0.1, "somme"), (-0.1, 1.0, "comprise entre")],
 )
-def test_invalid_fractions(config_path, train, validation, message):
-    content = config_path.read_text().replace("0.8", str(train))
-    content = content.replace(
-        "validation_fraction = 0.1", f"validation_fraction = {validation}"
+def test_fractions_invalides(chemin_config, entrainement, validation, message):
+    contenu = chemin_config.read_text().replace("0.8", str(entrainement))
+    contenu = contenu.replace(
+        "fraction_validation = 0.1", f"fraction_validation = {validation}"
     )
-    config_path.write_text(content)
+    chemin_config.write_text(contenu)
     with pytest.raises(ValueError, match=message):
-        load_config(config_path)
+        charger_config(chemin_config)
 
 
-@pytest.mark.parametrize("value", ["0", "-1", "2.5", "true"])
-def test_invalid_episode_count(config_path, value):
+@pytest.mark.parametrize("valeur", ["0", "-1", "2.5", "true"])
+def test_nombre_episodes_invalide(chemin_config, valeur):
     """Refuser les quantités non positives ou non entières avant toute collecte."""
-    with config_path.open("a", encoding="utf-8") as file:
-        file.write(f"[collection]\nepisodes = {value}\n")
-    with pytest.raises(ValueError, match="collection[.]episodes"):
-        load_config(config_path)
+    with chemin_config.open("a", encoding="utf-8") as fichier:
+        fichier.write(f"[collecte]\nepisodes = {valeur}\n")
+    with pytest.raises(ValueError, match="collecte[.]episodes"):
+        charger_config(chemin_config)

@@ -41,7 +41,7 @@ prédiction de z_{t+1} → décodeur → image t+1
 
 On fige l'autoencodeur et on entraîne la projection des commandes et la dynamique. La cible est l'encodage de la vraie image suivante. On peut préparer les latents une seule fois pour comparer plusieurs modèles de dynamique.
 
-Deux positions successives donnent une indication sur la direction de la balle. Pour commencer, on concatène les grilles latentes dans l'ordre temporel avec la commande courante projetée, puis on applique un petit réseau convolutif. Le paramètre `history_length` règle la longueur de l'historique. Une nouvelle longueur implique de réentraîner ce réseau.
+Deux positions successives donnent une indication sur la direction de la balle. Pour commencer, on concatène les grilles latentes dans l'ordre temporel avec la commande courante projetée, puis on applique un petit réseau convolutif. Le paramètre `longueur_historique` règle la longueur de l'historique. Une nouvelle longueur implique de réentraîner ce réseau.
 
 ### À quel moment combiner les deux images ?
 
@@ -63,7 +63,7 @@ Cette approche a une limite. Une représentation suffisante pour reconstruire un
 
 Une séquence contient T + 1 images et T commandes. La commande t fait passer de l'image t à l'image t + 1. Pour le jeu de raquettes, elle regroupe les touches des deux joueurs. Le score apparaît uniquement dans les pixels. Le modèle doit le prédire avec le reste de l'image, sans accès aux coordonnées, vitesses ou récompenses.
 
-On sépare les épisodes avant de construire les fenêtres. `collection.episodes` fixe le nombre d’épisodes complets (1 000 par défaut). Le nombre de transitions dépend de leur durée. Dans Pong, un épisode va du premier service à la victoire ou à la limite de pas.
+On sépare les épisodes avant de construire les fenêtres. `collecte.episodes` fixe le nombre d’épisodes complets (1 000 par défaut). Le nombre de transitions dépend de leur durée. Dans Pong, un épisode va du premier service à la victoire ou à la limite de pas.
 
 Après l'amorce, chaque latent prédit rejoint l'historique et le décodeur affiche l'image. On rejoue les commandes enregistrées sans fournir de nouvelle image réelle. On compare cette simulation à la copie de la dernière image et on mesure séparément les erreurs de reconstruction et de prédiction.
 
@@ -73,109 +73,113 @@ Avec Python 3.12 et uv, exécuter ces commandes à la racine du dépôt.
 
 ```bash
 uv sync --locked
-uv run python -c "from utils.config import load_config; print(load_config()['experiment'])"
+uv run python -c "from utils.config import charger_config; print(charger_config()['experience'])"
 uv run flake8 .
 ```
 
-`load_config()` lit [pipeline.toml](pipeline.toml) même si le script est lancé depuis un autre répertoire. La fonction vérifie le jeu sélectionné, la longueur de l'historique et les proportions des trois ensembles de données.
+`charger_config()` lit [pipeline.toml](pipeline.toml) même si le script est lancé depuis un autre répertoire. La fonction vérifie le jeu sélectionné, la longueur de l'historique et les proportions des trois ensembles de données.
 
-Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environments/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. Un jeu sans paramètres peut se passer de section.
+Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environnements/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. Un jeu sans paramètres peut se passer de section.
 
 La commande `uv run pytest` utilise le mode compact par défaut. Chaque point représente un succès et chaque `F` un échec. Les détails des échecs restent visibles. GitHub Actions lance Flake8 et pytest sur les PR vers `main` et les envois sur cette branche.
 
 ## Jouer à Traverse
 
-Depuis la racine du dépôt, garder `game = "pong"` dans `[experiment]` et lancer le jeu à deux.
+Depuis la racine du dépôt, garder `jeu = "pong"` dans `[experience]` et lancer le jeu à deux.
 
 ```bash
 uv sync --locked
-uv run python -m scripts.play
+uv run python -m scripts.jouer
 ```
 
 Le match commence à l'ouverture de la fenêtre. Z et S déplacent la raquette gauche, les flèches haut et bas déplacent celle de droite. Deux directions opposées immobilisent la raquette. Une frappe sur une extrémité oriente le retour vers cette extrémité. Au centre, la balle garde sa direction verticale.
 
 La graine détermine le côté du premier service. Après chaque point, une barre apparaît en haut de l'image du joueur qui marque et la balle repart du centre vers lui. Le premier à trois points gagne. Le score final reste affiché jusqu'à la fermeture de la fenêtre.
 
-Dans `[games.pong]`, `points_to_win` fixe le seuil de victoire. À 10 FPS, chaque pas dure 100 ms à l'écran. Chaque raquette avance au maximum d'un pixel par pas. La balle se déplace d'un pixel sur chaque axe. Modifier `fps` change le rythme sans changer le calcul d'une transition. Le paramètre `scale` agrandit la fenêtre sans modifier la résolution du tenseur.
+Dans `[jeux.pong]`, `points_victoire` fixe le seuil de victoire. À 10 FPS, chaque pas dure 100 ms à l'écran. Chaque raquette avance au maximum d'un pixel par pas. La balle se déplace d'un pixel sur chaque axe. Modifier `fps` change le rythme sans changer le calcul d'une transition. Le paramètre `echelle` agrandit la fenêtre sans modifier la résolution du tenseur.
 
 ### Simuler sans fenêtre
 
 ```python
-from environments.pong.game import Pong
-from utils.config import load_config
+from environnements.pong.jeu import Pong
+from utils.config import charger_config
 
-game = Pong(load_config())
-history = game.reset(seed=42)
-image, done = game.step(["z", "down"])
-inputs = game.encode_inputs(["z", "down"])
+jeu = Pong(charger_config())
+historique = jeu.reinitialiser(graine=42)
+image, termine = jeu.avancer(["z", "down"])
+entrees = jeu.encoder_entrees(["z", "down"])
 ```
 
-Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est répétée dans l'historique sans avancer le jeu. Les 6 premières lignes des 48 pixels de hauteur contiennent le score. Le match se termine (`done = True`) au point gagnant ou après `max_episode_steps` pas (3 000 par défaut).
+Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est répétée dans l'historique sans avancer le jeu. Les 6 premières lignes des 48 pixels de hauteur contiennent le score. Le match se termine (`termine = True`) au point gagnant ou après `max_pas_episode` pas (3 000 par défaut).
 
 ## Enregistrer et revoir un match
 
-Lancer `uv run python -m scripts.play --record`. Le jeu affiche le chemin du fichier NPZ à la fin du match, y compris si la limite de pas est atteinte. Fermer la fenêtre avant la fin abandonne la capture.
+Lancer `uv run python -m scripts.jouer --enregistrer`. Le jeu affiche le chemin du fichier NPZ à la fin du match, y compris si la limite de pas est atteinte. Fermer la fenêtre avant la fin abandonne la capture.
 
-Remplacer le chemin dans `uv run python -m scripts.replay data/pong/mon_match.npz --fps 10` par celui affiché. La lecture démarre en pause. Cliquer sur la valeur des FPS pour saisir un entier de 1 à 9 999. Entrée ou un clic à côté valide la saisie, Échap l’annule. Les boutons − et + modifient la vitesse de lecture par pas de 1 FPS (minimum 1), sans modifier le fichier. Les flèches gauche et droite changent de pas, Espace lance ou suspend la lecture et Échap ferme la fenêtre. Le bandeau sous les images indique le pas, la graine, les touches et les raccourcis. Cliquer sur la barre de progression ou faire glisser le curseur pour se placer sur un pas et mettre la lecture en pause. Les touches affichées font passer de l’image de gauche à celle de droite. Cliquer sur leur encadré copie toute la commande du pas dans le presse-papiers. Si la liste déborde, la molette permet de la parcourir. Ces deux gestes mettent la lecture en pause. La visionneuse accepte les images binaires à un canal.
+Remplacer le chemin dans `uv run python -m scripts.relire donnees/pong/mon_match.npz --fps 10` par celui affiché. La lecture démarre en pause. Cliquer sur la valeur des FPS pour saisir un entier de 1 à 9 999. Entrée ou un clic à côté valide la saisie, Échap l’annule. Les boutons − et + modifient la vitesse de lecture par pas de 1 FPS (minimum 1), sans modifier le fichier. Les flèches gauche et droite changent de pas, Espace lance ou suspend la lecture et Échap ferme la fenêtre. Le bandeau sous les images indique le pas, la graine, les touches et les raccourcis. Cliquer sur la barre de progression ou faire glisser le curseur pour se placer sur un pas et mettre la lecture en pause. Les touches affichées font passer de l’image de gauche à celle de droite. Cliquer sur leur encadré copie toute la commande du pas dans le presse-papiers. Si la liste déborde, la molette permet de la parcourir. Ces deux gestes mettent la lecture en pause. La visionneuse accepte les images binaires à un canal.
 
-Le match enregistré contient le jeu (`game`), ses réglages (`settings`), la graine (`seed`), la version du format NPZ (`version = 1`) et les commandes (`actions`). Chaque pas conserve la liste des touches, y compris celles que le jeu ignore. Une liste vide représente un pas sans touche.
+Le match enregistré contient le jeu (`jeu`), ses réglages (`reglages`), la graine (`graine`), la version du format NPZ (`version = 2`) et les commandes (`commandes`). Chaque pas conserve la liste des touches, y compris celles que le jeu ignore. Une liste vide représente un pas sans touche.
 
-Dans [pipeline.toml](pipeline.toml), la section `[recording]` accepte deux modes.
+Les nouveaux noms de code, paramètres et fichiers suivent le vocabulaire français de ce README. Les anglicismes techniques établis (`dataset`, `split`, `batch`, `cache`, `FPS`) et les noms imposés par les bibliothèques sont conservés. Par exemple, les touches `up` et `down` restent les noms renvoyés par Pygame. Les scripts sont désormais `scripts.jouer`, `scripts.relire`, `scripts.collecter` et `scripts.preparer_dataset`.
 
-- `save_frames = true` (par défaut) ajoute `frames`, les T + 1 images uint8 au format temps, canaux, hauteur, largeur. La visionneuse peut alors fonctionner sans le jeu.
-- `save_frames = false` économise la place des images. À l’ouverture, `Recording.render()` recalcule les images avec les paramètres enregistrés. Cette option suppose un moteur déterministe compatible. La version du format ne garantit pas que la physique du jeu reste identique après une mise à jour.
+Dans [pipeline.toml](pipeline.toml), la section `[enregistrement]` accepte deux modes.
+
+- `sauvegarder_images = true` (par défaut) ajoute `images`, les T + 1 images uint8 au format temps, canaux, hauteur, largeur. La visionneuse peut alors fonctionner sans le jeu.
+- `sauvegarder_images = false` économise la place des images. À l’ouverture, `Enregistrement.rendre()` recalcule les images avec les paramètres enregistrés. Cette option suppose un moteur déterministe compatible. La version du format ne garantit pas que la physique du jeu reste identique après une mise à jour.
 
 ## Collecter des épisodes
 
-Depuis la racine, lancer `uv run python -m scripts.collect`. Le jeu et la graine viennent de `[experiment]`, la quantité de `[collection]` et le stockage des images de `[recording]`. La collecte utilise le [contrôleur de Pong](environments/pong/README.md#commandes-automatiques) sans fenêtre ni attente entre les pas.
+Depuis la racine, lancer `uv run python -m scripts.collecter`. Le jeu et la graine viennent de `[experience]`, la quantité de `[collecte]` et le stockage des images de `[enregistrement]`. La collecte utilise le [contrôleur de Pong](environnements/pong/README.md#commandes-automatiques) sans fenêtre ni attente entre les pas.
 
-Deux dossiers portent le même identifiant de lancement. L’option `--name essai` choisit leur nom. Par défaut (`_default`), le nom est la date et l’heure à la minute (par exemple `20261222_0930`). Un suffixe `-1`, `-2`, etc. évite d’écraser une collecte ou ses résultats existants.
+Deux dossiers portent le même identifiant de lancement. L’option `--nom essai` choisit leur nom. Par défaut (`_defaut`), le nom est la date et l’heure à la minute (par exemple `20261222_0930`). Un suffixe `-1`, `-2`, etc. évite d’écraser une collecte ou ses résultats existants.
 
-- `data/pong/collections/<identifiant>/` contient les épisodes numérotés à partir de `000001.npz` et le fichier `manifest.json` avec leurs graines et leurs durées en pas. Chaque fichier s’ouvre avec `scripts.replay`.
-- `results/<identifiant>/` contient `pipeline.toml`, `metadata.json` et `collection.json`. Ce dernier archive les paramètres effectifs du contrôleur, y compris les touches supplémentaires.
+- `donnees/pong/collections/<identifiant>/` contient les épisodes numérotés à partir de `000001.npz` et le fichier `manifeste.json` avec leurs graines et leurs durées en pas. Chaque fichier s’ouvre avec `scripts.relire`.
+- `resultats/<identifiant>/` contient `pipeline.toml`, `metadonnees.json` et `collecte.json`. Ce dernier archive les paramètres effectifs du contrôleur, y compris les touches supplémentaires.
 
-Le bilan `summary.json` dans le dossier de résultats indique les durées en pas, les octets des NPZ, le temps de simulation et d’écriture des épisodes, et la fréquence de chaque touche observée (fraction des pas, touches simultanées incluses). Pour Pong, `contacts` compte les rebonds sur les raquettes hors remises en jeu. `limit_reached` compte les épisodes terminés sans victoire. Ils sont conservés.
+Le bilan `bilan.json` dans le dossier de résultats indique les durées en pas, les octets des NPZ, le temps de simulation et d’écriture des épisodes, et la fréquence de chaque touche observée (fraction des pas, touches simultanées incluses). Pour Pong, `contacts` compte les rebonds sur les raquettes hors remises en jeu. `limite_atteinte` compte les épisodes terminés sans victoire. Ils sont conservés.
 
 ## Préparer les partitions
 
-Lancer `uv run python -m scripts.prepare_dataset --collection <identifiant> --name essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.split_seed` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont pris dans l’ordre du manifeste, mélangés avec la graine du split, puis répartis selon les plus grands restes pour conserver tous les épisodes. Réordonner le manifeste peut modifier les partitions. Les références répétées à un fichier sont refusées. Plusieurs épisodes ayant la même graine sont regroupés dans une seule partition. Les limites des partitions se placent aux frontières de groupe les plus proches des tailles souhaitées, ce qui peut modifier les proportions. Avec seulement un ou deux épisodes, la totalité est affectée à l’entraînement et les partitions de validation et de test restent vides.
+Lancer `uv run python -m scripts.preparer_dataset --collecte <identifiant> --nom essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.graine_split` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont pris dans l’ordre du manifeste, mélangés avec la graine du split, puis répartis selon les plus grands restes pour conserver tous les épisodes. Réordonner le manifeste peut modifier les partitions. Les références répétées à un fichier sont refusées. Plusieurs épisodes ayant la même graine sont regroupés dans une seule partition. Les limites des partitions se placent aux frontières de groupe les plus proches des tailles souhaitées, ce qui peut modifier les proportions. Avec seulement un ou deux épisodes, la totalité est affectée à l’entraînement et les partitions de validation et de test restent vides.
 
-Le dossier `data/pong/datasets/essai/` conserve la configuration et `splits.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions. Le dossier contient également `actions/` avec un tableau booléen compressé par épisode. Le vocabulaire commun à toutes les touches nommées de Pygame et aux touches observées est trié puis archivé dans `splits.json`. Les touches inconnues du jeu restent représentées, y compris les pressions simultanées.
+Le dossier `donnees/pong/datasets/essai/` conserve la configuration et `partitions.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions. Le dossier contient également `commandes/` avec un tableau booléen compressé par épisode. Le vocabulaire commun à toutes les touches nommées de Pygame et aux touches observées est trié puis archivé dans `partitions.json`. Les touches inconnues du jeu restent représentées, y compris les pressions simultanées.
+
+Les enregistrements NPZ et les partitions de version 1 (clés anglaises), ainsi que les anciens manifestes et configurations TOML, restent lisibles. Les nouvelles archives utilisent les noms français et les versions NPZ et partitions 2. Les dossiers existants `data/` et `results/` peuvent être conservés à leur emplacement. Pour préparer une ancienne collecte, utiliser son identifiant ou son chemin d'origine. Pour lire un dataset existant, passer directement son dossier à `DatasetEpisodes` avec la partition `entrainement`, `validation` ou `test`.
 
 Le même dataset fournit les entrées des deux apprentissages.
 
-\`\`\`python
+```python
 from pathlib import Path
-from utils.dataset import EpisodeDataset
+from utils.dataset import DatasetEpisodes
 
-dataset = EpisodeDataset(Path("data/pong/datasets/essai"), "train")
-history, command, target = dataset[0]
-\`\`\`
+dataset = DatasetEpisodes(Path("donnees/pong/datasets/essai"), "entrainement")
+historique, commande, cible = dataset[0]
+```
 
-Chaque transition donne H images d'entrée (H = \`dynamics.history_length\` de la préparation), la commande qui produit l'image suivante et cette image cible. Les formes sont (H, C, hauteur, largeur), (nombre de touches,) et (C, hauteur, largeur). Au début de chaque épisode, les images manquantes sont remplacées par son image initiale. L'autoencodeur pourra utiliser l'historique ou l'image cible. Les commandes et les pixels sont stockés en booléens et uint8, puis convertis en float32 pour le modèle, avec les pixels normalisés entre 0 et 1.
+Chaque transition donne H images d'entrée (H = `dynamique.longueur_historique` de la préparation), la commande qui produit l'image suivante et cette image cible. Les formes sont (H, C, hauteur, largeur), (nombre de touches,) et (C, hauteur, largeur). Au début de chaque épisode, les images manquantes sont remplacées par son image initiale. L'autoencodeur pourra utiliser l'historique ou l'image cible. Les commandes et les pixels sont stockés en booléens et uint8, puis convertis en float32 pour le modèle, avec les pixels normalisés entre 0 et 1.
 
 Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si ses images n'ont pas été enregistrées. Il libère le cache en changeant d'épisode. La préparation conserve les mêmes références pour tous les apprentissages. Pour la première collecte de 1 000 épisodes, le dataset comporte 285 342 transitions, dont 227 688 pour l'entraînement, 28 542 pour la validation et 29 112 pour le test. Les 133 touches donnent 0,68 Mo de commandes compressées supplémentaires. Les images restent dans les NPZ de la collecte (8,30 Mo).
 
 ## Interface des jeux
 
-Chaque jeu implémente [BaseEnvironment](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamics.history_length` reste celle utilisée par le modèle.
+Chaque jeu implémente [EnvironnementBase](environnements/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamique.longueur_historique` reste celle utilisée par le modèle.
 
-- `reset(seed=42)` démarre un match. Le jeu peut appeler `_initial_history()` pour répéter son image initiale sans jouer de transition. Avec deux images de 64 × 48 à un canal, le tenseur a la forme `(2, 1, 48, 64)`.
-- `step(keys)` avance d'une image et renvoie la nouvelle image et un booléen de fin de match. Une liste vide signifie qu'aucune touche n'est pressée.
-- `render()` produit un tenseur PyTorch `uint8` de forme `(canaux, hauteur, largeur)`. Le score fait partie de l'image lorsqu'il est affiché.
-- `encode_inputs(keys)` traduit les touches pour le modèle. Chaque environnement choisit sa représentation.
+- `reinitialiser(graine=42)` démarre un match. Le jeu peut appeler `_historique_initial()` pour répéter son image initiale sans jouer de transition. Avec deux images de 64 × 48 à un canal, le tenseur a la forme `(2, 1, 48, 64)`.
+- `avancer(touches)` avance d'une image et renvoie la nouvelle image et un booléen de fin de match. Une liste vide signifie qu'aucune touche n'est pressée.
+- `rendre()` produit un tenseur PyTorch `uint8` de forme `(canaux, hauteur, largeur)`. Le score fait partie de l'image lorsqu'il est affiché.
+- `encoder_entrees(touches)` traduit les touches pour le modèle. Chaque environnement choisit sa représentation.
 
 ## Conserver les paramètres d'une expérience
 
 Au début d'une expérience, le script peut appeler cette fonction une seule fois.
 
 ```python
-from utils.experiment import start_experiment
+from utils.experience import demarrer_experience
 
-config, run_dir = start_experiment()
+config, dossier_resultats = demarrer_experience()
 ```
 
-Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dans `run_dir`. Chaque lancement crée un dossier distinct sous `experiment.results_dir`, relatif au fichier TOML. Il contient une copie exacte de la configuration et un fichier `metadata.json` avec la date UTC, la graine et le commit Git (`null` si indisponible). Les modifications locales non commitées ne sont pas archivées. Chaque script reste responsable d'appliquer la graine à ses générateurs aléatoires.
+Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dans `dossier_resultats`. Chaque lancement crée un dossier distinct sous `experience.dossier_resultats`, relatif au fichier TOML. Il contient une copie exacte de la configuration et un fichier `metadonnees.json` avec la date UTC, la graine et le commit Git (`null` si indisponible). Les modifications locales non commitées ne sont pas archivées. Chaque script reste responsable d'appliquer la graine à ses générateurs aléatoires.
 
 ## Organisation du projet
 
@@ -183,11 +187,11 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 |---|---|
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
-| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. `replay.py` relit un match avec ou sans images archivées. `collect.py` génère des épisodes hors écran. |
-| [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
+| `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. |
+| [environnements/](environnements/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environnements/pong/README.md). |
 | `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
-| `data/` | Enregistrements, partitions et latents en cache |
-| `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
+| `donnees/` | Enregistrements, partitions et latents en cache |
+| `resultats/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
 L'entraînement des modèles reste à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
