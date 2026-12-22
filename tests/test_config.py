@@ -47,3 +47,12 @@ def test_invalid_fractions(config_path, train, validation, message):
     config_path.write_text(content)
     with pytest.raises(ValueError, match=message):
         load_config(config_path)
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "2.5", "true"])
+def test_invalid_episode_count(config_path, value):
+    """Refuser les quantités non positives ou non entières avant toute collecte."""
+    with config_path.open("a", encoding="utf-8") as file:
+        file.write(f"[collection]\nepisodes = {value}\n")
+    with pytest.raises(ValueError, match="collection[.]episodes"):
+        load_config(config_path)

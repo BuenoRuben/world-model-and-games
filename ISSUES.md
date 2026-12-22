@@ -23,8 +23,8 @@ Les tâches 2.1 et 2.2 sur les enregistrements ont été transférées à [l'iss
 
 - [x] Enregistrer T commandes et, par défaut, T + 1 images lisibles sans simulateur. Permettre aussi de recalculer les images à partir des commandes, de la graine et des réglages.
 - [x] 3.1 Enregistrer un match manuel et vérifier visuellement la synchronisation image/commande.
-- [ ] 3.2 Générer des échanges avec actions aléatoires et contrôleurs retardés.
-- [ ] 3.3 Inspecter les durées, commandes et contacts avant de passer à 100 000 transitions.
+- [x] 3.2 Générer des épisodes hors écran avec un contrôleur probabiliste orienté vers la balle, sans retard.
+- [x] 3.3 Inspecter les durées, commandes et contacts de la [première collecte de 1 000 épisodes](environments/pong/README.md#première-collecte).
 - [ ] 3.4 Répartir les parties par graine entre entraînement, validation et test (80/10/10).
 - [ ] 3.5 Construire les fenêtres de longueur configurable. Tester les historiques de 1, 2 et 4 images sans franchir une fin de partie.
 - [ ] 3.6 Vérifier que seules les images et les commandes entrent dans le modèle.

@@ -29,6 +29,11 @@ def parse_config(content: bytes) -> dict:
     if not isinstance(game, str) or game not in available_games():
         raise ValueError(f"Jeu inconnu : {game}")
 
+    if "collection" in config:
+        episodes = config["collection"].get("episodes")
+        if type(episodes) is not int or episodes < 1:
+            raise ValueError("collection.episodes doit être un entier positif")
+
     history = config["dynamics"]["history_length"]
     if type(history) is not int or history < 1:
         raise ValueError("history_length doit être un entier positif")

@@ -12,6 +12,14 @@ Le [test de relecture sans images](environments/pong/test_recording.py) tire les
 
 Ajouter `-v` pour voir les noms de cas. Par défaut, un point représente un succès et un F, un échec.
 
+Les [tests généraux de collecte](test_collection.py) vérifient les graines et les fréquences de touches. Le dénominateur est le nombre total de pas, même quand les épisodes sont de durées différentes. Les valeurs invalides de `collection.episodes` sont couvertes dans [test_config.py](test_config.py).
+
+Les [quatre tests de collecte par environnement](environments/test_collection_contract.py) sont exécutés pour chaque jeu détecté. Ils lisent son `tests/environments/<jeu>/config.toml`, utilisent la graine 42 et écrivent dans des dossiers temporaires. Ils comparent deux collectes, rejouent un épisode sans images et interdisent l’ouverture d’une fenêtre Pygame. Le test d’archivage lance deux épisodes avec la graine 17 et vérifie les cinq fichiers de suivi et leurs données à partir des NPZ.
+
+Pour [le contrôleur de Pong](environments/pong/test_controller.py), les probabilités fixées à 0 ou 1 isolent chaque choix. Quand les centres coïncident et que le suivi est forcé, chaque raquette doit recevoir une direction. Les deux sens sont acceptés.
+
+Les [statistiques propres à Pong](environments/pong/test_collection.py) distinguent les rebonds des remises en jeu et identifient les matchs terminés à la limite des pas.
+
 ## Pourquoi deux contrôles du format par jeu ?
 
 Une image peut être correcte au premier affichage et perdre une dimension après une commande. [Les tests communs](environments/test_render_contract.py) examinent séparément `render()` après initialisation et l'image renvoyée par `step([])`. Rappeler `render()` dans le second test pourrait masquer un défaut de la valeur renvoyée par `step`.

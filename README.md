@@ -63,7 +63,7 @@ Cette approche a une limite. Une représentation suffisante pour reconstruire un
 
 Une séquence contient T + 1 images et T commandes. La commande t fait passer de l'image t à l'image t + 1. Pour le jeu de raquettes, elle regroupe les touches des deux joueurs. Le score apparaît uniquement dans les pixels. Le modèle doit le prédire avec le reste de l'image, sans accès aux coordonnées, vitesses ou récompenses.
 
-On sépare les parties avant de construire les fenêtres. Pour Pong, on mélange des commandes aléatoires maintenues plusieurs pas et des contrôleurs avec des retards variés pour obtenir aussi des échanges longs.
+On sépare les épisodes avant de construire les fenêtres. `collection.episodes` fixe le nombre d’épisodes complets (1 000 par défaut). Le nombre de transitions dépend de leur durée. Dans Pong, un épisode va du premier service à la victoire ou à la limite de pas.
 
 Après l'amorce, chaque latent prédit rejoint l'historique et le décodeur affiche l'image. On rejoue les commandes enregistrées sans fournir de nouvelle image réelle. On compare cette simulation à la copie de la dernière image et on mesure séparément les erreurs de reconstruction et de prédiction.
 
@@ -125,6 +125,17 @@ Dans [pipeline.toml](pipeline.toml), la section `[recording]` accepte deux modes
 - `save_frames = true` (par défaut) ajoute `frames`, les T + 1 images uint8 au format temps, canaux, hauteur, largeur. La visionneuse peut alors fonctionner sans le jeu.
 - `save_frames = false` économise la place des images. À l’ouverture, `Recording.render()` recalcule les images avec les paramètres enregistrés. Cette option suppose un moteur déterministe compatible. La version du format ne garantit pas que la physique du jeu reste identique après une mise à jour.
 
+## Collecter des épisodes
+
+Depuis la racine, lancer `uv run python -m scripts.collect`. Le jeu et la graine viennent de `[experiment]`, la quantité de `[collection]` et le stockage des images de `[recording]`. La collecte utilise le [contrôleur de Pong](environments/pong/README.md#commandes-automatiques) sans fenêtre ni attente entre les pas.
+
+Deux dossiers portent le même identifiant de lancement.
+
+- `data/pong/collections/<identifiant>/` contient les épisodes numérotés à partir de `000001.npz` et le fichier `manifest.json` avec leurs graines et leurs durées en pas. Chaque fichier s’ouvre avec `scripts.replay`.
+- `results/<identifiant>/` contient `pipeline.toml`, `metadata.json` et `collection.json`. Ce dernier archive les paramètres effectifs du contrôleur, y compris les touches supplémentaires.
+
+Le bilan `summary.json` dans le dossier de résultats indique les durées en pas, les octets des NPZ, le temps de simulation et d’écriture des épisodes, et la fréquence de chaque touche observée (fraction des pas, touches simultanées incluses). Pour Pong, `contacts` compte les rebonds sur les raquettes hors remises en jeu. `limit_reached` compte les épisodes terminés sans victoire. Ils sont conservés.
+
 ## Interface des jeux
 
 Chaque jeu implémente [BaseEnvironment](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamics.history_length` reste celle utilisée par le modèle.
@@ -152,11 +163,11 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 |---|---|
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
-| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. `replay.py` relit un match avec ou sans images archivées. |
+| `scripts/` | Le lanceur `play.py` lit `experiment.game` et délègue à l'environnement choisi. `replay.py` relit un match avec ou sans images archivées. `collect.py` génère des épisodes hors écran. |
 | [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
 | `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
 | `data/` | Enregistrements, partitions et latents en cache |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
-La collecte automatique et l'entraînement des modèles restent à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+La préparation des jeux de données et l'entraînement des modèles restent à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.

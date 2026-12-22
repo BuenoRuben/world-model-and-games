@@ -22,8 +22,7 @@ paddle_margin = 2
 save_frames = true
 
 [collection]
-transitions = 100000
-random_episode_fraction = 0.5
+episodes = 1000
 
 [dataset]
 train_fraction = 0.8

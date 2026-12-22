@@ -33,3 +33,28 @@ Une seule ligne de recouvrement suffit. Une balle occupant les lignes 21 et 22 t
 ## Point et fin de match
 
 La graine détermine le côté du premier service. Après un point, le score apparaît sur l'image renvoyée par ce même pas et la balle repart du centre vers le joueur qui vient de marquer. Au dernier point, elle reste à sa position finale. La limite `games.pong.max_episode_steps` termine aussi le match, même à égalité. Les 3 000 pas par défaut correspondent à cinq minutes à 10 FPS. Seuls les appels à `step` comptent. Un point marqué au dernier pas est compté sans nouveau service. Appeler `reset()` pour démarrer un nouveau match.
+
+## Commandes automatiques
+
+Un [contrôleur](controller.py) pilote les deux raquettes. Il compare le centre de la balle à celui de chaque raquette au moment du tirage. Si les centres sont alignés, il choisit la direction de référence à chances égales. Il tire les deux côtés indépendamment et garde toute la commande pendant 2 à 10 pas inclus, sauf si l’épisode se termine avant.
+
+| Réglage dans `Parameters` | Valeur | Effet au tirage |
+|---|---|---|
+| `toward_probability` | 0,5 | 50 % vers la balle |
+| `away_if_not_toward` | 0,5 | 50 % des 50 % restants, soit 25 % à l’opposé |
+| `both_if_stationary` | 0,5 | Sur les 25 % immobiles, 12,5 points pour les deux touches et 12,5 pour aucune |
+| `extra_key_probability` | 0,005 | 0,5 % par autre touche nommée par Pygame, indépendamment |
+| `min_hold_steps`, `max_hold_steps` | 2, 10 | Durée uniforme en pas par commande |
+
+Ces probabilités concernent la décision initiale. La balle peut ensuite passer de l’autre côté du centre et une raquette peut rester bloquée au bord. Deux tirages consécutifs identiques peuvent donner plus de dix pas de mouvement continu. Les touches supplémentaires restent visibles dans les enregistrements.
+
+## Première collecte
+
+Un lancement local de `uv run python -m scripts.collect` avec la graine 42, les réglages ci-dessus, 1 000 épisodes et `save_frames = true` a produit 285 342 transitions. La simulation et l’écriture des NPZ ont pris 26,04 s pour 8,30 Mo de fichiers compressés. Ces mesures décrivent un seul lancement sous Windows, sans entraînement ni partition.
+
+- Les épisodes durent de 140 à 680 pas, avec une moyenne de 285,34. Aucun n’atteint la limite de 3 000 pas.
+- On compte 2 999 contacts balle-raquette. 27 épisodes se terminent sans contact.
+- Les 16 combinaisons des quatre touches de jeu apparaissent. La moins fréquente, aucune touche de jeu, représente 4 265 pas.
+- 135 360 pas (47,44 %) contiennent au moins une touche supplémentaire. Avec 129 touches possibles et 0,5 % par touche, la probabilité par tirage est de `1 − 0,995¹²⁹`, soit environ 47,62 %. Les durées de maintien pondèrent la fréquence observée par pas.
+
+Une nouvelle collecte des trois premiers épisodes avec la même graine et `save_frames = false` a donné les mêmes commandes et les mêmes pixels après relecture. La présence de toutes les commandes ne garantit pas la diversité des trajectoires ni la qualité du futur modèle.
