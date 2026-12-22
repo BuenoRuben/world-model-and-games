@@ -33,19 +33,19 @@ fraction_test = 0.1
 [autoencodeur]
 architecture = "conv"
 canaux_latents = 8
-perte = "binary_cross_entropy"
-taux_apprentissage = 0.001
-taille_batch = 64
-epoques = 20
+loss = "binary_cross_entropy"
+learning_rate = 0.001
+batch_size = 64
+epochs = 20
 
 [dynamique]
 architecture = "conv"
 longueur_historique = 2
 dimension_embedding_commande = 8
-perte = "mse"
-taux_apprentissage = 0.001
-taille_batch = 64
-epoques = 20
+loss = "mse"
+learning_rate = 0.001
+batch_size = 64
+epochs = 20
 
 [dynamique.conv]
 canaux_caches = 64

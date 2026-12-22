@@ -28,7 +28,7 @@ On reprend cette séparation avec des modèles plus simples. L'autoencodeur déc
 image t → encodeur → z_t → décodeur → reconstruction de l'image t
 ```
 
-On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on commence avec un autoencodeur convolutif déterministe et une perte binaire par pixel. Avant de figer les poids, on vérifie sur des parties inédites que la balle reste visible, y compris au contact d'une raquette. Le fond noir domine suffisamment l'image pour masquer cette erreur dans une moyenne.
+On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on commence avec un autoencodeur convolutif déterministe et une loss binaire par pixel. Avant de figer les poids, on vérifie sur des parties inédites que la balle reste visible, y compris au contact d'une raquette. Le fond noir domine suffisamment l'image pour masquer cette erreur dans une moyenne.
 
 ### 2. Prédire la prochaine représentation
 
