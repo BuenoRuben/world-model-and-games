@@ -199,6 +199,20 @@ Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques dé
 
 Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Les couches acceptent `"relu"`, `"identity"` et `"sigmoid"`. Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
 
+## Entraîner et évaluer l'autoencodeur
+
+Dans `pipeline.toml`, donner à `entrainement.dataset` le nom d'un dossier préparé sous `data/<jeu>/datasets/`. Pour le dataset créé avec `--nom essai`, choisir `dataset = "essai"`. Les partitions d'entraînement et de validation doivent contenir des transitions. Lancer depuis la racine du dépôt.
+
+```powershell
+uv run python -m scripts.entrainer
+```
+
+Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats sont relatifs à ce fichier. La graine d'entraînement fixe l'initialisation et le mélange, indépendamment du split. Le choix `device = "auto"` utilise CUDA si disponible, sinon le CPU. On peut imposer `cpu` ou `cuda`. Les optimiseurs disponibles sont `adam`, `adamw` et `sgd`.
+
+Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch peut se terminer sur un autre épisode, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
+
+La validation a lieu avant la première mise à jour et après chaque époque. Pour évaluer une configuration retenue, ajouter `--test-final` au lancement. Seul ce mode consulte la partition de test, une fois après la dernière époque. Le lanceur entraîne uniquement l'AE. Les poids ne sont pas encore sauvegardés.
+
 ## Interface des jeux
 
 Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamique.longueur_historique` reste celle utilisée par le modèle.
@@ -234,4 +248,4 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
-L'entraînement des modèles reste à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+L'entraînement de la dynamique est prévu dans l'issue #6. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
