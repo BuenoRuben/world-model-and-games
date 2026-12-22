@@ -28,6 +28,8 @@ def split_episodes(episodes: list[dict], fractions: dict, seed: int) -> dict:
     if len({row["file"] for row in episodes}) != len(episodes):
         raise ValueError("La collecte contient des fichiers d'épisode dupliqués")
     rows = sorted(episodes, key=lambda row: row["seed"])
+    if len(rows) <= 2:
+        return {"train": rows, "validation": [], "test": []}
     Random(seed).shuffle(rows)
     quotas = [len(rows) * fractions[f"{split}_fraction"] for split in SPLITS]
     sizes = [math.floor(quota) for quota in quotas]

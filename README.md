@@ -138,7 +138,7 @@ Le bilan `summary.json` dans le dossier de résultats indique les durées en pas
 
 ## Préparer les partitions
 
-Lancer `uv run python -m scripts.prepare_dataset --collection <identifiant> --name essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.split_seed` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont triés par graine, mélangés, puis répartis selon les plus grands restes pour conserver tous les épisodes. Les graines répétées dans une collecte sont refusées.
+Lancer `uv run python -m scripts.prepare_dataset --collection <identifiant> --name essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.split_seed` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont triés par graine, mélangés, puis répartis selon les plus grands restes pour conserver tous les épisodes. Les graines répétées dans une collecte sont refusées. Avec seulement un ou deux épisodes, la totalité est affectée à l’entraînement et les partitions de validation et de test restent vides.
 
 Le dossier `data/pong/datasets/essai/` conserve la configuration et `splits.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions. Le dossier contient également `actions/` avec un tableau booléen compressé par épisode. Le vocabulaire commun à toutes les touches nommées de Pygame et aux touches observées est trié puis archivé dans `splits.json`. Les touches inconnues du jeu restent représentées, y compris les pressions simultanées.
 
