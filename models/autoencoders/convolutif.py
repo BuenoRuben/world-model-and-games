@@ -1,0 +1,100 @@
+"""Autoencodeur à convolutions configurable par couche."""
+
+from math import prod
+
+from torch import Tensor, nn
+
+from .base import Auto_Encoder
+
+
+def _activation(nom: str, contexte: str) -> nn.Module:
+    """Construire une activation pour une convolution ou une projection."""
+    activations = {"relu": nn.ReLU, "sigmoid": nn.Sigmoid, "identity": nn.Identity}
+    if not isinstance(nom, str) or nom not in activations:
+        raise ValueError(f"{contexte} : activation inconnue {nom!r}")
+    return activations[nom]()
+
+
+def _bloc(
+    nom: str, config: dict, forme: tuple, sortie: int
+) -> tuple[nn.Sequential, tuple]:
+    """Construire un bloc et déduire sa forme sans faire circuler de fausse image."""
+    inverse = nom == "decodeur"
+    convolution = nn.ConvTranspose2d if inverse else nn.Conv2d
+    cles = ("canaux", "kernel_size", "stride", "padding", "activation")
+    listes = [config.get(cle) for cle in cles]
+    if not all(isinstance(liste, list) for liste in listes):
+        raise ValueError(f"{nom} attend les listes {', '.join(cles)}")
+    nombre = len(listes[0])
+    if any(len(liste) != nombre for liste in listes):
+        raise ValueError(f"{nom} attend des listes de même longueur")
+
+    couches = []
+    entree, hauteur, largeur = forme
+    for i, (canaux, k, stride, padding, activation) in enumerate(zip(*listes), 1):
+        contexte = f"{nom}, couche {i}"
+        derniere = inverse and i == nombre
+        if derniere and canaux == "auto":
+            canaux = sortie
+        if any(type(n) is not int or n < 1 for n in (canaux, k, stride)):
+            raise ValueError(f"{contexte} : canaux, kernel_size ou stride invalide")
+        if type(padding) is not int or padding < 0:
+            raise ValueError(f"{contexte} : padding entier positif ou nul requis")
+
+        if inverse:
+            hauteur = (hauteur - 1) * stride - 2 * padding + k
+            largeur = (largeur - 1) * stride - 2 * padding + k
+        else:
+            hauteur = (hauteur + 2 * padding - k) // stride + 1
+            largeur = (largeur + 2 * padding - k) // stride + 1
+        if min(hauteur, largeur) < 1:
+            raise ValueError(f"{contexte} : dimensions spatiales impossibles")
+        couches.append(convolution(entree, canaux, k, stride, padding))
+        couches.append(_activation(activation, contexte))
+        entree = canaux
+    return nn.Sequential(*couches), (entree, hauteur, largeur)
+
+
+class AutoencodeurConvolutif(Auto_Encoder):
+    """Appliquer le même réseau à chaque image, indépendamment de ses voisines."""
+
+    def __init__(self, forme_image: tuple[int, int, int], config: dict):
+        """Lire la section autoencodeur et vérifier la reconstruction avant usage."""
+        super().__init__(forme_image, config.get("dimension_latente"))
+        if config.get("architecture") != "conv" or config.get("encodage") != "separe":
+            raise ValueError("Réglages attendus : architecture=conv et encodage=separe")
+        encodeur, cartes = _bloc(
+            "encodeur", config.get("encodeur", {}), self.forme_image,
+            self.forme_image[0],
+        )
+        decodeur, sortie = _bloc(
+            "decodeur", config.get("decodeur", {}), cartes, self.forme_image[0]
+        )
+        if sortie != self.forme_image:
+            raise ValueError(f"Sortie du décodeur {sortie}, attendu {self.forme_image}")
+
+        projection = config["encodeur"].get("activation_linear", "identity")
+        expansion = config["decodeur"].get("activation_linear", "identity")
+        self.encodeur = nn.Sequential(
+            encodeur, nn.Flatten(), nn.Linear(prod(cartes), self.dimension_latente),
+            _activation(projection, "encodeur.activation_linear"),
+        )
+        self.decodeur = nn.Sequential(
+            nn.Linear(self.dimension_latente, prod(cartes)),
+            _activation(expansion, "decodeur.activation_linear"),
+            nn.Unflatten(1, cartes), decodeur,
+        )
+
+    def encoder(self, images: Tensor) -> Tensor:
+        """Remplacer les axes C, H, W par le latent en préservant batch et temps."""
+        if images.shape[-3:] != self.forme_image:
+            raise ValueError(f"Forme d’image attendue {self.forme_image}")
+        latents = self.encodeur(images.reshape(-1, *self.forme_image))
+        return latents.reshape(*images.shape[:-3], self.dimension_latente)
+
+    def decoder(self, latents: Tensor) -> Tensor:
+        """Reconstituer C, H, W pour chaque image de chaque historique."""
+        if latents.shape[-1:] != (self.dimension_latente,):
+            raise ValueError(f"Dimension latente attendue {self.dimension_latente}")
+        images = self.decodeur(latents.reshape(-1, self.dimension_latente))
+        return images.reshape(*latents.shape[:-1], *self.forme_image)

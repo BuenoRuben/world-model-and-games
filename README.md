@@ -160,6 +160,27 @@ Chaque transition donne H images d'entrée (H = `dynamique.longueur_historique` 
 
 Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si ses images n'ont pas été enregistrées. Il libère le cache en changeant d'épisode. La préparation conserve les mêmes références pour tous les apprentissages. Pour la première collecte de 1 000 épisodes, le dataset comporte 285 342 transitions, dont 227 688 pour l'entraînement, 28 542 pour la validation et 29 112 pour le test. Les 133 touches donnent 0,68 Mo de commandes compressées supplémentaires. Les images restent dans les NPZ de la collecte (8,30 Mo).
 
+## Construire un autoencodeur
+
+Avec le mode `separe` de `pipeline.toml`, chaque image de l'historique fournit son propre vecteur. Depuis la racine du dépôt, cet exemple utilise deux images monochromes de Pong.
+
+```python
+import torch
+from models.autoencoders import AutoencodeurConvolutif
+from utils.config import charger_config
+
+ae = AutoencodeurConvolutif((1, 48, 64), charger_config()["autoencodeur"])
+images = torch.zeros(2, 1, 48, 64)
+print(ae.encoder(images).shape)  # torch.Size([2, 64])
+reconstruction = ae(images)
+print(reconstruction.shape)     # torch.Size([2, 1, 48, 64])
+loss = torch.nn.BCELoss()(reconstruction, images)
+```
+
+Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques déjà normalisés. Les axes du batch et du temps sont conservés. Les poids sont initialisés aléatoirement. L'interface `Auto_Encoder` enchaîne `encoder` puis `decoder`. La sigmoid configurée en sortie du décodeur fournit directement les intensités entre 0 et 1 pour `BCELoss`, y compris quand les pixels du jeu vont de 0 à 255.
+
+Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Les couches acceptent `"relu"`, `"identity"` et `"sigmoid"`. Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
+
 ## Interface des jeux
 
 Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamique.longueur_historique` reste celle utilisée par le modèle.
@@ -189,7 +210,8 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `pyproject.toml` | Dépendances et outils de développement |
 | `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. |
 | [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
-| `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
+| `models/autoencoders/` | Interface commune et autoencodeur convolutif |
+| `utils/` | Configuration, données, entraînement et métriques partagés |
 | `data/` | Enregistrements, partitions et latents en cache |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
