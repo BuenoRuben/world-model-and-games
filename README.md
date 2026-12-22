@@ -129,7 +129,7 @@ Dans [pipeline.toml](pipeline.toml), la section `[recording]` accepte deux modes
 
 Depuis la racine, lancer `uv run python -m scripts.collect`. Le jeu et la graine viennent de `[experiment]`, la quantité de `[collection]` et le stockage des images de `[recording]`. La collecte utilise le [contrôleur de Pong](environments/pong/README.md#commandes-automatiques) sans fenêtre ni attente entre les pas.
 
-Deux dossiers portent le même identifiant de lancement.
+Deux dossiers portent le même identifiant de lancement. L’option `--name essai` choisit leur nom. Par défaut (`_default`), le nom est la date et l’heure à la minute (par exemple `20261222_0930`). Un suffixe `-1`, `-2`, etc. évite d’écraser une collecte ou ses résultats existants.
 
 - `data/pong/collections/<identifiant>/` contient les épisodes numérotés à partir de `000001.npz` et le fichier `manifest.json` avec leurs graines et leurs durées en pas. Chaque fichier s’ouvre avec `scripts.replay`.
 - `results/<identifiant>/` contient `pipeline.toml`, `metadata.json` et `collection.json`. Ce dernier archive les paramètres effectifs du contrôleur, y compris les touches supplémentaires.
