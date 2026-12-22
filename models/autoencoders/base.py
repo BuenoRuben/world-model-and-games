@@ -26,12 +26,8 @@ class Auto_Encoder(nn.Module, ABC):
 
     @abstractmethod
     def decoder(self, latents: Tensor) -> Tensor:
-        """Produire les logits des images à partir des vecteurs latents."""
+        """Restituer les images à partir des vecteurs latents."""
 
     def forward(self, images: Tensor) -> Tensor:
-        """Fournir les logits pour la BCE, sans appliquer deux fois la sigmoid."""
+        """Reconstruire les images avec les activations du modèle."""
         return self.decoder(self.encoder(images))
-
-    def reconstruire(self, images: Tensor) -> Tensor:
-        """Restituer les intensités entre 0 et 1 pour la MSE ou l’affichage."""
-        return self(images).sigmoid()

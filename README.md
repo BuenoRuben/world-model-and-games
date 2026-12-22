@@ -171,13 +171,15 @@ from utils.config import charger_config
 
 ae = AutoencodeurConvolutif((1, 48, 64), charger_config()["autoencodeur"])
 images = torch.zeros(2, 1, 48, 64)
-print(ae.encoder(images).shape)       # torch.Size([2, 64])
-print(ae.reconstruire(images).shape)  # torch.Size([2, 1, 48, 64])
+print(ae.encoder(images).shape)  # torch.Size([2, 64])
+reconstruction = ae(images)
+print(reconstruction.shape)     # torch.Size([2, 1, 48, 64])
+loss = torch.nn.BCELoss()(reconstruction, images)
 ```
 
-Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques déjà normalisés. Les axes du batch et du temps sont conservés. Les poids sont initialisés aléatoirement. L'interface abstraite `Auto_Encoder` définit `encoder` et `decoder`. Les appels `ae.decoder(latents)` et `ae(images)` fournissent les logits pour la BCE. La méthode `reconstruire` applique la sigmoid pour obtenir les intensités entre 0 et 1.
+Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques déjà normalisés. Les axes du batch et du temps sont conservés. Les poids sont initialisés aléatoirement. L'interface `Auto_Encoder` enchaîne `encoder` puis `decoder`. La sigmoid configurée en sortie du décodeur fournit directement les intensités entre 0 et 1 pour `BCELoss`, y compris quand les pixels du jeu vont de 0 à 255.
 
-Les listes de chaque bloc doivent avoir la même longueur. Les deux blocs peuvent être différents tant que les dimensions finales correspondent à l'image. Le dernier canal du décodeur accepte `"auto"` et sa dernière activation doit être `"identity"`. Les autres couches acceptent `"relu"` et `"identity"`. Vider les cinq listes des deux blocs conserve uniquement les deux projections linéaires.
+Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Les couches acceptent `"relu"`, `"identity"` et `"sigmoid"`. Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
 
 ## Interface des jeux
 

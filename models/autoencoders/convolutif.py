@@ -7,13 +7,20 @@ from torch import Tensor, nn
 from .base import Auto_Encoder
 
 
+def _activation(nom: str, contexte: str) -> nn.Module:
+    """Construire une activation pour une convolution ou une projection."""
+    activations = {"relu": nn.ReLU, "sigmoid": nn.Sigmoid, "identity": nn.Identity}
+    if not isinstance(nom, str) or nom not in activations:
+        raise ValueError(f"{contexte} : activation inconnue {nom!r}")
+    return activations[nom]()
+
+
 def _bloc(
     nom: str, config: dict, forme: tuple, sortie: int
 ) -> tuple[nn.Sequential, tuple]:
     """Construire un bloc et déduire sa forme sans faire circuler de fausse image."""
     inverse = nom == "decodeur"
     convolution = nn.ConvTranspose2d if inverse else nn.Conv2d
-    activations = {"relu": nn.ReLU, "identity": nn.Identity}
     cles = ("canaux", "kernel_size", "stride", "padding", "activation")
     listes = [config.get(cle) for cle in cles]
     if not all(isinstance(liste, list) for liste in listes):
@@ -33,10 +40,6 @@ def _bloc(
             raise ValueError(f"{contexte} : canaux, kernel_size ou stride invalide")
         if type(padding) is not int or padding < 0:
             raise ValueError(f"{contexte} : padding entier positif ou nul requis")
-        if not isinstance(activation, str) or activation not in activations:
-            raise ValueError(f"{contexte} : activation inconnue {activation!r}")
-        if derniere and activation != "identity":
-            raise ValueError("La sortie du décodeur exige identity pour les logits")
 
         if inverse:
             hauteur = (hauteur - 1) * stride - 2 * padding + k
@@ -47,7 +50,7 @@ def _bloc(
         if min(hauteur, largeur) < 1:
             raise ValueError(f"{contexte} : dimensions spatiales impossibles")
         couches.append(convolution(entree, canaux, k, stride, padding))
-        couches.append(activations[activation]())
+        couches.append(_activation(activation, contexte))
         entree = canaux
     return nn.Sequential(*couches), (entree, hauteur, largeur)
 
@@ -70,11 +73,15 @@ class AutoencodeurConvolutif(Auto_Encoder):
         if sortie != self.forme_image:
             raise ValueError(f"Sortie du décodeur {sortie}, attendu {self.forme_image}")
 
+        projection = config["encodeur"].get("activation_linear", "identity")
+        expansion = config["decodeur"].get("activation_linear", "identity")
         self.encodeur = nn.Sequential(
-            encodeur, nn.Flatten(), nn.Linear(prod(cartes), self.dimension_latente)
+            encodeur, nn.Flatten(), nn.Linear(prod(cartes), self.dimension_latente),
+            _activation(projection, "encodeur.activation_linear"),
         )
         self.decodeur = nn.Sequential(
             nn.Linear(self.dimension_latente, prod(cartes)),
+            _activation(expansion, "decodeur.activation_linear"),
             nn.Unflatten(1, cartes), decodeur,
         )
 
@@ -89,5 +96,5 @@ class AutoencodeurConvolutif(Auto_Encoder):
         """Reconstituer C, H, W pour chaque image de chaque historique."""
         if latents.shape[-1:] != (self.dimension_latente,):
             raise ValueError(f"Dimension latente attendue {self.dimension_latente}")
-        logits = self.decodeur(latents.reshape(-1, self.dimension_latente))
-        return logits.reshape(*latents.shape[:-1], *self.forme_image)
+        images = self.decodeur(latents.reshape(-1, self.dimension_latente))
+        return images.reshape(*latents.shape[:-1], *self.forme_image)

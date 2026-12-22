@@ -39,8 +39,9 @@ learning_rate = 0.001
 batch_size = 64
 epochs = 20
 
-# Une valeur par couche. Cinq listes vides dans chaque bloc donnent un AE linéaire.
+# Une valeur par couche. Cinq listes vides par bloc retirent les convolutions.
 [autoencodeur.encodeur]
+activation_linear = "identity"
 canaux = [16, 32, 64]
 kernel_size = [4, 4, 4]
 stride = [2, 2, 2]
@@ -48,13 +49,15 @@ padding = [1, 1, 1]
 activation = ["relu", "relu", "relu"]
 
 # Pour la symétrie, inverser les paramètres spatiaux et les canaux intermédiaires.
-# "auto" reprend les canaux de l'image. identity conserve les logits pour la BCE.
+# "auto" reprend les canaux de l'image. BCELoss attend une sortie entre 0 et 1.
 [autoencodeur.decodeur]
+# Sans convolution, choisir "sigmoid" ici pour la BCE.
+activation_linear = "identity"
 canaux = [32, 16, "auto"]
 kernel_size = [4, 4, 4]
 stride = [2, 2, 2]
 padding = [1, 1, 1]
-activation = ["relu", "relu", "identity"]
+activation = ["relu", "relu", "sigmoid"]
 
 [dynamique]
 architecture = "conv"
