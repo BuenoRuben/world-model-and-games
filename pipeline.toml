@@ -34,18 +34,18 @@ fraction_test = 0.1
 architecture = "conv"
 canaux_latents = 8
 loss = "binary_cross_entropy"
-taux_apprentissage = 0.001
-taille_batch = 64
-epoques = 20
+learning_rate = 0.001
+batch_size = 64
+epochs = 20
 
 [dynamique]
 architecture = "conv"
 longueur_historique = 2
 dimension_embedding_commande = 8
 loss = "mse"
-taux_apprentissage = 0.001
-taille_batch = 64
-epoques = 20
+learning_rate = 0.001
+batch_size = 64
+epochs = 20
 
 [dynamique.conv]
 canaux_caches = 64

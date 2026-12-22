@@ -26,8 +26,12 @@ def config_ancienne(config: dict) -> dict:
     """Relire une configuration archivée avant le renommage des paramètres."""
     for section in ("autoencodeur", "dynamique"):
         modele = config.get(section, {})
-        if "perte" in modele:
-            modele.setdefault("loss", modele.pop("perte"))
+        for ancien, nouveau in (
+            ("perte", "loss"), ("taux_apprentissage", "learning_rate"),
+            ("taille_batch", "batch_size"), ("epoques", "epochs"),
+        ):
+            if ancien in modele:
+                modele.setdefault(nouveau, modele.pop(ancien))
     if "experiment" not in config:
         return config
     config = traduire_cles(config, {
@@ -54,9 +58,7 @@ def config_ancienne(config: dict) -> dict:
         })
     noms_modele = {
         "history_length": "longueur_historique", "latent_channels": "canaux_latents",
-        "learning_rate": "taux_apprentissage",
-        "batch_size": "taille_batch",
-        "epochs": "epoques", "action_embedding_dim": "dimension_embedding_commande",
+        "action_embedding_dim": "dimension_embedding_commande",
     }
     for section in ("autoencodeur", "dynamique"):
         if section in config:
