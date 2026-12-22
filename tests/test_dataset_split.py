@@ -45,3 +45,20 @@ def test_duplicate_file():
     rows = _episodes(3)
     with pytest.raises(ValueError, match="fichiers d'épisode dupliqués"):
         split_episodes(rows + [rows[0].copy()], FRACTIONS, 42)
+
+
+def test_repeated_episode_seed():
+    """Garder deux matchs distincts ayant la même graine dans une partition."""
+    rows = _episodes(4)
+    rows[1]["seed"] = rows[0]["seed"]
+    fractions = {"train_fraction": 0.5, "validation_fraction": 0.25,
+                 "test_fraction": 0.25}
+    partitions = split_episodes(rows, fractions, 42)
+    # Le mélange des trois groupes donne le singleton 2, le groupe 0 et 1,
+    # puis le singleton 3. La coupure souhaitée après 2 épisodes tomberait
+    # au milieu du groupe. Les frontières voisines 1 et 3 sont à égalité.
+    assert partitions == {
+        "train": [rows[2]],
+        "validation": [rows[0], rows[1]],
+        "test": [rows[3]],
+    }

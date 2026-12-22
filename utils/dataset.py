@@ -20,27 +20,34 @@ SPLITS = ("train", "validation", "test")
 
 
 def split_episodes(episodes: list[dict], fractions: dict, seed: int) -> dict:
-    """Répartir des graines uniques, avec arrondi par les plus grands restes."""
+    """Répartir les épisodes en gardant les graines répétées dans un seul groupe."""
     if not episodes:
         raise ValueError("La collecte ne contient aucun épisode")
     if len({row["file"] for row in episodes}) != len(episodes):
         raise ValueError("La collecte contient des fichiers d'épisode dupliqués")
-    if len({row["seed"] for row in episodes}) != len(episodes):
-        raise ValueError("La collecte contient des graines d'épisode dupliquées")
-    rows = list(episodes)
-    if len(rows) <= 2:
-        return {"train": rows, "validation": [], "test": []}
-    Random(seed).shuffle(rows)
+    if len(episodes) <= 2:
+        return {"train": list(episodes), "validation": [], "test": []}
+    by_seed = {}
+    for row in episodes:
+        by_seed.setdefault(row["seed"], []).append(row)
+    groups = list(by_seed.values())
+    Random(seed).shuffle(groups)
+    rows = [row for group in groups for row in group]
     quotas = [len(rows) * fractions[f"{split}_fraction"] for split in SPLITS]
     sizes = [math.floor(quota) for quota in quotas]
     order = sorted(range(len(SPLITS)), key=lambda i: quotas[i] - sizes[i], reverse=True)
     for i in order[:len(rows) - sum(sizes)]:
         sizes[i] += 1
     result = {}
-    start = 0
+    boundaries = [0, *accumulate(len(group) for group in groups)]
+    start = target = 0
     for split, size in zip(SPLITS, sizes, strict=True):
-        result[split] = rows[start:start + size]
-        start += size
+        target += size
+        # Choisir la frontière de groupe la plus proche de la taille souhaitée.
+        # À distance égale, garder la première frontière.
+        end = min(boundaries, key=lambda boundary: abs(boundary - target))
+        result[split] = rows[start:end]
+        start = end
     return result
 
 
