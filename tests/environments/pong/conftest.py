@@ -2,10 +2,10 @@
 
 import pytest
 
-from .factory import make_game
+from .fabrique import fabriquer_jeu
 
 
 @pytest.fixture
-def game():
+def jeu():
     """Isoler l'état de chaque scénario."""
-    return make_game()
+    return fabriquer_jeu()

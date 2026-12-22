@@ -29,6 +29,14 @@ Les tâches 2.1 et 2.2 sur les enregistrements ont été transférées à [l'iss
 - [x] 3.5 Construire les fenêtres de longueur configurable. Tester les historiques de 1, 2, 4 et 10 images sans franchir une fin de partie.
 - [x] 3.6 Vérifier que seules les images et les commandes entrent dans le modèle.
 
+## 3.5. Harmoniser le code en français
+
+[Issue #13](https://github.com/BuenoRuben/world-model-and-games/issues/13), entre les étapes 3 et 4.
+
+- [x] Franciser les noms du code, des paramètres, des scripts et des tests en conservant les noms des dossiers du projet, les anglicismes techniques et les interfaces des bibliothèques.
+- [x] Utiliser les noms français dans les nouvelles archives et pouvoir relire les archives existantes.
+- [x] Mettre à jour la documentation et vérifier les commandes et les tests.
+
 ## 4. Comment vérifier que la partie simulée reste jouable ?
 
 On prend un échange enregistré. Après les deux premières images, le modèle reçoit uniquement les commandes de cet échange. On garde la vraie suite pour la comparaison.
@@ -54,7 +62,7 @@ Si la balle occupe 4 pixels sur 3 072 et que seule la balle disparaît, plus de 
 
 Périmètre provisoire, à revoir avant de commencer.
 
-- [ ] 6.1 Projeter les commandes et concaténer les latents dans l'ordre temporel avec history_length = 2 par défaut.
+- [ ] 6.1 Projeter les commandes et concaténer les latents dans l'ordre temporel avec longueur_historique = 2 par défaut.
 - [ ] 6.2 Prédire le latent suivant par convolutions et mesurer l'erreur quadratique sur la cible encodée.
 - [ ] 6.3 Vérifier que les poids de l'autoencodeur restent inchangés et que la cible future est inaccessible en entrée.
 - [ ] 6.4 Décoder les prédictions et comparer à la copie de la dernière image.

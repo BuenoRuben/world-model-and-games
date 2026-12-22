@@ -3,53 +3,53 @@
 import pytest
 import torch
 
-from environments.base import BaseEnvironment
+from environments.base import EnvironnementBase
 
 
-class DemoEnvironment(BaseEnvironment):
+class EnvironnementDemo(EnvironnementBase):
     """Afficher un seul pixel blanc pour distinguer l'image d'un fond vide."""
 
-    recommended_history_length = 2
+    longueur_historique_recommandee = 2
     pixel_min, pixel_max = 0, 1
 
-    def __init__(self, history_length=2, shape=(1, 48, 64)):
-        super().__init__(history_length)
-        self.channels, self.height, self.width = shape
+    def __init__(self, longueur_historique=2, forme=(1, 48, 64)):
+        super().__init__(longueur_historique)
+        self.canaux, self.hauteur, self.largeur = forme
 
-    def reset(self, seed=42):
-        return self._initial_history()
+    def reinitialiser(self, graine=42):
+        return self._historique_initial()
 
-    def render(self):
-        image = torch.zeros(self.channels, self.height, self.width, dtype=torch.uint8)
+    def rendre(self):
+        image = torch.zeros(self.canaux, self.hauteur, self.largeur, dtype=torch.uint8)
         image[:, 0, 0] = 1
         return image
 
-    def step(self, keys):
+    def avancer(self, touches):
         raise AssertionError("Une initialisation ne doit pas avancer le jeu")
 
-    def encode_inputs(self, keys):
+    def encoder_entrees(self, touches):
         raise NotImplementedError
 
 
-def test_configured_history_overrides_recommendation():
-    game = DemoEnvironment(history_length=4)
-    assert game.recommended_history_length == 2
-    assert game.reset().shape[0] == 4
+def test_historique_configure_prioritaire():
+    jeu = EnvironnementDemo(longueur_historique=4)
+    assert jeu.longueur_historique_recommandee == 2
+    assert jeu.reinitialiser().shape[0] == 4
 
 
-@pytest.mark.parametrize("shape", [(1, 48, 64), (3, 32, 32)])
-def test_history_shape(shape):
-    images = DemoEnvironment(shape=shape).reset()
-    assert images.shape == (2, *shape)
+@pytest.mark.parametrize("forme", [(1, 48, 64), (3, 32, 32)])
+def test_forme_historique(forme):
+    images = EnvironnementDemo(forme=forme).reinitialiser()
+    assert images.shape == (2, *forme)
     assert images.dtype == torch.uint8
 
 
-def test_history_repeats_initial_frame():
-    game = DemoEnvironment()
-    assert all(torch.equal(image, game.render()) for image in game.reset())
+def test_historique_repete_image_initiale():
+    jeu = EnvironnementDemo()
+    assert all(torch.equal(image, jeu.rendre()) for image in jeu.reinitialiser())
 
 
-def test_history_frames_are_independent():
-    images = DemoEnvironment().reset()
+def test_images_historique_independantes():
+    images = EnvironnementDemo().reinitialiser()
     images[0, 0, 0, 0] = 0
     assert images[1, 0, 0, 0].item() == 1

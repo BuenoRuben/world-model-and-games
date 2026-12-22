@@ -7,102 +7,107 @@ import numpy as np
 import pytest
 import torch
 
-from utils.dataset import EpisodeDataset, encode_actions, keyboard_vocabulary
-from utils.recording import Recording, load
+from utils.dataset import DatasetEpisodes, encoder_commandes, vocabulaire_clavier
+from utils.enregistrement import Enregistrement, charger
 
 
-def test_keyboard_vocabulary():
+def test_vocabulaire_clavier():
     """Conserver les touches connues même absentes et une touche observée inconnue."""
-    episodes = [{"key_counts": {"z": 3, "custom": 1}}]
-    vocabulary = keyboard_vocabulary(episodes)
-    assert {"z", "s", "up", "down", "escape", "custom"} <= set(vocabulary)
-    assert vocabulary == sorted(set(vocabulary))
+    episodes = [{"comptes_touches": {"z": 3, "custom": 1}}]
+    vocabulaire = vocabulaire_clavier(episodes)
+    assert {"z", "s", "up", "down", "escape", "custom"} <= set(vocabulaire)
+    assert vocabulaire == sorted(set(vocabulaire))
 
 
-def test_encode_actions():
+def test_encoder_commandes():
     """Distinguer les colonnes, les pressions simultanées et l'absence de touche."""
-    result = encode_actions([["z", "x"], ["z", "s"], []], ["s", "x", "z"])
-    expected = np.array([[0, 1, 1], [1, 0, 1], [0, 0, 0]], dtype=np.bool_)
-    np.testing.assert_array_equal(result, expected, strict=True)
+    resultat = encoder_commandes([["z", "x"], ["z", "s"], []], ["s", "x", "z"])
+    attendu = np.array([[0, 1, 1], [1, 0, 1], [0, 0, 0]], dtype=np.bool_)
+    np.testing.assert_array_equal(resultat, attendu, strict=True)
 
 
 @pytest.fixture
-def prepare_reference(tmp_path):
+def preparer_reference(tmp_path):
     """Écrire deux épisodes de quatre pas, avec des pixels repérables."""
-    collection = tmp_path / "collection"
-    directory = tmp_path / "dataset"
-    commands = directory / "actions"
-    commands.mkdir(parents=True)
-    vocabulary = ["s", "x", "z"]
-    actions = [["z", "x"], ["s", "z"], [], ["s"]]
-    encoded = np.array([[0, 1, 1], [1, 0, 1], [0, 0, 0], [1, 0, 0]],
-                       dtype=np.bool_)
-    rows = []
-    for seed, pixels in [(11, [0, 20, 40, 60, 80]), (22, [100, 120, 140, 160, 255])]:
-        frames = np.array(pixels, dtype=np.uint8).reshape(5, 1, 1, 1)
-        filename = f"{seed}.npz"
-        Recording("reference", {}, seed, actions, frames).save(
-            collection, filename=filename
+    collecte = tmp_path / "collecte"
+    dossier = tmp_path / "dataset"
+    dossier_commandes = dossier / "commandes"
+    dossier_commandes.mkdir(parents=True)
+    vocabulaire = ["s", "x", "z"]
+    commandes = [["z", "x"], ["s", "z"], [], ["s"]]
+    encode = np.array([[0, 1, 1], [1, 0, 1], [0, 0, 0], [1, 0, 0]],
+                      dtype=np.bool_)
+    lignes = []
+    for graine, pixels in [(11, [0, 20, 40, 60, 80]), (22, [100, 120, 140, 160, 255])]:
+        images = np.array(pixels, dtype=np.uint8).reshape(5, 1, 1, 1)
+        nom_fichier = f"{graine}.npz"
+        Enregistrement("reference", {}, graine, commandes, images).sauvegarder(
+            collecte, nom_fichier=nom_fichier
         )
-        np.savez_compressed(commands / filename, actions=encoded)
-        rows.append({"file": filename, "seed": seed, "transitions": 4})
+        np.savez_compressed(dossier_commandes / nom_fichier, commandes=encode)
+        lignes.append({"fichier": nom_fichier, "graine": graine, "transitions": 4})
 
-    def create(history_length):
+    def creer(longueur_historique):
         """Fixer la longueur du contexte sans changer les images de référence."""
-        metadata = {
-            "version": 1, "collection": "../collection", "keys": vocabulary,
-            "history_length": history_length, "frame_shape": [1, 1, 1],
-            "pixel_min": 0, "pixel_max": 255, "splits": {"train": rows},
+        metadonnees = {
+            "version": 2, "collecte": "../collecte", "touches": vocabulaire,
+            "longueur_historique": longueur_historique, "forme_image": [1, 1, 1],
+            "pixel_min": 0, "pixel_max": 255, "partitions": {"entrainement": lignes},
         }
-        (directory / "splits.json").write_text(json.dumps(metadata), encoding="utf-8")
-        return EpisodeDataset(directory, "train")
+        (dossier / "partitions.json").write_text(
+            json.dumps(metadonnees), encoding="utf-8"
+        )
+        return DatasetEpisodes(dossier, "entrainement")
 
-    return create
+    return creer
 
 
-@pytest.mark.parametrize("history_length, expected", [
+@pytest.mark.parametrize("longueur_historique, attendu", [
     (1, [[0], [60], [100], [140]]),
     (2, [[0, 0], [40, 60], [100, 100], [120, 140]]),
     (4, [[0, 0, 0, 0], [0, 20, 40, 60], [100, 100, 100, 100], [100, 100, 120, 140]]),
     (10, [[0] * 10, [0] * 7 + [20, 40, 60],
           [100] * 10, [100] * 8 + [120, 140]]),
-], ids=["one", "two", "four", "ten"])
-def test_episode_histories(prepare_reference, history_length, expected):
+], ids=["un", "deux", "quatre", "dix"])
+def test_historiques_episodes(preparer_reference, longueur_historique, attendu):
     """Ne pas mélanger deux épisodes et garder la commande qui produit la cible."""
-    dataset = prepare_reference(history_length)
+    dataset = preparer_reference(longueur_historique)
     assert len(dataset) == 8
     # Début A, dernier pas A, début B, puis troisième pas B.
-    samples = [(0, [0, 1, 1], 20), (3, [1, 0, 0], 80),
-               (4, [0, 1, 1], 120), (6, [0, 0, 0], 160)]
-    for (index, action, target), images in zip(samples, expected, strict=True):
-        history, command, next_frame = dataset[index]
-        assert history.shape == (history_length, 1, 1, 1)
-        torch.testing.assert_close(history.flatten(), torch.tensor(images) / 255)
-        torch.testing.assert_close(command, torch.tensor(action, dtype=torch.float32))
-        torch.testing.assert_close(next_frame, torch.tensor([[[target / 255]]]))
+    echantillons = [(0, [0, 1, 1], 20), (3, [1, 0, 0], 80),
+                    (4, [0, 1, 1], 120), (6, [0, 0, 0], 160)]
+    for echantillon, images in zip(echantillons, attendu, strict=True):
+        indice, commande_attendue, cible = echantillon
+        historique, commande, image_suivante = dataset[indice]
+        assert historique.shape == (longueur_historique, 1, 1, 1)
+        torch.testing.assert_close(historique.flatten(), torch.tensor(images) / 255)
+        torch.testing.assert_close(
+            commande, torch.tensor(commande_attendue, dtype=torch.float32)
+        )
+        torch.testing.assert_close(image_suivante, torch.tensor([[[cible / 255]]]))
 
 
-def test_episode_cache(prepare_reference):
+def test_cache_episode(preparer_reference):
     """Charger un seul épisode jusqu'au prochain changement de contexte."""
-    with patch("utils.dataset.load", wraps=load) as reader:
-        dataset = prepare_reference(2)
-        reader.assert_not_called()
+    with patch("utils.dataset.charger", wraps=charger) as lecteur:
+        dataset = preparer_reference(2)
+        lecteur.assert_not_called()
         dataset[0]
         dataset[1]
-        assert reader.call_count == 1
+        assert lecteur.call_count == 1
         dataset[4]
-        assert reader.call_count == 2
+        assert lecteur.call_count == 2
         dataset[0]
-        assert reader.call_count == 3
+        assert lecteur.call_count == 3
 
 
-def test_model_input_types(prepare_reference):
+def test_types_entrees_modele(preparer_reference):
     """N'exposer que trois tenseurs flottants avec les valeurs normalisées."""
-    dataset = prepare_reference(1)
-    first, action, _ = dataset[0]
-    _, _, last = dataset[7]
+    dataset = preparer_reference(1)
+    premier, commande, _ = dataset[0]
+    _, _, dernier = dataset[7]
     assert len(dataset[0]) == 3
-    assert first.dtype == action.dtype == last.dtype == torch.float32
-    torch.testing.assert_close(first, torch.zeros((1, 1, 1, 1)))
-    torch.testing.assert_close(last, torch.ones((1, 1, 1)))
-    torch.testing.assert_close(action, torch.tensor([0., 1., 1.]))
+    assert premier.dtype == commande.dtype == dernier.dtype == torch.float32
+    torch.testing.assert_close(premier, torch.zeros((1, 1, 1, 1)))
+    torch.testing.assert_close(dernier, torch.ones((1, 1, 1)))
+    torch.testing.assert_close(commande, torch.tensor([0., 1., 1.]))
