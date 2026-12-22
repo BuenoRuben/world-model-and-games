@@ -50,7 +50,7 @@ Si la balle occupe 4 pixels sur 3 072 et que seule la balle disparaît, plus de 
 
 ## 5. Autoencodeur
 
-- [ ] 5.1 Construire un encodeur convolutif et un décodeur. Tester les dimensions à deux résolutions.
+- [x] 5.1 Construire un encodeur convolutif et un décodeur. Tester les dimensions à deux résolutions. [PR #23](https://github.com/BuenoRuben/world-model-and-games/pull/23)
 - [ ] 5.2 Entraîner la reconstruction sur les images seules et mémoriser un mini-lot pour vérifier la chaîne.
 - [ ] 5.3 Évaluer la conservation de la balle et des raquettes sur validation, en particulier lors des contacts.
 - [ ] 5.4 Comparer deux tailles de représentation et sauvegarder le modèle retenu.
