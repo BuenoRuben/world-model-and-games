@@ -96,8 +96,8 @@ class Recorder:
         return match.save(Path(self.experiment["data_dir"]) / game)
 
 
-def load(path: Path) -> Recording:
-    """Lire le fichier sans charger le simulateur."""
+def load(path: Path, *, include_frames: bool = True) -> Recording:
+    """Lire le fichier sans simulateur, avec ou sans les pixels archivés."""
     with np.load(path, allow_pickle=False) as archive:
         if archive["version"].item() != 1:
             raise ValueError("Version d'enregistrement inconnue")
@@ -106,5 +106,6 @@ def load(path: Path) -> Recording:
             settings=json.loads(archive["settings"].item()),
             seed=int(archive["seed"].item()),
             actions=json.loads(archive["actions"].item()),
-            frames=archive["frames"] if "frames" in archive.files else None,
+            frames=(archive["frames"]
+                    if include_frames and "frames" in archive else None),
         )

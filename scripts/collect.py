@@ -1,5 +1,6 @@
 """Lancer une collecte pour le jeu sélectionné dans pipeline.toml."""
 
+import argparse
 import json
 from collections import Counter
 from dataclasses import asdict
@@ -8,7 +9,7 @@ from pathlib import Path
 from time import perf_counter
 
 from utils.collection import collect_episodes
-from utils.config import DEFAULT_CONFIG
+from utils.config import DEFAULT_CONFIG, load_config
 from utils.experiment import start_experiment
 
 
@@ -34,16 +35,17 @@ def summarize(episodes: list[dict], seconds: float) -> dict:
     }
 
 
-def collect(path: Path = DEFAULT_CONFIG) -> Path:
+def collect(path: Path = DEFAULT_CONFIG, *, name: str = "_default") -> Path:
     """Archiver les paramètres et relier le manifeste aux résultats du lancement."""
-    config, run = start_experiment(path)
+    requested = load_config(path)["experiment"]
+    root = path.resolve().parent / requested["data_dir"] / requested["game"]
+    root = root / "collections"
+    config, run = start_experiment(path, name=name, paired_root=root)
     experiment = config["experiment"]
     name = experiment["game"]
     module = import_module(f"environments.{name}.controller")
     parameters = module.Parameters()
-    directory = path.resolve().parent / experiment["data_dir"] / name / "collections"
-    directory = directory / run.name
-    directory.mkdir(parents=True)
+    directory = root / run.name
     (run / "collection.json").write_text(
         json.dumps(asdict(parameters), ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -78,4 +80,7 @@ def collect(path: Path = DEFAULT_CONFIG) -> Path:
 
 
 if __name__ == "__main__":
-    print(f"Épisodes enregistrés dans {collect()}")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--name", default="_default", help="Nom de la collecte")
+    args = parser.parse_args()
+    print(f"Épisodes enregistrés dans {collect(name=args.name)}")

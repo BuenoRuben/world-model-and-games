@@ -20,6 +20,10 @@ Pour [le contrôleur de Pong](environments/pong/test_controller.py), les probabi
 
 Les [statistiques propres à Pong](environments/pong/test_collection.py) distinguent les rebonds des remises en jeu et identifient les matchs terminés à la limite des pas.
 
+Pour la préparation des datasets, [test_dataset_split.py](test_dataset_split.py) contrôle la répartition des épisodes et [test_dataset.py](test_dataset.py) vérifie le vocabulaire, les fenêtres, le cache et les tenseurs fournis au modèle sur des images de référence. Les [tests de nommage](test_experiment.py) couvrent les collisions. Les [tests communs par environnement](environments/test_dataset_contract.py) préparent deux épisodes et comparent les historiques, les commandes et les cibles aux enregistrements archivés, avec et sans sauvegarde des images.
+
+Le [test spécifique à Pong](environments/pong/test_dataset.py) vérifie que les touches Z et S se compensent dans le jeu et que les deux restent présentes dans le dataset avec X.
+
 ## Pourquoi deux contrôles du format par jeu ?
 
 Une image peut être correcte au premier affichage et perdre une dimension après une commande. [Les tests communs](environments/test_render_contract.py) examinent séparément `render()` après initialisation et l'image renvoyée par `step([])`. Rappeler `render()` dans le second test pourrait masquer un défaut de la valeur renvoyée par `step`.

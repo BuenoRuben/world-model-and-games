@@ -34,14 +34,14 @@ On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on 
 
 ```text
 images t-1 et t → encodeur appliqué à chaque image → deux représentations
-commandes t-1 et t → projection → commandes projetées
-représentations et commandes projetées → dynamique → prédiction de z_{t+1}
+commande t → projection → commande projetée
+représentations et commande projetée → dynamique → prédiction de z_{t+1}
 prédiction de z_{t+1} → décodeur → image t+1
 ```
 
 On fige l'autoencodeur et on entraîne la projection des commandes et la dynamique. La cible est l'encodage de la vraie image suivante. On peut préparer les latents une seule fois pour comparer plusieurs modèles de dynamique.
 
-Deux positions successives donnent une indication sur la direction de la balle. Pour commencer, on concatène les grilles latentes dans l'ordre temporel avec les commandes projetées, puis on applique un petit réseau convolutif. Le paramètre `history_length` règle la longueur de l'historique. Une nouvelle longueur implique de réentraîner ce réseau.
+Deux positions successives donnent une indication sur la direction de la balle. Pour commencer, on concatène les grilles latentes dans l'ordre temporel avec la commande courante projetée, puis on applique un petit réseau convolutif. Le paramètre `history_length` règle la longueur de l'historique. Une nouvelle longueur implique de réentraîner ce réseau.
 
 ### À quel moment combiner les deux images ?
 
@@ -129,12 +129,32 @@ Dans [pipeline.toml](pipeline.toml), la section `[recording]` accepte deux modes
 
 Depuis la racine, lancer `uv run python -m scripts.collect`. Le jeu et la graine viennent de `[experiment]`, la quantité de `[collection]` et le stockage des images de `[recording]`. La collecte utilise le [contrôleur de Pong](environments/pong/README.md#commandes-automatiques) sans fenêtre ni attente entre les pas.
 
-Deux dossiers portent le même identifiant de lancement.
+Deux dossiers portent le même identifiant de lancement. L’option `--name essai` choisit leur nom. Par défaut (`_default`), le nom est la date et l’heure à la minute (par exemple `20261222_0930`). Un suffixe `-1`, `-2`, etc. évite d’écraser une collecte ou ses résultats existants.
 
 - `data/pong/collections/<identifiant>/` contient les épisodes numérotés à partir de `000001.npz` et le fichier `manifest.json` avec leurs graines et leurs durées en pas. Chaque fichier s’ouvre avec `scripts.replay`.
 - `results/<identifiant>/` contient `pipeline.toml`, `metadata.json` et `collection.json`. Ce dernier archive les paramètres effectifs du contrôleur, y compris les touches supplémentaires.
 
 Le bilan `summary.json` dans le dossier de résultats indique les durées en pas, les octets des NPZ, le temps de simulation et d’écriture des épisodes, et la fréquence de chaque touche observée (fraction des pas, touches simultanées incluses). Pour Pong, `contacts` compte les rebonds sur les raquettes hors remises en jeu. `limit_reached` compte les épisodes terminés sans victoire. Ils sont conservés.
+
+## Préparer les partitions
+
+Lancer `uv run python -m scripts.prepare_dataset --collection <identifiant> --name essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.split_seed` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont pris dans l’ordre du manifeste, mélangés avec la graine du split, puis répartis selon les plus grands restes pour conserver tous les épisodes. Réordonner le manifeste peut modifier les partitions. Les références répétées à un fichier sont refusées. Plusieurs épisodes ayant la même graine sont regroupés dans une seule partition. Les limites des partitions se placent aux frontières de groupe les plus proches des tailles souhaitées, ce qui peut modifier les proportions. Avec seulement un ou deux épisodes, la totalité est affectée à l’entraînement et les partitions de validation et de test restent vides.
+
+Le dossier `data/pong/datasets/essai/` conserve la configuration et `splits.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions. Le dossier contient également `actions/` avec un tableau booléen compressé par épisode. Le vocabulaire commun à toutes les touches nommées de Pygame et aux touches observées est trié puis archivé dans `splits.json`. Les touches inconnues du jeu restent représentées, y compris les pressions simultanées.
+
+Le même dataset fournit les entrées des deux apprentissages.
+
+\`\`\`python
+from pathlib import Path
+from utils.dataset import EpisodeDataset
+
+dataset = EpisodeDataset(Path("data/pong/datasets/essai"), "train")
+history, command, target = dataset[0]
+\`\`\`
+
+Chaque transition donne H images d'entrée (H = \`dynamics.history_length\` de la préparation), la commande qui produit l'image suivante et cette image cible. Les formes sont (H, C, hauteur, largeur), (nombre de touches,) et (C, hauteur, largeur). Au début de chaque épisode, les images manquantes sont remplacées par son image initiale. L'autoencodeur pourra utiliser l'historique ou l'image cible. Les commandes et les pixels sont stockés en booléens et uint8, puis convertis en float32 pour le modèle, avec les pixels normalisés entre 0 et 1.
+
+Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si ses images n'ont pas été enregistrées. Il libère le cache en changeant d'épisode. La préparation conserve les mêmes références pour tous les apprentissages. Pour la première collecte de 1 000 épisodes, le dataset comporte 285 342 transitions, dont 227 688 pour l'entraînement, 28 542 pour la validation et 29 112 pour le test. Les 133 touches donnent 0,68 Mo de commandes compressées supplémentaires. Les images restent dans les NPZ de la collecte (8,30 Mo).
 
 ## Interface des jeux
 
@@ -170,4 +190,4 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
-La préparation des jeux de données et l'entraînement des modèles restent à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+L'entraînement des modèles reste à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.

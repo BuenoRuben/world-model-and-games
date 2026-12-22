@@ -22,7 +22,38 @@ def _git_commit() -> str | None:
         return None
 
 
-def start_experiment(path: str | Path = DEFAULT_CONFIG) -> tuple[dict, Path]:
+def named_directory(root: Path, name: str = "_default",
+                    paired_root: Path | None = None) -> Path:
+    """Réserver un nom libre, éventuellement dans les deux dossiers associés."""
+    if name == "_default":
+        name = datetime.now().strftime("%Y%m%d_%H%M")
+    if not name or Path(name).name != name or name in (".", "..") or ":" in name:
+        raise ValueError("Le nom doit être un nom de dossier simple")
+    root.mkdir(parents=True, exist_ok=True)
+    if paired_root is not None:
+        paired_root.mkdir(parents=True, exist_ok=True)
+    number = 0
+    while True:
+        candidate = name if number == 0 else f"{name}-{number}"
+        directory = root / candidate
+        try:
+            directory.mkdir()
+        except FileExistsError:
+            number += 1
+            continue
+        if paired_root is not None:
+            try:
+                (paired_root / candidate).mkdir()
+            except FileExistsError:
+                directory.rmdir()
+                number += 1
+                continue
+        return directory
+
+
+def start_experiment(path: str | Path = DEFAULT_CONFIG, *,
+                     name: str | None = None,
+                     paired_root: Path | None = None) -> tuple[dict, Path]:
     """Archiver la configuration et renvoyer les paramètres et le dossier créés."""
     path = Path(path).resolve()
     content = path.read_bytes()
@@ -37,7 +68,10 @@ def start_experiment(path: str | Path = DEFAULT_CONFIG) -> tuple[dict, Path]:
 
     root = path.parent / experiment["results_dir"]
     root.mkdir(parents=True, exist_ok=True)
-    directory = Path(mkdtemp(prefix=now.strftime("%Y%m%d_%H%M%SZ_"), dir=root))
+    if name is None:
+        directory = Path(mkdtemp(prefix=now.strftime("%Y%m%d_%H%M%SZ_"), dir=root))
+    else:
+        directory = named_directory(root, name, paired_root)
     (directory / "pipeline.toml").write_bytes(content)
     (directory / "metadata.json").write_text(
         json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
