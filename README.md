@@ -34,14 +34,14 @@ On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on 
 
 ```text
 images t-1 et t → encodeur appliqué à chaque image → deux représentations
-commandes t-1 et t → projection → commandes projetées
-représentations et commandes projetées → dynamique → prédiction de z_{t+1}
+commande t → projection → commande projetée
+représentations et commande projetée → dynamique → prédiction de z_{t+1}
 prédiction de z_{t+1} → décodeur → image t+1
 ```
 
 On fige l'autoencodeur et on entraîne la projection des commandes et la dynamique. La cible est l'encodage de la vraie image suivante. On peut préparer les latents une seule fois pour comparer plusieurs modèles de dynamique.
 
-Deux positions successives donnent une indication sur la direction de la balle. Pour commencer, on concatène les grilles latentes dans l'ordre temporel avec les commandes projetées, puis on applique un petit réseau convolutif. Le paramètre `history_length` règle la longueur de l'historique. Une nouvelle longueur implique de réentraîner ce réseau.
+Deux positions successives donnent une indication sur la direction de la balle. Pour commencer, on concatène les grilles latentes dans l'ordre temporel avec la commande courante projetée, puis on applique un petit réseau convolutif. Le paramètre `history_length` règle la longueur de l'historique. Une nouvelle longueur implique de réentraîner ce réseau.
 
 ### À quel moment combiner les deux images ?
 
@@ -140,7 +140,7 @@ Le bilan `summary.json` dans le dossier de résultats indique les durées en pas
 
 Lancer `uv run python -m scripts.prepare_dataset --collection <identifiant> --name essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.split_seed` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont triés par graine, mélangés, puis répartis selon les plus grands restes pour conserver tous les épisodes. Les graines répétées dans une collecte sont refusées.
 
-Le dossier `data/pong/datasets/essai/` conserve la configuration et `splits.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions.
+Le dossier `data/pong/datasets/essai/` conserve la configuration et `splits.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions. Le dossier contient également `actions/` avec un tableau booléen compressé par épisode. Le vocabulaire commun à toutes les touches nommées de Pygame et aux touches observées est trié puis archivé dans `splits.json`. Les touches inconnues du jeu restent représentées, y compris les pressions simultanées.
 
 ## Interface des jeux
 

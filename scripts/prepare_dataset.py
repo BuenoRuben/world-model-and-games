@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from utils.config import DEFAULT_CONFIG, load_config
-from utils.dataset import split_episodes
+from utils.dataset import prepare_actions, split_episodes
 from utils.experiment import named_directory
 
 
@@ -26,8 +26,12 @@ def prepare_dataset(collection: Path, name: str = "_default",
     seed = settings.get("split_seed", experiment["seed"])
     partitions = split_episodes(manifest["episodes"], settings, seed)
     directory = named_directory(root / "datasets", name)
+    features = prepare_actions(collection, directory, manifest["episodes"],
+                               manifest["game"])
     splits = {
         "version": 1,
+        "history_length": config["dynamics"]["history_length"],
+        **features,
         "collection": os.path.relpath(collection, directory),
         "game": manifest["game"],
         "split_seed": seed,
