@@ -136,6 +136,12 @@ Deux dossiers portent le même identifiant de lancement. L’option `--name essa
 
 Le bilan `summary.json` dans le dossier de résultats indique les durées en pas, les octets des NPZ, le temps de simulation et d’écriture des épisodes, et la fréquence de chaque touche observée (fraction des pas, touches simultanées incluses). Pour Pong, `contacts` compte les rebonds sur les raquettes hors remises en jeu. `limit_reached` compte les épisodes terminés sans victoire. Ils sont conservés.
 
+## Préparer les partitions
+
+Lancer `uv run python -m scripts.prepare_dataset --collection <identifiant> --name essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.split_seed` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont triés par graine, mélangés, puis répartis selon les plus grands restes pour conserver tous les épisodes. Les graines répétées dans une collecte sont refusées.
+
+Le dossier `data/pong/datasets/essai/` conserve la configuration et `splits.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions.
+
 ## Interface des jeux
 
 Chaque jeu implémente [BaseEnvironment](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamics.history_length` reste celle utilisée par le modèle.

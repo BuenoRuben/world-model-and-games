@@ -38,6 +38,10 @@ def parse_config(content: bytes) -> dict:
     if type(history) is not int or history < 1:
         raise ValueError("history_length doit être un entier positif")
 
+    split_seed = config["dataset"].get("split_seed", config["experiment"]["seed"])
+    if type(split_seed) is not int:
+        raise ValueError("dataset.split_seed doit être un entier")
+
     fractions = [
         config["dataset"][f"{split}_fraction"]
         for split in ("train", "validation", "test")

@@ -25,6 +25,7 @@ save_frames = true
 episodes = 1000
 
 [dataset]
+split_seed = 42
 train_fraction = 0.8
 validation_fraction = 0.1
 test_fraction = 0.1
