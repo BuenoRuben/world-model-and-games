@@ -1,6 +1,8 @@
 """Entraîner puis évaluer un autoencodeur sur un dataset préparé."""
 
 import argparse
+import csv
+import json
 import math
 from pathlib import Path
 from time import perf_counter
@@ -36,6 +38,34 @@ def _afficher_mesures(nom: str, mesures: dict) -> None:
     print(f"{nom} | {valeurs}", flush=True)
 
 
+def _archiver_contexte(sortie: Path, train: DatasetEpisodes, modele: torch.nn.Module,
+                       device: torch.device, graine: int, test_final: bool) -> None:
+    """Compléter la trace de l'expérience avec les paramètres réellement utilisés."""
+    chemin = sortie / "metadonnees.json"
+    contexte = json.loads(chemin.read_text(encoding="utf-8"))
+    contexte.update(
+        dataset=train.dossier.name, collecte=train.collecte.resolve().name,
+        longueur_historique=train.longueur_historique, forme_image=train.forme_image,
+        graine_entrainement=graine, device=str(device), torch=torch.__version__,
+        parametres=sum(p.numel() for p in modele.parameters() if p.requires_grad),
+        test_final=test_final,
+    )
+    chemin.write_text(json.dumps(contexte, indent=2) + "\n", encoding="utf-8")
+
+
+def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
+    """Écrire une ligne par époque sans perdre les précédentes en cas d'arrêt."""
+    chemin = sortie / "metriques.csv"
+    with chemin.open("a", encoding="utf-8", newline="") as fichier:
+        csv_sortie = csv.writer(fichier)
+        if bilan["epoch"] == 0:
+            csv_sortie.writerow(["epoch", "train_loss", "val_bce", "val_mse",
+                                 "val_mae", "secondes"])
+        mesures = bilan["modele"]
+        csv_sortie.writerow([bilan["epoch"], bilan["train_loss"], mesures["bce"],
+                             mesures["mse"], mesures["mae"], bilan["secondes"]])
+
+
 def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path:
     """Lancer l'AE et réserver le test à une demande explicite en fin de parcours."""
     config, sortie = demarrer_experience(chemin)
@@ -49,13 +79,14 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path
     device = choisir_device(reglage["device"])
     torch.manual_seed(reglage["graine"])
     modele = AutoencodeurConvolutif(train.forme_image, ae).to(device)
+    _archiver_contexte(sortie, train, modele, device, reglage["graine"], test_final)
     total = math.ceil(len(train) / ae["batch_size"])
     epochs = ae["epochs"]
     print(f"Dataset {dossier.name} | historique {train.longueur_historique} | {device}")
     print(f"Entraînement {len(train)} | validation {len(validation)} transitions")
     print(f"AE {ae['architecture']} {ae['encodage']} | latent {ae['dimension_latente']}"
           f" | {ae['optimizer']} | {ae['loss']} | lr {ae['learning_rate']}"
-          f" | batch {ae['batch_size']} | {epochs} époques")
+          f" | batch {ae['batch_size']} | epochs {epochs}")
     print(f"Résultats dans {sortie}", flush=True)
 
     def progression(numero: int) -> None:
@@ -72,7 +103,12 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path
     debut = dernier = perf_counter()
     for bilan in entrainer_autoencodeur(modele, train, validation, config, progression):
         epoch = bilan["epoch"]
+        _ecrire_bilan(sortie, bilan)
         if epoch == 0:
+            references = {nom: bilan[nom] for nom in ("noir", "copie")}
+            (sortie / "references_validation.json").write_text(
+                json.dumps(references, indent=2) + "\n", encoding="utf-8"
+            )
             _afficher_mesures("Noir", bilan["noir"])
             _afficher_mesures("Copie", bilan["copie"])
         print(f"Époque {epoch}/{epochs} | {bilan['secondes']:.1f} s | "
@@ -82,9 +118,13 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path
         debut = dernier = perf_counter()
 
     if test is not None:
-        for nom, mesures in evaluer_autoencodeur(
+        resultats = evaluer_autoencodeur(
             modele, test, ae["batch_size"], references=True
-        ).items():
+        )
+        (sortie / "test.json").write_text(
+            json.dumps(resultats, indent=2) + "\n", encoding="utf-8"
+        )
+        for nom, mesures in resultats.items():
             _afficher_mesures(f"Test {nom}", mesures)
 
     print("=" * 72)

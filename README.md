@@ -213,6 +213,14 @@ Un batch de 64 points avec deux images d'historique contient 128 images, répét
 
 La validation a lieu avant la première mise à jour et après chaque époque. Pour évaluer une configuration retenue, ajouter `--test-final` au lancement. Seul ce mode consulte la partition de test, une fois après la dernière époque. Le lanceur entraîne uniquement l'AE. Les poids ne sont pas encore sauvegardés.
 
+### Lire les résultats
+
+Chaque lancement archive le TOML, le commit et les paramètres effectifs dans le dossier indiqué au démarrage. `metriques.csv` contient une ligne par époque. L'époque 0 décrit les poids initiaux, sans loss d'entraînement. Les autres lignes donnent la loss pendant les mises à jour, les trois erreurs de validation et la durée en secondes, validation comprise. Les moyennes portent sur toutes les valeurs des images, canaux compris, même si le dernier batch est incomplet.
+
+Les valeurs faibles sont préférables pour la BCE, la MSE et la MAE (erreur absolue moyenne). `references_validation.json` donne les scores d'un écran noir et d'une copie exacte sur les mêmes historiques. Avec `--test-final`, `test.json` contient les trois comparaisons sur le test. La BCE utilise la convention de PyTorch aux bornes, avec un logarithme limité à −100. Pour un pixel blanc prédit noir, la contribution est donc 100. Une copie exacte d'un pixel à 0,5 donne une BCE de 0,693 environ.
+
+Pour entraîner avec `binary_cross_entropy`, fournir des sorties dans [0, 1] à `BCELoss`. Avec `mse`, si une sortie sort de cet intervalle, la BCE d'évaluation est indisponible (case vide du CSV, `null` en JSON). Les autres mesures conservent les valeurs prédites.
+
 ## Interface des jeux
 
 Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamique.longueur_historique` reste celle utilisée par le modèle.
