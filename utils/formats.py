@@ -24,6 +24,10 @@ def reglages_jeu(jeu: str, reglages: dict) -> dict:
 
 def config_ancienne(config: dict) -> dict:
     """Relire une configuration archivée avant le renommage des paramètres."""
+    for section in ("autoencodeur", "dynamique"):
+        modele = config.get(section, {})
+        if "perte" in modele:
+            modele.setdefault("loss", modele.pop("perte"))
     if "experiment" not in config:
         return config
     config = traduire_cles(config, {
@@ -50,7 +54,7 @@ def config_ancienne(config: dict) -> dict:
         })
     noms_modele = {
         "history_length": "longueur_historique", "latent_channels": "canaux_latents",
-        "loss": "perte", "learning_rate": "taux_apprentissage",
+        "learning_rate": "taux_apprentissage",
         "batch_size": "taille_batch",
         "epochs": "epoques", "action_embedding_dim": "dimension_embedding_commande",
     }
