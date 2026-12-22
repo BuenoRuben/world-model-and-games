@@ -23,10 +23,10 @@ def split_episodes(episodes: list[dict], fractions: dict, seed: int) -> dict:
     """Répartir des graines uniques, avec arrondi par les plus grands restes."""
     if not episodes:
         raise ValueError("La collecte ne contient aucun épisode")
-    if len({row["seed"] for row in episodes}) != len(episodes):
-        raise ValueError("La collecte contient des graines d'épisode dupliquées")
     if len({row["file"] for row in episodes}) != len(episodes):
         raise ValueError("La collecte contient des fichiers d'épisode dupliqués")
+    if len({row["seed"] for row in episodes}) != len(episodes):
+        raise ValueError("La collecte contient des graines d'épisode dupliquées")
     rows = sorted(episodes, key=lambda row: row["seed"])
     if len(rows) <= 2:
         return {"train": rows, "validation": [], "test": []}

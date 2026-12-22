@@ -38,3 +38,10 @@ def test_small_collection(count):
     assert sorted(partitions["train"], key=lambda row: row["seed"]) == rows
     assert partitions["validation"] == []
     assert partitions["test"] == []
+
+
+def test_duplicate_file():
+    """Un fichier référencé deux fois ne doit pas compter comme deux épisodes."""
+    rows = _episodes(3)
+    with pytest.raises(ValueError, match="fichiers d'épisode dupliqués"):
+        split_episodes(rows + [rows[0].copy()], FRACTIONS, 42)
