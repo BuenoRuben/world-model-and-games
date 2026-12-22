@@ -111,3 +111,52 @@ def test_types_entrees_modele(preparer_reference):
     torch.testing.assert_close(premier, torch.zeros((1, 1, 1, 1)))
     torch.testing.assert_close(dernier, torch.ones((1, 1, 1)))
     torch.testing.assert_close(commande, torch.tensor([0., 1., 1.]))
+
+
+# Les images finales 80 et 255 servent seulement de cibles de la dynamique.
+HISTORIQUES = [[0, 0], [0, 20], [20, 40], [40, 60],
+               [100, 100], [100, 120], [120, 140], [140, 160]]
+
+
+@pytest.mark.parametrize("taille, tailles", [(3, [3, 3, 2]), (64, [8])])
+def test_batchs_entre_episodes(preparer_reference, taille, tailles):
+    """Compléter le batch avec B en répétant la première image de B dans sa fenêtre."""
+    batchs = list(preparer_reference(2).batchs_historiques(taille))
+    assert [len(batch) for batch in batchs] == tailles
+    attendu = torch.tensor(HISTORIQUES).reshape(8, 2, 1, 1, 1) / 255
+    torch.testing.assert_close(torch.cat(batchs), attendu)
+
+
+def test_melange_complet(preparer_reference):
+    """Conserver chaque fenêtre une seule fois après permutation."""
+    genere = preparer_reference(2).batchs_historiques(3, np.random.default_rng(42))
+    pixels = (torch.cat(list(genere)).reshape(8, 2) * 255).round().tolist()
+    assert sorted(pixels) == HISTORIQUES
+    assert pixels != HISTORIQUES
+
+
+def test_melange_reproductible(preparer_reference):
+    """Retrouver les mêmes batchs à partir de deux générateurs de même graine."""
+    dataset = preparer_reference(2)
+    a = dataset.batchs_historiques(3, np.random.default_rng(42))
+    b = dataset.batchs_historiques(3, np.random.default_rng(42))
+    torch.testing.assert_close(list(a), list(b))
+
+
+def test_une_lecture_par_episode(preparer_reference):
+    """Éviter de décompresser à nouveau un épisode à chaque changement de batch."""
+    dataset = preparer_reference(2)
+    with patch("utils.dataset.charger", wraps=charger) as lecteur:
+        list(dataset.batchs_historiques(3, np.random.default_rng(42)))
+    assert sorted(appel.args[0].name for appel in lecteur.call_args_list) == [
+        "11.npz", "22.npz",
+    ]
+
+
+def test_batch_independant_du_tampon(preparer_reference):
+    """La réutilisation du tampon ne doit pas écraser le premier batch."""
+    parcours = preparer_reference(2).batchs_historiques(3)
+    premier = next(parcours)
+    copie = premier.clone()
+    list(parcours)
+    assert torch.equal(premier, copie)

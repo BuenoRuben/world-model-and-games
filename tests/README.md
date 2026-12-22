@@ -5,6 +5,8 @@ Depuis la racine du dépôt, après `uv sync --locked`, choisir la portée de la
 | Commande | Ce qu'elle vérifie |
 |---|---|
 | `uv run pytest` | Toute la suite |
+| `uv run pytest tests/test_entrainer_autoencodeur.py` | Entraînement et mémorisation pixel par pixel de quatre motifs de 8 × 8, chacun appris séparément |
+| `uv run pytest tests/test_evaluer_autoencodeur.py tests/test_lanceur_entrainement.py` | Métriques, archivage et évaluation finale facultative |
 | `uv run pytest tests/test_autoencodeur.py` | Encodage séparé, configuration, reconstructions et gradients de la BCE |
 | `uv run pytest tests/environments/test_contrat_rendu.py` | Format des images de chaque jeu |
 | `uv run pytest tests/environments/pong` | Rendu, commandes, collisions et matchs du jeu de raquettes |

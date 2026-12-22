@@ -2,6 +2,7 @@
 
 import math
 from bisect import bisect_right
+from collections.abc import Iterator
 from importlib import import_module
 from pathlib import Path
 from random import Random
@@ -110,6 +111,7 @@ class DatasetEpisodes(Dataset):
         (metadonnees, self.dossier_commandes,
          self.cle_commandes) = lire_partitions(self.dossier)
         self.collecte = self.dossier / metadonnees["collecte"]
+        self.jeu = metadonnees.get("jeu")
         self.longueur_historique = metadonnees["longueur_historique"]
         self.vocabulaire = metadonnees["touches"]
         self.forme_image = tuple(metadonnees["forme_image"])
@@ -125,24 +127,31 @@ class DatasetEpisodes(Dataset):
         """Compter toutes les transitions, y compris au début et à la fin."""
         return self.fins[-1] if self.fins else 0
 
+    def _lire_images(self, episode: int) -> np.ndarray:
+        """Lire ou rejouer un match sans charger l'archive des commandes encodées."""
+        ligne = self.episodes[episode]
+        chemin = self.collecte / ligne["fichier"]
+        match = charger(chemin)
+        images = match.rendre()
+        if (match.graine != ligne["graine"]
+                or images.shape != (ligne["transitions"] + 1, *self.forme_image)
+                or images.dtype != np.uint8):
+            raise ValueError(f"Dimensions ou types inattendus : {chemin}")
+        return images
+
     def _charger_episode(self, episode: int) -> None:
         """Remplacer le seul épisode en mémoire et vérifier ses dimensions."""
         if self.episode_en_cache == episode:
             return
         ligne = self.episodes[episode]
-        chemin = self.collecte / ligne["fichier"]
         self.episode_en_cache = self.images = self.commandes = None
-        match = charger(chemin)
-        images = match.rendre()
+        images = self._lire_images(episode)
         with np.load(self.dossier / self.dossier_commandes / ligne["fichier"],
                      allow_pickle=False) as archive:
             commandes = archive[self.cle_commandes]
-        if (match.graine != ligne["graine"]
-                or images.shape != (ligne["transitions"] + 1, *self.forme_image)
-                or images.dtype != np.uint8
-                or commandes.shape != (ligne["transitions"], len(self.vocabulaire))
+        if (commandes.shape != (ligne["transitions"], len(self.vocabulaire))
                 or commandes.dtype != np.bool_):
-            raise ValueError(f"Dimensions ou types inattendus : {chemin}")
+            raise ValueError(f"Dimensions ou types inattendus : {ligne['fichier']}")
         self.images, self.commandes = images, commandes
         self.episode_en_cache = episode
 
@@ -150,6 +159,44 @@ class DatasetEpisodes(Dataset):
         """Convertir les pixels dans [0, 1] à partir de la plage du jeu."""
         return ((torch.from_numpy(images).float() - self.pixel_min)
                 / (self.pixel_max - self.pixel_min))
+
+    def _indices(self, pas: np.ndarray) -> np.ndarray:
+        """Compléter à gauche avec l'image initiale, même au début d'un batch."""
+        offsets = np.arange(1 - self.longueur_historique, 1)
+        return np.maximum(0, pas[..., None] + offsets)
+
+    def batchs_historiques(
+        self, batch_size: int, rng: np.random.Generator | None = None,
+    ) -> Iterator[torch.Tensor]:
+        """Mélanger épisodes puis transitions si un générateur est fourni."""
+        if type(batch_size) is not int or batch_size < 1:
+            raise ValueError("batch_size doit être un entier positif")
+        episodes = np.arange(len(self.episodes))
+        if rng is not None:
+            rng.shuffle(episodes)
+        # Seul le batch incomplet passe d'un épisode au suivant. Les indices
+        # d'un historique sont toujours calculés dans son épisode d'origine.
+        batch = np.empty((batch_size, self.longueur_historique, *self.forme_image),
+                         dtype=np.uint8)
+        remplis = 0
+        for episode in episodes:
+            images = self._lire_images(episode)
+            pas = np.arange(len(images) - 1)
+            if rng is not None:
+                rng.shuffle(pas)
+            debut = 0
+            while debut < len(pas):
+                taille = min(batch_size - remplis, len(pas) - debut)
+                indices = self._indices(pas[debut:debut + taille])
+                batch[remplis:remplis + taille] = images[indices]
+                remplis += taille
+                debut += taille
+                if remplis == batch_size:
+                    yield self._normaliser(batch)
+                    remplis = 0
+            del images
+        if remplis:
+            yield self._normaliser(batch[:remplis])
 
     def __getitem__(self, indice: int) -> tuple[torch.Tensor, ...]:
         """Produire F[t-H+1:t+1], A[t] et F[t+1] dans le même épisode."""
@@ -160,7 +207,7 @@ class DatasetEpisodes(Dataset):
         episode = bisect_right(self.fins, indice)
         pas = indice - (self.fins[episode - 1] if episode else 0)
         self._charger_episode(episode)
-        indices = np.maximum(0, np.arange(pas - self.longueur_historique + 1, pas + 1))
+        indices = self._indices(np.asarray(pas))
         historique = self._normaliser(self.images[indices])
         commande = torch.from_numpy(self.commandes[pas]).float()
         cible = self._normaliser(self.images[pas + 1])

@@ -30,24 +30,34 @@ image t → encodeur → z_t → décodeur → reconstruction de l'image t
 
 On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on commence avec un autoencodeur convolutif déterministe et une loss binaire par pixel. Avant de figer les poids, on vérifie sur des parties inédites que la balle reste visible, y compris au contact d'une raquette. Le fond noir domine suffisamment l'image pour masquer cette erreur dans une moyenne.
 
-### 2. Prédire la prochaine représentation
+### 2. Entraîner la dynamique à prédire la prochaine image
+
+Deux positions successives donnent une indication sur la direction de la balle. Pour la [première dynamique prévue en #6](https://github.com/BuenoRuben/world-model-and-games/issues/6), un réseau de couches linéaires (MLP) recevra les représentations de l'historique et la commande projetée. On entraînera ce réseau et la projection de la commande en gardant les poids de l'autoencodeur figés.
+
+En **encodage séparé**, chaque image donne un vecteur. On les concatène dans l'ordre temporel et la dynamique prédit un vecteur pour la prochaine image.
+
+En **encodage conjoint**, on empile les images sur l'axe des canaux. L'autoencodeur apprend à reconstruire tout l'historique dans l'ordre. Pour entraîner la dynamique, seule la nouvelle image contribue à la loss. Voici un exemple avec quatre images et la commande qui fait passer de F3 à F4.
 
 ```text
-images t-1 et t → encodeur appliqué à chaque image → deux représentations
-commande t → projection → commande projetée
-représentations et commande projetée → dynamique → prédiction de z_{t+1}
-prédiction de z_{t+1} → décodeur → image t+1
+      [F0, F1, F2, F3]
+              │
+        Encodeur figé
+              │
+         Vecteur Z0
+              │
+          Dynamique  ◀── Commande projetée
+              │
+      Vecteur prédit Z1
+              │
+        Décodeur figé
+              │
+    [F1', F2', F3', F4']
+     └─────┬─────┘   │
+       Écartées      ▼
+                    Loss ◀── F4 réelle
 ```
 
-On fige l'autoencodeur et on entraîne la projection des commandes et la dynamique. La cible est l'encodage de la vraie image suivante. On peut préparer les latents une seule fois pour comparer plusieurs modèles de dynamique.
-
-Deux positions successives donnent une indication sur la direction de la balle. Pour commencer, on concatène les grilles latentes dans l'ordre temporel avec la commande courante projetée, puis on applique un petit réseau convolutif. Le paramètre `longueur_historique` règle la longueur de l'historique. Une nouvelle longueur implique de réentraîner ce réseau.
-
-### À quel moment combiner les deux images ?
-
-On testera aussi un encodeur qui reçoit les deux images ensemble, la plus ancienne dans le premier canal et la plus récente dans le second. Une seule représentation devra permettre de reconstruire les deux images dans l'ordre. L'encodeur pourra ainsi apprendre à représenter le déplacement de la balle dès la compression.
-
-Pour cette variante, la dynamique apprend à passer de la paire (t-1, t) à la paire (t, t+1). Seule l'image t+1 est affichée. On comparera les deux approches à taille totale de représentation égale, en regardant notamment si la balle repart dans la bonne direction après un rebond.
+Le gradient de la loss traverse le décodeur pour ajuster la dynamique. Les trois premières images décodées peuvent différer des images déjà observées. On conserve les originales dans l'historique.
 
 Le Transformer causal viendra ensuite, avec les mêmes données, le même autoencodeur et le même historique. On pourra alors mesurer ce qu'apporte l'attention et ce qu'apporte simplement un historique plus long.
 
@@ -55,7 +65,7 @@ Le Transformer causal viendra ensuite, avec les mêmes données, le même autoen
 
 Si la balle disparaît après un rebond, on peut d'abord encoder puis décoder la vraie image qui suit le contact. Si la balle manque déjà dans cette reconstruction, on sait qu'il faut examiner l'autoencodeur. Si elle est bien visible, on peut comparer la représentation prédite à celle de la vraie image pour comprendre où la trajectoire dévie.
 
-Les poids figés permettent aussi de réutiliser les mêmes représentations pour chaque expérience. On économise le calcul de l'encodage à chaque époque et on compare les deux modèles de dynamique sur des entrées identiques.
+Les poids figés permettent aussi de comparer plusieurs dynamiques avec le même encodeur et le même décodeur.
 
 Cette approche a une limite. Une représentation suffisante pour reconstruire une image peut perdre une information utile pour prédire la suite. Par exemple, si deux positions très proches de la balle donnent presque le même encodage, le modèle risque de mal estimer sa vitesse à partir des deux images. Si on observe ce problème, on pourra tester un ajustement conjoint de l'encodeur, de la dynamique et du décodeur, puis mesurer son effet sur plusieurs pas de simulation.
 
@@ -65,7 +75,15 @@ Une séquence contient T + 1 images et T commandes. La commande t fait passer de
 
 On sépare les épisodes avant de construire les fenêtres. `collecte.episodes` fixe le nombre d’épisodes complets (1 000 par défaut). Le nombre de transitions dépend de leur durée. Dans Pong, un épisode va du premier service à la victoire ou à la limite de pas.
 
-Après l'amorce, chaque latent prédit rejoint l'historique et le décodeur affiche l'image. On rejoue les commandes enregistrées sans fournir de nouvelle image réelle. On compare cette simulation à la copie de la dernière image et on mesure séparément les erreurs de reconstruction et de prédiction.
+Après l'amorce, on prévoit une **simulation autorégressive en images**. On affiche la dernière image prédite, on retire la plus ancienne et on réencode la fenêtre mise à jour pour le pas suivant.
+
+```text
+[F0, F1, F2, F3]   + commande 3 → F4'
+[F1, F2, F3, F4']  + commande 4 → F5'
+[F2, F3, F4', F5'] + commande 5 → F6'
+```
+
+Seules les commandes sont fournies après l'amorce. Les vraies images suivantes servent à évaluer la simulation et à la comparer à la copie de la dernière image.
 
 ## Préparer le projet
 
@@ -181,6 +199,28 @@ Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques dé
 
 Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Les couches acceptent `"relu"`, `"identity"` et `"sigmoid"`. Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
 
+## Entraîner et évaluer l'autoencodeur
+
+Dans `pipeline.toml`, donner à `entrainement.dataset` le nom d'un dossier préparé sous `data/<jeu>/datasets/`. Pour le dataset créé avec `--nom essai`, choisir `dataset = "essai"`. Les partitions d'entraînement et de validation doivent contenir des transitions. Lancer depuis la racine du dépôt.
+
+```powershell
+uv run python -m scripts.entrainer
+```
+
+Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats sont relatifs à ce fichier. La graine d'entraînement fixe l'initialisation et le mélange, indépendamment du split. Le choix `device = "auto"` utilise CUDA si disponible, sinon le CPU. On peut imposer `cpu` ou `cuda`. Les optimiseurs disponibles sont `adam`, `adamw` et `sgd`.
+
+Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch peut se terminer sur un autre épisode, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
+
+La validation a lieu avant la première mise à jour et après chaque époque. Pour évaluer une configuration retenue, ajouter `--test-final` au lancement. Seul ce mode consulte la partition de test, une fois après la dernière époque. Le lanceur entraîne uniquement l'AE. Les poids ne sont pas encore sauvegardés.
+
+### Lire les résultats
+
+Chaque lancement archive le TOML, le commit et les paramètres effectifs dans le dossier indiqué au démarrage. `metriques.csv` contient une ligne par époque. L'époque 0 décrit les poids initiaux, sans loss d'entraînement. Les autres lignes donnent la loss pendant les mises à jour, les trois erreurs de validation et la durée en secondes, validation comprise. Les moyennes portent sur toutes les valeurs des images, canaux compris, même si le dernier batch est incomplet.
+
+Les valeurs faibles sont préférables pour la BCE, la MSE et la MAE (erreur absolue moyenne). `references_validation.json` donne les scores d'un écran noir et d'une copie exacte sur les mêmes historiques. Avec `--test-final`, `test.json` contient les trois comparaisons sur le test. La BCE utilise la convention de PyTorch aux bornes, avec un logarithme limité à −100. Pour un pixel blanc prédit noir, la contribution est donc 100. Une copie exacte d'un pixel à 0,5 donne une BCE de 0,693 environ.
+
+Pour entraîner avec `binary_cross_entropy`, fournir des sorties dans [0, 1] à `BCELoss`. Avec `mse`, si une sortie sort de cet intervalle, la BCE d'évaluation est indisponible (case vide du CSV, `null` en JSON). Les autres mesures conservent les valeurs prédites.
+
 ## Interface des jeux
 
 Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamique.longueur_historique` reste celle utilisée par le modèle.
@@ -212,8 +252,8 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
 | `models/autoencoders/` | Interface commune et autoencodeur convolutif |
 | `utils/` | Configuration, données, entraînement et métriques partagés |
-| `data/` | Enregistrements, partitions et latents en cache |
+| `data/` | Enregistrements et partitions |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
-L'entraînement des modèles reste à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+L'entraînement de la dynamique est prévu dans l'issue #6. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.

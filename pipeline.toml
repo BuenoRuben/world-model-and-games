@@ -30,12 +30,21 @@ fraction_entrainement = 0.8
 fraction_validation = 0.1
 fraction_test = 0.1
 
+[entrainement]
+# Nom du dossier sous data/<jeu>/datasets/.
+dataset = "verification-c"
+graine = 42
+device = "auto"  # auto, cpu ou cuda
+
 [autoencodeur]
 architecture = "conv"
 encodage = "separe"
 dimension_latente = 64
 loss = "binary_cross_entropy"
+optimizer = "adam"  # adam, adamw ou sgd
 learning_rate = 0.001
+# Un point correspond à X = (historique, commande), y = image suivante.
+# Le batch compte des points. L'AE utilise uniquement leur historique.
 batch_size = 64
 epochs = 20
 
