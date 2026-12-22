@@ -138,7 +138,7 @@ Le bilan `summary.json` dans le dossier de résultats indique les durées en pas
 
 ## Préparer les partitions
 
-Lancer `uv run python -m scripts.prepare_dataset --collection <identifiant> --name essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.split_seed` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont triés par graine, mélangés, puis répartis selon les plus grands restes pour conserver tous les épisodes. Les graines répétées dans une collecte sont refusées. Avec seulement un ou deux épisodes, la totalité est affectée à l’entraînement et les partitions de validation et de test restent vides.
+Lancer `uv run python -m scripts.prepare_dataset --collection <identifiant> --name essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.split_seed` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont pris dans l’ordre du manifeste, mélangés avec la graine du split, puis répartis selon les plus grands restes pour conserver tous les épisodes. Réordonner le manifeste peut modifier les partitions. Les graines répétées dans une collecte sont refusées. Avec seulement un ou deux épisodes, la totalité est affectée à l’entraînement et les partitions de validation et de test restent vides.
 
 Le dossier `data/pong/datasets/essai/` conserve la configuration et `splits.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions. Le dossier contient également `actions/` avec un tableau booléen compressé par épisode. Le vocabulaire commun à toutes les touches nommées de Pygame et aux touches observées est trié puis archivé dans `splits.json`. Les touches inconnues du jeu restent représentées, y compris les pressions simultanées.
 
@@ -154,7 +154,7 @@ history, command, target = dataset[0]
 
 Chaque transition donne H images d'entrée (H = \`dynamics.history_length\` de la préparation), la commande qui produit l'image suivante et cette image cible. Les formes sont (H, C, hauteur, largeur), (nombre de touches,) et (C, hauteur, largeur). Au début de chaque épisode, les images manquantes sont remplacées par son image initiale. L'autoencodeur pourra utiliser l'historique ou l'image cible. Les commandes et les pixels sont stockés en booléens et uint8, puis convertis en float32 pour le modèle, avec les pixels normalisés entre 0 et 1.
 
-Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si ses images n'ont pas été enregistrées. Il libère le cache en changeant d'épisode. La préparation conserve les mêmes références pour tous les apprentissages. Pour la première collecte de 1 000 épisodes, le dataset comporte 285 342 transitions, dont 228 312 pour l'entraînement. Les 133 touches donnent 0,68 Mo de commandes compressées supplémentaires. Les images restent dans les NPZ de la collecte (8,30 Mo).
+Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si ses images n'ont pas été enregistrées. Il libère le cache en changeant d'épisode. La préparation conserve les mêmes références pour tous les apprentissages. Pour la première collecte de 1 000 épisodes, le dataset comporte 285 342 transitions, dont 227 688 pour l'entraînement. Les 133 touches donnent 0,68 Mo de commandes compressées supplémentaires. Les images restent dans les NPZ de la collecte (8,30 Mo).
 
 ## Interface des jeux
 

@@ -27,7 +27,7 @@ def split_episodes(episodes: list[dict], fractions: dict, seed: int) -> dict:
         raise ValueError("La collecte contient des fichiers d'épisode dupliqués")
     if len({row["seed"] for row in episodes}) != len(episodes):
         raise ValueError("La collecte contient des graines d'épisode dupliquées")
-    rows = sorted(episodes, key=lambda row: row["seed"])
+    rows = list(episodes)
     if len(rows) <= 2:
         return {"train": rows, "validation": [], "test": []}
     Random(seed).shuffle(rows)
