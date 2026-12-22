@@ -4,7 +4,7 @@ from random import Random
 
 from torch import Tensor
 
-from environnements.base import EnvironnementBase
+from environments.base import EnvironnementBase
 
 from .commandes import encoder_touches, deplacer_raquettes
 from .physique import Balle

@@ -9,8 +9,8 @@ import numpy as np
 import pygame
 import pytest
 
-from environnements.pong.jeu import Pong
-from environnements.pong.jouer import jouer
+from environments.pong.jeu import Pong
+from environments.pong.jouer import jouer
 from utils.enregistrement import Enregistreur, charger
 
 

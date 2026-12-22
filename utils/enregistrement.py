@@ -55,7 +55,7 @@ class Enregistrement:
             return self.images
         if self.jeu not in jeux_disponibles():
             raise ValueError(f"Jeu indisponible pour la relecture : {self.jeu}")
-        module = import_module(f"environnements.{self.jeu}.jeu")
+        module = import_module(f"environments.{self.jeu}.jeu")
         jeu = module.creer_jeu(self.reglages, self.graine)
         images = [jeu.rendre().numpy()]
         for pas, touches in enumerate(self.commandes, start=1):

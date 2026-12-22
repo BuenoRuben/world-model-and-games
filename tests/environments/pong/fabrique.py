@@ -3,7 +3,7 @@
 import tomllib
 from pathlib import Path
 
-from environnements.pong.jeu import Pong
+from environments.pong.jeu import Pong
 
 
 def fabriquer_jeu() -> Pong:

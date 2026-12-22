@@ -1,9 +1,9 @@
-# R?glages propos?s pour la premi?re exp?rience
+# Réglages proposés pour la première expérience
 [experience]
 jeu = "pong"
 graine = 42
-dossier_donnees = "donnees"
-dossier_resultats = "resultats"
+dossier_donnees = "data"
+dossier_resultats = "results"
 
 [jeux.pong]
 largeur = 64

@@ -26,7 +26,7 @@ if JEUX:
         reglages = reference.read_text(encoding="utf-8").replace(
             "[experience]\ngraine = 42",
             f'[experience]\njeu = "{nom}"\ngraine = 17\n'
-            'dossier_donnees = "donnees"\ndossier_resultats = "resultats"',
+            'dossier_donnees = "data"\ndossier_resultats = "results"',
         )
         reglages += (
             "\n[collecte]\nepisodes = 2\n"

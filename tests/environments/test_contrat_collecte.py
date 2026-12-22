@@ -27,7 +27,7 @@ def collecter_jeu(request, tmp_path):
     with chemin.open("rb") as fichier:
         config = tomllib.load(fichier)
     config["experience"].update(jeu=nom, graine=42, dossier_donnees=str(tmp_path))
-    controleur = import_module(f"environnements.{nom}.controleur")
+    controleur = import_module(f"environments.{nom}.controleur")
 
     def lancement(dossier, nombre=1, sauvegarder_images=True):
         """Charger les épisodes produits dans un dossier réservé au lancement."""
@@ -72,7 +72,7 @@ if JEUX:
         reglages = reference.read_text(encoding="utf-8").replace(
             "[experience]\ngraine = 42",
             f'[experience]\njeu = "{nom}"\ngraine = 17\n'
-            'dossier_donnees = "donnees"\ndossier_resultats = "resultats"',
+            'dossier_donnees = "data"\ndossier_resultats = "results"',
         )
         reglages += (
             "\n[collecte]\nepisodes = 2\n"
@@ -83,13 +83,13 @@ if JEUX:
         chemin = tmp_path / "pipeline.toml"
         chemin.write_text(reglages, encoding="utf-8")
         dossier = collecter(chemin)
-        lancement = tmp_path / "resultats" / dossier.name
+        lancement = tmp_path / "results" / dossier.name
         assert (lancement / "pipeline.toml").read_bytes() == chemin.read_bytes()
         metadonnees = json.loads(
             (lancement / "metadonnees.json").read_text(encoding="utf-8")
         )
         assert metadonnees["graine"] == 17
-        controleur = import_module(f"environnements.{nom}.controleur")
+        controleur = import_module(f"environments.{nom}.controleur")
         parametres = json.loads(
             (lancement / "collecte.json").read_text(encoding="utf-8")
         )

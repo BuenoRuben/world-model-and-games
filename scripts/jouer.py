@@ -15,7 +15,7 @@ def main() -> None:
     arguments = analyseur.parse_args()
     config = charger_config()
     jeu = config["experience"]["jeu"]
-    jouer = import_module(f"environnements.{jeu}.jouer").jouer
+    jouer = import_module(f"environments.{jeu}.jouer").jouer
     if arguments.enregistrer:
         jouer(config, enregistrer=True)
     else:

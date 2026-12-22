@@ -20,9 +20,9 @@ def collecter_episodes(config: dict, dossier: Path, parametres):
     experience = config["experience"]
     nom = experience["jeu"]
     reglages = config.get("jeux", {}).get(nom, {})
-    creer_jeu = import_module(f"environnements.{nom}.jeu").creer_jeu
-    controleur = import_module(f"environnements.{nom}.controleur").Controleur
-    module = f"environnements.{nom}.diagnostics"
+    creer_jeu = import_module(f"environments.{nom}.jeu").creer_jeu
+    controleur = import_module(f"environments.{nom}.controleur").Controleur
+    module = f"environments.{nom}.diagnostics"
     observateur = import_module(module).Diagnostics if find_spec(module) else None
     graines = graines_episodes(experience["graine"], config["collecte"]["episodes"])
     for numero, (graine_jeu, graine_controleur) in enumerate(graines, start=1):

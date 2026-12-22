@@ -7,7 +7,7 @@ from pathlib import Path
 from utils.formats import config_ancienne
 
 CONFIG_DEFAUT = Path(__file__).resolve().parents[1] / "pipeline.toml"
-ENVIRONNEMENTS = CONFIG_DEFAUT.parent / "environnements"
+ENVIRONNEMENTS = CONFIG_DEFAUT.parent / "environments"
 
 
 def jeux_disponibles() -> list[str]:

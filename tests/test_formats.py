@@ -7,7 +7,7 @@ import numpy as np
 import torch
 
 from scripts.preparer_dataset import preparer_dataset
-from tests.environnements.pong.fabrique import fabriquer_jeu
+from tests.environments.pong.fabrique import fabriquer_jeu
 from utils.dataset import DatasetEpisodes
 from utils.enregistrement import charger
 

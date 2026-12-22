@@ -2,7 +2,7 @@
 
 import pytest
 
-from environnements.pong.physique import Balle
+from environments.pong.physique import Balle
 
 
 @pytest.mark.parametrize("y, dy", [(6, -1), (46, 1)], ids=["haut", "bas"])

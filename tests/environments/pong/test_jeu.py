@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 import torch
 
-from environnements.pong.physique import Balle
+from environments.pong.physique import Balle
 from .fabrique import fabriquer_jeu
 
 

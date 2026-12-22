@@ -50,7 +50,7 @@ def test_dossiers_nommes(tmp_path):
 
 def test_dossiers_nommes_associes(tmp_path):
     """Éviter une collision dans les résultats même si les données sont libres."""
-    donnees, resultats = tmp_path / "donnees", tmp_path / "resultats"
+    donnees, resultats = tmp_path / "data", tmp_path / "results"
     (resultats / "essai").mkdir(parents=True)
     (resultats / "essai" / "marker.txt").write_text("ancien")
     lancement = dossier_nomme(resultats, "essai", racine_associee=donnees)

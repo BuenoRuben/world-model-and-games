@@ -17,7 +17,7 @@ Chaque jeu hérite de [EnvironnementBase](base.py). Il indique `canaux`, `hauteu
 
 ## Brancher un nouveau jeu
 
-1. Créer un sous-dossier directement sous `environnements/` avec un nom de module Python. Les noms commençant par un point ou un tiret bas sont ignorés.
+1. Créer un sous-dossier directement sous `environments/` avec un nom de module Python. Les noms commençant par un point ou un tiret bas sont ignorés.
 2. Implémenter l'interface et, pour le jeu manuel, fournir `jouer(config)` dans `jouer.py`. Pour prendre en charge `--enregistrer`, accepter aussi le paramètre nommé `enregistrer=False` et construire un [Enregistrement](../utils/enregistrement.py) à la fin du match. Pour la relecture sans images, fournir `creer_jeu(reglages, graine)` dans `jeu.py`. Cette fonction renvoie le jeu initialisé avec les réglages et la graine du match. Le [lanceur](../scripts/jouer.py) sélectionne ce module selon `experience.jeu`. Un jeu qui n'a besoin d'aucun paramètre spécifique peut se passer de section TOML.
 3. Créer la fabrique de référence décrite dans le [guide des tests](../tests/README.md). Vérifier que les deux tests communs passent et couvrir les règles propres au jeu.
 

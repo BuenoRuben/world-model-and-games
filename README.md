@@ -79,7 +79,7 @@ uv run flake8 .
 
 `charger_config()` lit [pipeline.toml](pipeline.toml) même si le script est lancé depuis un autre répertoire. La fonction vérifie le jeu sélectionné, la longueur de l'historique et les proportions des trois ensembles de données.
 
-Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environnements/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. Un jeu sans paramètres peut se passer de section.
+Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environments/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. Un jeu sans paramètres peut se passer de section.
 
 La commande `uv run pytest` utilise le mode compact par défaut. Chaque point représente un succès et chaque `F` un échec. Les détails des échecs restent visibles. GitHub Actions lance Flake8 et pytest sur les PR vers `main` et les envois sur cette branche.
 
@@ -101,7 +101,7 @@ Dans `[jeux.pong]`, `points_victoire` fixe le seuil de victoire. À 10 FPS, chaq
 ### Simuler sans fenêtre
 
 ```python
-from environnements.pong.jeu import Pong
+from environments.pong.jeu import Pong
 from utils.config import charger_config
 
 jeu = Pong(charger_config())
@@ -116,11 +116,11 @@ Les quatre booléens suivent l'ordre Z, S, haut, bas. La première image est ré
 
 Lancer `uv run python -m scripts.jouer --enregistrer`. Le jeu affiche le chemin du fichier NPZ à la fin du match, y compris si la limite de pas est atteinte. Fermer la fenêtre avant la fin abandonne la capture.
 
-Remplacer le chemin dans `uv run python -m scripts.relire donnees/pong/mon_match.npz --fps 10` par celui affiché. La lecture démarre en pause. Cliquer sur la valeur des FPS pour saisir un entier de 1 à 9 999. Entrée ou un clic à côté valide la saisie, Échap l’annule. Les boutons − et + modifient la vitesse de lecture par pas de 1 FPS (minimum 1), sans modifier le fichier. Les flèches gauche et droite changent de pas, Espace lance ou suspend la lecture et Échap ferme la fenêtre. Le bandeau sous les images indique le pas, la graine, les touches et les raccourcis. Cliquer sur la barre de progression ou faire glisser le curseur pour se placer sur un pas et mettre la lecture en pause. Les touches affichées font passer de l’image de gauche à celle de droite. Cliquer sur leur encadré copie toute la commande du pas dans le presse-papiers. Si la liste déborde, la molette permet de la parcourir. Ces deux gestes mettent la lecture en pause. La visionneuse accepte les images binaires à un canal.
+Remplacer le chemin dans `uv run python -m scripts.relire data/pong/mon_match.npz --fps 10` par celui affiché. La lecture démarre en pause. Cliquer sur la valeur des FPS pour saisir un entier de 1 à 9 999. Entrée ou un clic à côté valide la saisie, Échap l’annule. Les boutons − et + modifient la vitesse de lecture par pas de 1 FPS (minimum 1), sans modifier le fichier. Les flèches gauche et droite changent de pas, Espace lance ou suspend la lecture et Échap ferme la fenêtre. Le bandeau sous les images indique le pas, la graine, les touches et les raccourcis. Cliquer sur la barre de progression ou faire glisser le curseur pour se placer sur un pas et mettre la lecture en pause. Les touches affichées font passer de l’image de gauche à celle de droite. Cliquer sur leur encadré copie toute la commande du pas dans le presse-papiers. Si la liste déborde, la molette permet de la parcourir. Ces deux gestes mettent la lecture en pause. La visionneuse accepte les images binaires à un canal.
 
 Le match enregistré contient le jeu (`jeu`), ses réglages (`reglages`), la graine (`graine`), la version du format NPZ (`version = 2`) et les commandes (`commandes`). Chaque pas conserve la liste des touches, y compris celles que le jeu ignore. Une liste vide représente un pas sans touche.
 
-Les nouveaux noms de code, paramètres et fichiers suivent le vocabulaire français de ce README. Les anglicismes techniques établis (`dataset`, `split`, `batch`, `cache`, `FPS`) et les noms imposés par les bibliothèques sont conservés. Par exemple, les touches `up` et `down` restent les noms renvoyés par Pygame. Les scripts sont désormais `scripts.jouer`, `scripts.relire`, `scripts.collecter` et `scripts.preparer_dataset`.
+Le code, les paramètres et les fichiers suivent le vocabulaire français de ce README. Les noms des dossiers du projet (`environments`, `data`, `results`, `scripts`, `utils`, `tests`), les anglicismes techniques établis (`dataset`, `split`, `batch`, `cache`, `FPS`) et les noms imposés par les bibliothèques sont conservés. Par exemple, les touches `up` et `down` restent les noms renvoyés par Pygame. Les scripts sont désormais `scripts.jouer`, `scripts.relire`, `scripts.collecter` et `scripts.preparer_dataset`.
 
 Dans [pipeline.toml](pipeline.toml), la section `[enregistrement]` accepte deux modes.
 
@@ -129,12 +129,12 @@ Dans [pipeline.toml](pipeline.toml), la section `[enregistrement]` accepte deux 
 
 ## Collecter des épisodes
 
-Depuis la racine, lancer `uv run python -m scripts.collecter`. Le jeu et la graine viennent de `[experience]`, la quantité de `[collecte]` et le stockage des images de `[enregistrement]`. La collecte utilise le [contrôleur de Pong](environnements/pong/README.md#commandes-automatiques) sans fenêtre ni attente entre les pas.
+Depuis la racine, lancer `uv run python -m scripts.collecter`. Le jeu et la graine viennent de `[experience]`, la quantité de `[collecte]` et le stockage des images de `[enregistrement]`. La collecte utilise le [contrôleur de Pong](environments/pong/README.md#commandes-automatiques) sans fenêtre ni attente entre les pas.
 
 Deux dossiers portent le même identifiant de lancement. L’option `--nom essai` choisit leur nom. Par défaut (`_defaut`), le nom est la date et l’heure à la minute (par exemple `20261222_0930`). Un suffixe `-1`, `-2`, etc. évite d’écraser une collecte ou ses résultats existants.
 
-- `donnees/pong/collections/<identifiant>/` contient les épisodes numérotés à partir de `000001.npz` et le fichier `manifeste.json` avec leurs graines et leurs durées en pas. Chaque fichier s’ouvre avec `scripts.relire`.
-- `resultats/<identifiant>/` contient `pipeline.toml`, `metadonnees.json` et `collecte.json`. Ce dernier archive les paramètres effectifs du contrôleur, y compris les touches supplémentaires.
+- `data/pong/collections/<identifiant>/` contient les épisodes numérotés à partir de `000001.npz` et le fichier `manifeste.json` avec leurs graines et leurs durées en pas. Chaque fichier s’ouvre avec `scripts.relire`.
+- `results/<identifiant>/` contient `pipeline.toml`, `metadonnees.json` et `collecte.json`. Ce dernier archive les paramètres effectifs du contrôleur, y compris les touches supplémentaires.
 
 Le bilan `bilan.json` dans le dossier de résultats indique les durées en pas, les octets des NPZ, le temps de simulation et d’écriture des épisodes, et la fréquence de chaque touche observée (fraction des pas, touches simultanées incluses). Pour Pong, `contacts` compte les rebonds sur les raquettes hors remises en jeu. `limite_atteinte` compte les épisodes terminés sans victoire. Ils sont conservés.
 
@@ -142,9 +142,9 @@ Le bilan `bilan.json` dans le dossier de résultats indique les durées en pas, 
 
 Lancer `uv run python -m scripts.preparer_dataset --collecte <identifiant> --nom essai` avec le nom ou le chemin d'une collecte existante. Les fractions et `dataset.graine_split` de `pipeline.toml` fixent le partage reproductible. Les épisodes sont pris dans l’ordre du manifeste, mélangés avec la graine du split, puis répartis selon les plus grands restes pour conserver tous les épisodes. Réordonner le manifeste peut modifier les partitions. Les références répétées à un fichier sont refusées. Plusieurs épisodes ayant la même graine sont regroupés dans une seule partition. Les limites des partitions se placent aux frontières de groupe les plus proches des tailles souhaitées, ce qui peut modifier les proportions. Avec seulement un ou deux épisodes, la totalité est affectée à l’entraînement et les partitions de validation et de test restent vides.
 
-Le dossier `donnees/pong/datasets/essai/` conserve la configuration et `partitions.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions. Le dossier contient également `commandes/` avec un tableau booléen compressé par épisode. Le vocabulaire commun à toutes les touches nommées de Pygame et aux touches observées est trié puis archivé dans `partitions.json`. Les touches inconnues du jeu restent représentées, y compris les pressions simultanées.
+Le dossier `data/pong/datasets/essai/` conserve la configuration et `partitions.json` avec les références aux NPZ. Le même système de nommage que la collecte s'applique. Aucun épisode n'appartient à plusieurs partitions. Le dossier contient également `commandes/` avec un tableau booléen compressé par épisode. Le vocabulaire commun à toutes les touches nommées de Pygame et aux touches observées est trié puis archivé dans `partitions.json`. Les touches inconnues du jeu restent représentées, y compris les pressions simultanées.
 
-Les enregistrements NPZ et les partitions de version 1 (clés anglaises), ainsi que les anciens manifestes et configurations TOML, restent lisibles. Les nouvelles archives utilisent les noms français et les versions NPZ et partitions 2. Les dossiers existants `data/` et `results/` peuvent être conservés à leur emplacement. Pour préparer une ancienne collecte, utiliser son identifiant ou son chemin d'origine. Pour lire un dataset existant, passer directement son dossier à `DatasetEpisodes` avec la partition `entrainement`, `validation` ou `test`.
+Les enregistrements NPZ et les partitions de version 1 (clés anglaises), ainsi que les anciens manifestes et configurations TOML, restent lisibles. Les nouvelles archives utilisent les noms français et les versions NPZ et partitions 2. Elles sont écrites dans les dossiers `data/` et `results/`. Pour préparer une ancienne collecte, utiliser son identifiant ou son chemin d'origine. Pour lire un dataset existant, passer directement son dossier à `DatasetEpisodes` avec la partition `entrainement`, `validation` ou `test`.
 
 Le même dataset fournit les entrées des deux apprentissages.
 
@@ -152,7 +152,7 @@ Le même dataset fournit les entrées des deux apprentissages.
 from pathlib import Path
 from utils.dataset import DatasetEpisodes
 
-dataset = DatasetEpisodes(Path("donnees/pong/datasets/essai"), "entrainement")
+dataset = DatasetEpisodes(Path("data/pong/datasets/essai"), "entrainement")
 historique, commande, cible = dataset[0]
 ```
 
@@ -162,7 +162,7 @@ Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si 
 
 ## Interface des jeux
 
-Chaque jeu implémente [EnvironnementBase](environnements/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamique.longueur_historique` reste celle utilisée par le modèle.
+Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamique.longueur_historique` reste celle utilisée par le modèle.
 
 - `reinitialiser(graine=42)` démarre un match. Le jeu peut appeler `_historique_initial()` pour répéter son image initiale sans jouer de transition. Avec deux images de 64 × 48 à un canal, le tenseur a la forme `(2, 1, 48, 64)`.
 - `avancer(touches)` avance d'une image et renvoie la nouvelle image et un booléen de fin de match. Une liste vide signifie qu'aucune touche n'est pressée.
@@ -188,10 +188,10 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
 | `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. |
-| [environnements/](environnements/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environnements/pong/README.md). |
+| [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
 | `utils/` | Configuration, données, modèles, entraînement et métriques partagés |
-| `donnees/` | Enregistrements, partitions et latents en cache |
-| `resultats/` | Poids, configuration utilisée, mesures et rendus par expérience |
+| `data/` | Enregistrements, partitions et latents en cache |
+| `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
 L'entraînement des modèles reste à développer. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.

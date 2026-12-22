@@ -2,7 +2,7 @@
 
 import pytest
 
-from environnements.pong.controleur import Controleur, Parametres
+from environments.pong.controleur import Controleur, Parametres
 
 
 @pytest.mark.parametrize("surcharges", [

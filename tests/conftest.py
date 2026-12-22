@@ -8,7 +8,7 @@ from utils import config
 @pytest.fixture
 def chemin_config(tmp_path, monkeypatch):
     """Créer un jeu sans paramètres et isoler tous les résultats du projet."""
-    environnements = tmp_path / "environnements"
+    environnements = tmp_path / "environments"
     (environnements / "demo").mkdir(parents=True)
     monkeypatch.setattr(config, "ENVIRONNEMENTS", environnements)
     chemin = tmp_path / "params.toml"

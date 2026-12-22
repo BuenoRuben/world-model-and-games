@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from environnements.pong.jeu import Pong
+from environments.pong.jeu import Pong
 from scripts.preparer_dataset import preparer_dataset
 from utils.config import charger_config
 from utils.dataset import DatasetEpisodes
@@ -16,7 +16,7 @@ def test_touches_opposees_et_inconnues(tmp_path):
     reglages = reference.read_text(encoding="utf-8").replace(
         "[experience]\ngraine = 42",
         '[experience]\njeu = "pong"\ngraine = 17\n'
-        'dossier_donnees = "donnees"\ndossier_resultats = "resultats"',
+        'dossier_donnees = "data"\ndossier_resultats = "results"',
     ).replace("max_pas_episode = 3000", "max_pas_episode = 1")
     reglages += (
         "\n[dataset]\nfraction_entrainement = 0.8\n"

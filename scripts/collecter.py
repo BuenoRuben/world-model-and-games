@@ -45,7 +45,7 @@ def collecter(chemin: Path = CONFIG_DEFAUT, *, nom: str = "_defaut") -> Path:
     config, lancement = demarrer_experience(chemin, nom=nom, racine_associee=racine)
     experience = config["experience"]
     nom = experience["jeu"]
-    module = import_module(f"environnements.{nom}.controleur")
+    module = import_module(f"environments.{nom}.controleur")
     parametres = module.Parametres()
     dossier = racine / lancement.name
     (lancement / "collecte.json").write_text(

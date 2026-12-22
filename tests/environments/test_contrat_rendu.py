@@ -24,7 +24,7 @@ if JEUX:
     @pytest.fixture(params=JEUX)
     def environnement(request):
         """Initialiser un jeu indépendant pour chaque vérification."""
-        fabrique = import_module(f"tests.environnements.{request.param}.fabrique")
+        fabrique = import_module(f"tests.environments.{request.param}.fabrique")
         jeu = fabrique.fabriquer_jeu()
         jeu.reinitialiser(graine=42)
         return jeu

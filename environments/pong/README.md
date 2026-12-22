@@ -26,7 +26,7 @@ Les coordonnées commencent à zéro. Le coin supérieur gauche d'un objet défi
 
 [physique.py](physique.py) calcule d'abord le déplacement vertical. Au contact, la direction horizontale s'inverse. Si le centre de la balle tombe dans le tiers central de la raquette, elle conserve sa direction verticale. Le tiers supérieur oriente le retour vers le haut et le tiers inférieur vers le bas.
 
-Dans le [test du contact central](../../tests/environnements/pong/test_physique.py), la balle descend de la ligne 25 à la ligne 26. Elle couvre alors les lignes 26 et 27, les deux lignes centrales d'une raquette qui va de 22 à 31. Une balle arrivant vers le bas et la gauche repart vers le bas et la droite.
+Dans le [test du contact central](../../tests/environments/pong/test_physique.py), la balle descend de la ligne 25 à la ligne 26. Elle couvre alors les lignes 26 et 27, les deux lignes centrales d'une raquette qui va de 22 à 31. Une balle arrivant vers le bas et la gauche repart vers le bas et la droite.
 
 Une seule ligne de recouvrement suffit. Une balle occupant les lignes 21 et 22 touche le haut de cette raquette. Sur les lignes 20 et 21, elle la manque.
 

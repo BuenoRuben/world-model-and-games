@@ -18,11 +18,7 @@ def preparer_dataset(collecte: Path, nom: str = "_defaut",
     experience = config["experience"]
     racine = chemin.resolve().parent / experience["dossier_donnees"] / experience["jeu"]
     if not collecte.is_dir():
-        nom_collecte = collecte
-        collecte = racine / "collections" / nom_collecte
-        if not collecte.is_dir():
-            ancienne_racine = chemin.resolve().parent / "data" / experience["jeu"]
-            collecte = ancienne_racine / "collections" / nom_collecte
+        collecte = racine / "collections" / collecte
     collecte = collecte.resolve()
     manifeste = lire_manifeste(collecte)
     if manifeste["jeu"] != experience["jeu"]:

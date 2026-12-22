@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from environnements.pong.controleur import Parametres
-from environnements.pong.diagnostics import Diagnostics
-from environnements.pong.physique import Balle
+from environments.pong.controleur import Parametres
+from environments.pong.diagnostics import Diagnostics
+from environments.pong.physique import Balle
 from scripts.collecter import resumer
 from utils.collecte import collecter_episodes
 from utils.enregistrement import charger

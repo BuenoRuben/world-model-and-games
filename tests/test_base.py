@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from environnements.base import EnvironnementBase
+from environments.base import EnvironnementBase
 
 
 class EnvironnementDemo(EnvironnementBase):

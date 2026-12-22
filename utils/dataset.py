@@ -79,7 +79,7 @@ def preparer_commandes(collecte: Path, dossier: Path, episodes: list[dict],
     vocabulaire = vocabulaire_clavier(episodes)
     sortie = dossier / "commandes"
     sortie.mkdir()
-    module = import_module(f"environnements.{nom_jeu}.jeu")
+    module = import_module(f"environments.{nom_jeu}.jeu")
     reglages = None
     for ligne in episodes:
         match = charger(collecte / ligne["fichier"], inclure_images=False)

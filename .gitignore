@@ -10,10 +10,6 @@ __pycache__/
 !/data/.gitkeep
 /results/*
 !/results/.gitkeep
-/donnees/*
-!/donnees/.gitkeep
-/resultats/*
-!/resultats/.gitkeep
 *.pt
 *.pth
 *.ckpt
