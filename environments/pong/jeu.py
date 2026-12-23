@@ -22,7 +22,10 @@ class Pong(EnvironnementBase):
 
     def __init__(self, config: dict):
         """Charger les paramètres du jeu et la longueur choisie par le modèle."""
-        super().__init__(config["dynamique"]["longueur_historique"])
+        historique = config.get("dataset", {}).get("longueur_historique")
+        if historique is None:
+            historique = config["dynamique"]["longueur_historique"]
+        super().__init__(historique)
         self.regles = Regles(**config["jeux"]["pong"])
         self.largeur = self.regles.largeur
         self.hauteur = self.regles.hauteur
@@ -83,5 +86,5 @@ def creer_jeu(reglages: dict, graine: int) -> Pong:
     return Pong({
         "jeux": {"pong": reglages},
         "experience": {"graine": graine},
-        "dynamique": {"longueur_historique": 1},
+        "dataset": {"longueur_historique": 1},
     })

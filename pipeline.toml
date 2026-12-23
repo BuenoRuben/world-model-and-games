@@ -25,6 +25,7 @@ sauvegarder_images = true
 episodes = 1000
 
 [dataset]
+longueur_historique = 2
 graine_split = 42
 fraction_entrainement = 0.8
 fraction_validation = 0.1
@@ -70,7 +71,6 @@ activation = ["relu", "relu", "sigmoid"]
 
 [dynamique]
 architecture = "conv"
-longueur_historique = 2
 dimension_embedding_commande = 8
 loss = "mse"
 learning_rate = 0.001

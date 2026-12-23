@@ -174,7 +174,9 @@ dataset = DatasetEpisodes(Path("data/pong/datasets/essai"), "entrainement")
 historique, commande, cible = dataset[0]
 ```
 
-Chaque transition donne H images d'entrée (H = `dynamique.longueur_historique` de la préparation), la commande qui produit l'image suivante et cette image cible. Les formes sont (H, C, hauteur, largeur), (nombre de touches,) et (C, hauteur, largeur). Au début de chaque épisode, les images manquantes sont remplacées par son image initiale. L'autoencodeur pourra utiliser l'historique ou l'image cible. Les commandes et les pixels sont stockés en booléens et uint8, puis convertis en float32 pour le modèle, avec les pixels normalisés entre 0 et 1.
+Les anciens TOML restent lisibles. Si les deux sections indiquent une longueur, `dataset` est prioritaire sur `dynamique`.
+
+Chaque transition donne H images d'entrée (H = `dataset.longueur_historique` de la préparation), la commande qui produit l'image suivante et cette image cible. Les formes sont (H, C, hauteur, largeur), (nombre de touches,) et (C, hauteur, largeur). Au début de chaque épisode, les images manquantes sont remplacées par son image initiale. L'autoencodeur pourra utiliser l'historique ou l'image cible. Les commandes et les pixels sont stockés en booléens et uint8, puis convertis en float32 pour le modèle, avec les pixels normalisés entre 0 et 1.
 
 Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si ses images n'ont pas été enregistrées. Il libère le cache en changeant d'épisode. La préparation conserve les mêmes références pour tous les apprentissages. Pour la première collecte de 1 000 épisodes, le dataset comporte 285 342 transitions, dont 227 688 pour l'entraînement, 28 542 pour la validation et 29 112 pour le test. Les 133 touches donnent 0,68 Mo de commandes compressées supplémentaires. Les images restent dans les NPZ de la collecte (8,30 Mo).
 
@@ -223,7 +225,7 @@ Pour entraîner avec `binary_cross_entropy`, fournir des sorties dans [0, 1] à 
 
 ## Interface des jeux
 
-Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamique.longueur_historique` reste celle utilisée par le modèle.
+Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dataset.longueur_historique` reste celle utilisée par le modèle.
 
 - `reinitialiser(graine=42)` démarre un match. Le jeu peut appeler `_historique_initial()` pour répéter son image initiale sans jouer de transition. Avec deux images de 64 × 48 à un canal, le tenseur a la forme `(2, 1, 48, 64)`.
 - `avancer(touches)` avance d'une image et renvoie la nouvelle image et un booléen de fin de match. Une liste vide signifie qu'aucune touche n'est pressée.
