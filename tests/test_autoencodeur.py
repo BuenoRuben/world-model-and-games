@@ -1,4 +1,4 @@
-"""Vérifier l’autoencodeur séparé sur des images normalisées sans entraînement."""
+"""Vérifier les deux modes de l’autoencodeur sans entraînement."""
 
 import pytest
 import torch
@@ -189,3 +189,57 @@ def test_gradients_bce(config):
         if parametre.requires_grad:
             assert parametre.grad is not None, nom
             assert torch.isfinite(parametre.grad).all(), nom
+
+
+def test_conjoint_par_defaut_rgb(config):
+    """Deux images RGB doublent les canaux aux extrémités, pas le latent."""
+    del config["encodage"]
+    config["dimension_latente"] = 64
+    modele = AutoencodeurConvolutif((3, 48, 64), config, longueur_historique=2)
+    images = torch.zeros(4, 2, 3, 48, 64)
+    z = modele.encoder(images)
+    assert modele.encodeur[0][0].in_channels == 6
+    assert modele.decodeur[-1][-2].out_channels == 6
+    assert z.shape == (4, 64)
+    assert modele.decoder(z).shape == images.shape
+
+
+def test_conjoint_une_image(config):
+    """Même à T=1, restituer l’axe temporel de chaque fenêtre."""
+    config["encodage"] = "conjoint"
+    modele = AutoencodeurConvolutif(PONG, config, longueur_historique=1)
+    images = torch.zeros(3, 1, *PONG)
+    z = modele.encoder(images)
+    assert z.shape == (3, 8)
+    assert modele.decoder(z).shape == images.shape
+
+
+def test_ordre_canaux_conjoint(sans_convolutions):
+    """Isoler l’ordre des canaux avec deux projections identité sans activation."""
+    sans_convolutions.update(encodage="conjoint", dimension_latente=4)
+    sans_convolutions["decodeur"]["activation_linear"] = "identity"
+    modele = AutoencodeurConvolutif((2, 1, 1), sans_convolutions, longueur_historique=2)
+    for couche in modele.modules():
+        if isinstance(couche, nn.Linear):
+            nn.init.eye_(couche.weight)
+            nn.init.zeros_(couche.bias)
+    images = torch.tensor([[[[1.]], [[2.]]], [[[3.]], [[4.]]]])
+    z = torch.tensor([1., 2., 3., 4.])
+    assert torch.equal(modele.encoder(images), z)
+    assert torch.equal(modele.decoder(z), images)
+
+
+def test_conjoint_longueur_incompatible(config):
+    """Refuser trois images quand le réseau en attend deux."""
+    config["encodage"] = "conjoint"
+    modele = AutoencodeurConvolutif(PONG, config, longueur_historique=2)
+    with pytest.raises(ValueError, match="Forme d’image"):
+        modele.encoder(torch.zeros(3, *PONG))
+
+
+def test_conjoint_sortie_rgb_incomplete(config):
+    """Détecter dès la construction un décodeur limité à une seule image RGB."""
+    config["encodage"] = "conjoint"
+    config["decodeur"]["canaux"][-1] = 3
+    with pytest.raises(ValueError, match="Sortie du décodeur"):
+        AutoencodeurConvolutif((3, 48, 64), config, longueur_historique=2)

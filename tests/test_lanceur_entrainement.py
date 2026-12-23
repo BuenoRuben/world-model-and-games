@@ -79,3 +79,24 @@ def test_archivage_deux_epochs_et_avertissement_dynamique(experience_ae, capsys)
     references = sortie / "references_validation.json"
     assert set(json.loads(references.read_text(encoding="utf-8"))) == {"noir", "copie"}
     assert "modèle de dynamique non implémenté (#6)" in capsys.readouterr().out
+
+
+def test_conjoint_longueur_du_dataset(experience_ae):
+    """Entraîner sur les quatre images archivées malgré un TOML passé à deux."""
+    chemin = experience_ae(epochs=1)
+    texte = chemin.read_text(encoding="utf-8").replace('"separe"', '"conjoint"')
+    chemin.write_text(
+        texte.replace("[dataset]", "[dataset]\nlongueur_historique = 2"),
+        encoding="utf-8",
+    )
+    sortie = entrainer(chemin)
+    meta = json.loads((sortie / "metadonnees.json").read_text(encoding="utf-8"))
+    assert meta["longueur_historique"] == 4
+    assert meta["device"] == "cpu"
+    with (sortie / "metriques.csv").open(encoding="utf-8", newline="") as fichier:
+        lignes = list(csv.DictReader(fichier))
+    assert [ligne["epoch"] for ligne in lignes] == ["0", "1"]
+    assert np.isfinite(float(lignes[1]["train_loss"]))
+    for ligne in lignes:
+        for mesure in ("val_bce", "val_mse", "val_mae"):
+            assert np.isfinite(float(ligne[mesure]))
