@@ -4,7 +4,7 @@ Le moteur produit une image à chaque pas. La fenêtre affiche cette image agran
 
 ## Interface commune
 
-Chaque jeu hérite de [EnvironnementBase](base.py). Il indique `canaux`, `hauteur`, `largeur`, `pixel_min`, `pixel_max` et `longueur_historique_recommandee`. Le nombre d'images effectivement utilisé vient de `dynamique.longueur_historique` dans [pipeline.toml](../pipeline.toml).
+Chaque jeu hérite de [EnvironnementBase](base.py). Il indique `canaux`, `hauteur`, `largeur`, `pixel_min`, `pixel_max` et `longueur_historique_recommandee`. Le nombre d'images effectivement utilisé vient de `dataset.longueur_historique` dans [pipeline.toml](../pipeline.toml).
 
 | Méthode | Résultat et convention |
 |---|---|

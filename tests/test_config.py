@@ -93,3 +93,18 @@ def test_nombre_episodes_invalide(chemin_config, valeur):
         fichier.write(f"[collecte]\nepisodes = {valeur}\n")
     with pytest.raises(ValueError, match="collecte[.]episodes"):
         charger_config(chemin_config)
+
+
+def test_ancien_historique_vers_dataset(chemin_config):
+    """Lire les TOML qui ne déclarent la longueur que dans la dynamique."""
+    assert charger_config(chemin_config)["dataset"]["longueur_historique"] == 4
+
+
+def test_historique_dataset_prioritaire(chemin_config):
+    """Préférer la nouvelle clé si la dynamique indique encore quatre images."""
+    texte = chemin_config.read_text(encoding="utf-8")
+    chemin_config.write_text(
+        texte.replace("[dataset]", "[dataset]\nlongueur_historique = 2"),
+        encoding="utf-8",
+    )
+    assert charger_config(chemin_config)["dataset"]["longueur_historique"] == 2

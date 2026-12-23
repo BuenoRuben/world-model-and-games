@@ -25,6 +25,7 @@ sauvegarder_images = true
 episodes = 1000
 
 [dataset]
+longueur_historique = 2
 graine_split = 42
 fraction_entrainement = 0.8
 fraction_validation = 0.1
@@ -38,7 +39,7 @@ device = "auto"  # auto, cpu ou cuda
 
 [autoencodeur]
 architecture = "conv"
-encodage = "separe"
+encodage = "conjoint"  # conjoint ou separe
 dimension_latente = 64
 loss = "binary_cross_entropy"
 optimizer = "adam"  # adam, adamw ou sgd
@@ -58,7 +59,7 @@ padding = [1, 1, 1]
 activation = ["relu", "relu", "relu"]
 
 # Pour la symétrie, inverser les paramètres spatiaux et les canaux intermédiaires.
-# "auto" reprend les canaux de l'image. BCELoss attend une sortie entre 0 et 1.
+# "auto" reprend les canaux en entrée du réseau. BCELoss attend une sortie entre 0 et 1.
 [autoencodeur.decodeur]
 # Sans convolution, choisir "sigmoid" ici pour la BCE.
 activation_linear = "identity"
@@ -70,7 +71,6 @@ activation = ["relu", "relu", "sigmoid"]
 
 [dynamique]
 architecture = "conv"
-longueur_historique = 2
 dimension_embedding_commande = 8
 loss = "mse"
 learning_rate = 0.001

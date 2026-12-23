@@ -32,7 +32,7 @@ def preparer_dataset(collecte: Path, nom: str = "_defaut",
     )
     partitions = {
         "version": 2,
-        "longueur_historique": config["dynamique"]["longueur_historique"],
+        "longueur_historique": config["dataset"]["longueur_historique"],
         **caracteristiques,
         "collecte": os.path.relpath(collecte, dossier),
         "jeu": manifeste["jeu"],

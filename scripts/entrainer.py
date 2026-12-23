@@ -78,7 +78,9 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path
     ae = config["autoencodeur"]
     device = choisir_device(reglage["device"])
     torch.manual_seed(reglage["graine"])
-    modele = AutoencodeurConvolutif(train.forme_image, ae).to(device)
+    modele = AutoencodeurConvolutif(
+        train.forme_image, ae, longueur_historique=train.longueur_historique,
+    ).to(device)
     _archiver_contexte(sortie, train, modele, device, reglage["graine"], test_final)
     total = math.ceil(len(train) / ae["batch_size"])
     epochs = ae["epochs"]

@@ -27,6 +27,9 @@ def analyser_config(contenu: bytes) -> dict:
     """Valider les mêmes octets que ceux archivés pour une expérience."""
     config = config_ancienne(tomllib.loads(contenu.decode("utf-8")))
 
+    if "autoencodeur" in config:
+        config["autoencodeur"].setdefault("encodage", "conjoint")
+
     jeu = config["experience"]["jeu"]
     if not isinstance(jeu, str) or jeu not in jeux_disponibles():
         raise ValueError(f"Jeu inconnu : {jeu}")
@@ -36,7 +39,10 @@ def analyser_config(contenu: bytes) -> dict:
         if type(episodes) is not int or episodes < 1:
             raise ValueError("collecte.episodes doit être un entier positif")
 
-    historique = config["dynamique"]["longueur_historique"]
+    historique = config["dataset"].get(
+        "longueur_historique", config.get("dynamique", {}).get("longueur_historique")
+    )
+    config["dataset"]["longueur_historique"] = historique
     if type(historique) is not int or historique < 1:
         raise ValueError("longueur_historique doit être un entier positif")
 

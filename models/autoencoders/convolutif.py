@@ -56,22 +56,36 @@ def _bloc(
 
 
 class AutoencodeurConvolutif(Auto_Encoder):
-    """Appliquer le même réseau à chaque image, indépendamment de ses voisines."""
+    """Encoder chaque image ou l’historique complet avec un seul réseau."""
 
-    def __init__(self, forme_image: tuple[int, int, int], config: dict):
-        """Lire la section autoencodeur et vérifier la reconstruction avant usage."""
+    def __init__(
+        self, forme_image: tuple[int, int, int], config: dict,
+        longueur_historique: int | None = None,
+    ):
+        """Déduire les canaux du réseau à partir des dimensions du dataset."""
         super().__init__(forme_image, config.get("dimension_latente"))
-        if config.get("architecture") != "conv" or config.get("encodage") != "separe":
-            raise ValueError("Réglages attendus : architecture=conv et encodage=separe")
+        mode = config.get("encodage", "conjoint")
+        if config.get("architecture") != "conv" or mode not in ("separe", "conjoint"):
+            raise ValueError("Architecture conv et encodage separe ou conjoint requis")
+
+        self.forme_entree = self.forme_image
+        self.forme_reseau = self.forme_image
+        if mode == "conjoint":
+            if type(longueur_historique) is not int or longueur_historique < 1:
+                raise ValueError("longueur_historique doit être un entier positif")
+            c, h, w = self.forme_image
+            self.forme_entree = (longueur_historique, c, h, w)
+            self.forme_reseau = (longueur_historique * c, h, w)
+
+        canaux = self.forme_reseau[0]
         encodeur, cartes = _bloc(
-            "encodeur", config.get("encodeur", {}), self.forme_image,
-            self.forme_image[0],
+            "encodeur", config.get("encodeur", {}), self.forme_reseau, canaux,
         )
         decodeur, sortie = _bloc(
-            "decodeur", config.get("decodeur", {}), cartes, self.forme_image[0]
+            "decodeur", config.get("decodeur", {}), cartes, canaux
         )
-        if sortie != self.forme_image:
-            raise ValueError(f"Sortie du décodeur {sortie}, attendu {self.forme_image}")
+        if sortie != self.forme_reseau:
+            raise ValueError(f"Sortie du décodeur {sortie} ≠ {self.forme_reseau}")
 
         projection = config["encodeur"].get("activation_linear", "identity")
         expansion = config["decodeur"].get("activation_linear", "identity")
@@ -86,15 +100,16 @@ class AutoencodeurConvolutif(Auto_Encoder):
         )
 
     def encoder(self, images: Tensor) -> Tensor:
-        """Remplacer les axes C, H, W par le latent en préservant batch et temps."""
-        if images.shape[-3:] != self.forme_image:
-            raise ValueError(f"Forme d’image attendue {self.forme_image}")
-        latents = self.encodeur(images.reshape(-1, *self.forme_image))
-        return latents.reshape(*images.shape[:-3], self.dimension_latente)
+        """Fusionner temps et canaux en conjoint, garder le temps en séparé."""
+        rang = len(self.forme_entree)
+        if images.shape[-rang:] != self.forme_entree:
+            raise ValueError(f"Forme d’image attendue {self.forme_entree}")
+        latents = self.encodeur(images.reshape(-1, *self.forme_reseau))
+        return latents.reshape(*images.shape[:-rang], self.dimension_latente)
 
     def decoder(self, latents: Tensor) -> Tensor:
         """Reconstituer C, H, W pour chaque image de chaque historique."""
         if latents.shape[-1:] != (self.dimension_latente,):
             raise ValueError(f"Dimension latente attendue {self.dimension_latente}")
         images = self.decodeur(latents.reshape(-1, self.dimension_latente))
-        return images.reshape(*latents.shape[:-1], *self.forme_image)
+        return images.reshape(*latents.shape[:-1], *self.forme_entree)

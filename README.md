@@ -174,28 +174,35 @@ dataset = DatasetEpisodes(Path("data/pong/datasets/essai"), "entrainement")
 historique, commande, cible = dataset[0]
 ```
 
-Chaque transition donne H images d'entrée (H = `dynamique.longueur_historique` de la préparation), la commande qui produit l'image suivante et cette image cible. Les formes sont (H, C, hauteur, largeur), (nombre de touches,) et (C, hauteur, largeur). Au début de chaque épisode, les images manquantes sont remplacées par son image initiale. L'autoencodeur pourra utiliser l'historique ou l'image cible. Les commandes et les pixels sont stockés en booléens et uint8, puis convertis en float32 pour le modèle, avec les pixels normalisés entre 0 et 1.
+Les anciens TOML restent lisibles. Si les deux sections indiquent une longueur, `dataset` est prioritaire sur `dynamique`.
+
+Chaque transition donne H images d'entrée (H = `dataset.longueur_historique` de la préparation), la commande qui produit l'image suivante et cette image cible. Les formes sont (H, C, hauteur, largeur), (nombre de touches,) et (C, hauteur, largeur). Au début de chaque épisode, les images manquantes sont remplacées par son image initiale. L'autoencodeur pourra utiliser l'historique ou l'image cible. Les commandes et les pixels sont stockés en booléens et uint8, puis convertis en float32 pour le modèle, avec les pixels normalisés entre 0 et 1.
 
 Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si ses images n'ont pas été enregistrées. Il libère le cache en changeant d'épisode. La préparation conserve les mêmes références pour tous les apprentissages. Pour la première collecte de 1 000 épisodes, le dataset comporte 285 342 transitions, dont 227 688 pour l'entraînement, 28 542 pour la validation et 29 112 pour le test. Les 133 touches donnent 0,68 Mo de commandes compressées supplémentaires. Les images restent dans les NPZ de la collecte (8,30 Mo).
 
 ## Construire un autoencodeur
 
-Avec le mode `separe` de `pipeline.toml`, chaque image de l'historique fournit son propre vecteur. Depuis la racine du dépôt, cet exemple utilise deux images monochromes de Pong.
+[Comparer les dimensions des deux modes et essayer le modèle](models/README.md).
+
+Par défaut, `autoencodeur.encodage = "conjoint"` empile les T images de C canaux dans l’ordre temporel. La première convolution reçoit T × C canaux et le décodeur en restitue autant avec `"auto"`. Les couches intermédiaires et la dimension latente restent celles du TOML. Avec `"separe"`, le même réseau traite chaque image indépendamment.
+
+Pour deux images monochromes de Pong, on obtient un vecteur de 64 valeurs en conjoint et deux vecteurs de 64 en séparé. Les deux modes reconstruisent les deux images. Exemple depuis la racine avec les réglages par défaut.
 
 ```python
 import torch
 from models.autoencoders import AutoencodeurConvolutif
 from utils.config import charger_config
 
-ae = AutoencodeurConvolutif((1, 48, 64), charger_config()["autoencodeur"])
+config = charger_config()
+ae = AutoencodeurConvolutif((1, 48, 64), config["autoencodeur"], longueur_historique=2)
 images = torch.zeros(2, 1, 48, 64)
-print(ae.encoder(images).shape)  # torch.Size([2, 64])
+print(ae.encoder(images).shape)  # torch.Size([64])
 reconstruction = ae(images)
 print(reconstruction.shape)     # torch.Size([2, 1, 48, 64])
 loss = torch.nn.BCELoss()(reconstruction, images)
 ```
 
-Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques déjà normalisés. Les axes du batch et du temps sont conservés. Les poids sont initialisés aléatoirement. L'interface `Auto_Encoder` enchaîne `encoder` puis `decoder`. La sigmoid configurée en sortie du décodeur fournit directement les intensités entre 0 et 1 pour `BCELoss`, y compris quand les pixels du jeu vont de 0 à 255.
+Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques déjà normalisés. Le lanceur utilise la longueur enregistrée dans le dataset préparé. Pour la changer, préparer un nouveau dataset. La reconstruction conserve les axes du batch et du temps. La loss porte sur tous les pixels de tout l’historique. Les poids sont initialisés aléatoirement. L'interface `Auto_Encoder` enchaîne `encoder` puis `decoder`. La sigmoid configurée en sortie du décodeur fournit directement les intensités entre 0 et 1 pour `BCELoss`, y compris quand les pixels du jeu vont de 0 à 255.
 
 Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Les couches acceptent `"relu"`, `"identity"` et `"sigmoid"`. Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
 
@@ -223,7 +230,7 @@ Pour entraîner avec `binary_cross_entropy`, fournir des sorties dans [0, 1] à 
 
 ## Interface des jeux
 
-Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dynamique.longueur_historique` reste celle utilisée par le modèle.
+Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dataset.longueur_historique` reste celle utilisée par le modèle.
 
 - `reinitialiser(graine=42)` démarre un match. Le jeu peut appeler `_historique_initial()` pour répéter son image initiale sans jouer de transition. Avec deux images de 64 × 48 à un canal, le tenseur a la forme `(2, 1, 48, 64)`.
 - `avancer(touches)` avance d'une image et renvoie la nouvelle image et un booléen de fin de match. Une liste vide signifie qu'aucune touche n'est pressée.
