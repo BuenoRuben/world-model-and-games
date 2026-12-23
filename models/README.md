@@ -54,6 +54,18 @@ separe (2, 2, 64) (2, 2, 1, 48, 64)
 conjoint (2, 64) (2, 2, 1, 48, 64)
 ```
 
+## Recharger un modèle nommé
+
+Après une création avec `nom = "pong_ae"`, utiliser le nom exact affiché par le lanceur, suffixe compris. Depuis la racine du dépôt avec le dossier de résultats par défaut, le chargement Python fonctionne sans la collecte ni le dataset.
+
+```python
+from models.autoencoders import charger_autoencodeur
+
+ae = charger_autoencodeur(jeu="pong", nom="pong_ae", device="cpu")
+```
+
+Pour un autre dossier de résultats, passer `racine=Path("mes_resultats")` après import de `Path` depuis `pathlib`. Conserver ensemble `pipeline.toml` (architecture), `metadonnees.json` (dimensions, normalisation et époque retenue) et `poids.pt` (paramètres et buffers). Le chargement restitue le modèle pour utilisation directe. L’état de l’optimiseur n’est pas enregistré.
+
 ## Entraîner sur un dataset
 
 Choisir `autoencodeur.encodage` dans le TOML puis suivre les [instructions d'entraînement](../README.md#entraîner-et-évaluer-lautoencodeur). Le lanceur lit T dans le dataset préparé. Pour modifier T, changer `dataset.longueur_historique` puis préparer un nouveau dataset. Changer uniquement le mode d'encodage permet de réutiliser les mêmes données.
