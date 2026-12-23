@@ -1,8 +1,12 @@
 """Configurations temporaires partagées par les tests."""
 
+import json
+
+import numpy as np
 import pytest
 
 from utils import config
+from utils.enregistrement import Enregistrement
 
 
 @pytest.fixture
@@ -65,3 +69,31 @@ padding = [0]
 activation = ["sigmoid"]
 """)
     return config.charger_config(chemin_config)
+
+
+@pytest.fixture
+def experience_ae(config_ae, chemin_config, tmp_path):
+    """Construire un match distinct par partition dans une collecte temporaire."""
+    def preparer(*, test_final=False, epochs=1):
+        texte = chemin_config.read_text(encoding="utf-8")
+        chemin_config.write_text(texte.replace("epochs = 2", f"epochs = {epochs}"),
+                                 encoding="utf-8")
+        dossier = tmp_path / "data/demo/datasets/mon_dataset"
+        dossier.mkdir(parents=True)
+        partitions = {"entrainement": [], "validation": [], "test": []}
+        for graine, nom in enumerate(partitions, 1):
+            if nom == "test" and not test_final:
+                continue
+            images = np.zeros((2, 1, 8, 8), dtype=np.uint8)
+            images[1, 0, graine] = 1
+            match = Enregistrement("demo", {}, graine, [[]], images)
+            fichier = match.sauvegarder(tmp_path / "data/collecte")
+            episode = dict(fichier=fichier.name, graine=graine, transitions=1)
+            partitions[nom].append(episode)
+        meta = dict(version=2, collecte="../../../collecte", jeu="demo",
+                    longueur_historique=4, touches=[], forme_image=[1, 8, 8],
+                    pixel_min=0, pixel_max=1, partitions=partitions)
+        (dossier / "partitions.json").write_text(json.dumps(meta), encoding="utf-8")
+        return chemin_config
+
+    return preparer
