@@ -165,6 +165,14 @@ class DatasetEpisodes(Dataset):
         offsets = np.arange(1 - self.longueur_historique, 1)
         return np.maximum(0, pas[..., None] + offsets)
 
+    def historiques_episode(self, episode: int) -> torch.Tensor:
+        """Partager les pixels des fenêtres successives, sans la cible finale."""
+        images = self._normaliser(self._lire_images(episode)[:-1])
+        taille = self.longueur_historique
+        indices = self._indices(np.asarray(0))[:-1]
+        images = torch.cat((images[indices], images))
+        return images.unfold(0, taille, 1).movedim(-1, 1)
+
     def batchs_historiques(
         self, batch_size: int, rng: np.random.Generator | None = None,
     ) -> Iterator[torch.Tensor]:
