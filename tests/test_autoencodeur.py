@@ -243,3 +243,19 @@ def test_conjoint_sortie_rgb_incomplete(config):
     config["decodeur"]["canaux"][-1] = 3
     with pytest.raises(ValueError, match="Sortie du décodeur"):
         AutoencodeurConvolutif((3, 48, 64), config, longueur_historique=2)
+
+
+def test_gradient_latent_decodeur_fige(sans_convolutions):
+    """6.7. La somme des sorties de l’identité dérive à un pour chaque entrée."""
+    sans_convolutions["dimension_latente"] = 4
+    sans_convolutions["decodeur"]["activation_linear"] = "identity"
+    modele = AutoencodeurConvolutif((1, 2, 2), sans_convolutions)
+    nn.init.eye_(modele.decodeur[0].weight)
+    nn.init.zeros_(modele.decodeur[0].bias)
+    modele.fige = True
+    z = torch.tensor([1., 2., 3., 4.], requires_grad=True)
+    perte = modele.decoder(z).sum()
+    assert perte.item() == 10
+    perte.backward()
+    assert torch.equal(z.grad, torch.ones(4))
+    assert all(p.grad is None for p in modele.parameters())
