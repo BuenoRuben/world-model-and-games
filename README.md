@@ -182,6 +182,8 @@ Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si 
 
 ## Construire un autoencodeur
 
+[Comparer les dimensions des deux modes et essayer le modèle](models/README.md).
+
 Par défaut, `autoencodeur.encodage = "conjoint"` empile les T images de C canaux dans l’ordre temporel. La première convolution reçoit T × C canaux et le décodeur en restitue autant avec `"auto"`. Les couches intermédiaires et la dimension latente restent celles du TOML. Avec `"separe"`, le même réseau traite chaque image indépendamment.
 
 Pour deux images monochromes de Pong, on obtient un vecteur de 64 valeurs en conjoint et deux vecteurs de 64 en séparé. Les deux modes reconstruisent les deux images. Exemple depuis la racine avec les réglages par défaut.

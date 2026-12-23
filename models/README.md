@@ -1,3 +1,63 @@
 # Autoencodeur convolutif
 
 ![Deux images de Pong sont encodées ensemble dans un vecteur de 64 valeurs puis reconstruites dans leur ordre initial.](../Schemas/autoencodeur.svg)
+
+## Un vecteur par image ou par historique ?
+
+Pour Pong, le dataset fournit deux images monochromes de 48 × 64 pixels par historique. Avec les réglages de [pipeline.toml](../pipeline.toml), le mode conjoint produit un seul vecteur de 64 valeurs pour la paire. En mode séparé, les deux images passent par le même réseau et donnent chacune un vecteur de 64 valeurs.
+
+| Dimension | Séparé | Conjoint |
+|---|---:|---:|
+| Canaux d'entrée par encodage | 1 | 2 |
+| Canaux intermédiaires | 16, 32, 64 | 16, 32, 64 |
+| Latents par historique | 2 × 64 | 1 × 64 |
+| Canaux de sortie par décodage | 1 | 2 |
+
+`autoencodeur.dimension_latente` fixe la taille d'un vecteur. Pour consacrer 128 valeurs à la paire dans les deux modes, choisir 64 en séparé et 128 en conjoint. Ce réglage reste manuel.
+
+## Suivre les dimensions
+
+Un batch contient B historiques de T images, de la plus ancienne à la plus récente. Chaque image a C canaux, une hauteur H et une largeur W. D désigne la dimension latente.
+
+| Étape | `separe` | `conjoint` (par défaut) |
+|---|---|---|
+| Entrée de l'AE | (B, T, C, H, W) | (B, T, C, H, W) |
+| Première convolution | (B × T, C, H, W) | (B, T × C, H, W) |
+| Sortie de `encoder` | (B, T, D) | (B, D) |
+| Sortie de `decoder` | (B, T, C, H, W) | (B, T, C, H, W) |
+
+Avec deux images RGB, le mode conjoint empile les canaux dans l'ordre R₁, G₁, B₁, R₂, G₂, B₂. Le dernier canal du décodeur réglé sur `"auto"` adapte la sortie à six canaux. Une valeur explicite incompatible déclenche une erreur dès la construction.
+
+## Essayer les deux modes
+
+Depuis la racine du dépôt, cet exemple utilise des poids aléatoires et deux historiques de Pong. Il vérifie les dimensions avant tout entraînement.
+
+```python
+import torch
+from models.autoencoders import AutoencodeurConvolutif
+from utils.config import charger_config
+
+config = charger_config()["autoencodeur"]
+images = torch.zeros(2, 2, 1, 48, 64)
+for mode in ("separe", "conjoint"):
+    ae = AutoencodeurConvolutif(
+        (1, 48, 64), dict(config, encodage=mode), longueur_historique=2
+    )
+    z = ae.encoder(images)
+    print(mode, tuple(z.shape), tuple(ae.decoder(z).shape))
+```
+
+Avec les réglages du dépôt, on obtient les formes suivantes.
+
+```text
+separe (2, 2, 64) (2, 2, 1, 48, 64)
+conjoint (2, 64) (2, 2, 1, 48, 64)
+```
+
+## Entraîner sur un dataset
+
+Choisir `autoencodeur.encodage` dans le TOML puis suivre les [instructions d'entraînement](../README.md#entraîner-et-évaluer-lautoencodeur). Le lanceur lit T dans le dataset préparé. Pour modifier T, changer `dataset.longueur_historique` puis préparer un nouveau dataset. Changer uniquement le mode d'encodage permet de réutiliser les mêmes données.
+
+Les deux modes reconstruisent tout l'historique normalisé entre 0 et 1. La commande et l'image suivante restent réservées à la dynamique. La perte couvre tous les pixels de l'historique. Une faible erreur moyenne peut donc masquer la disparition d'une petite balle.
+
+Le [contrat commun](autoencoders/base.py) enchaîne `encoder` et `decoder`. Le [modèle convolutif](autoencoders/convolutif.py) gère l'empilement et la restitution des images.
