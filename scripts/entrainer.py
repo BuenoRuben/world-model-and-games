@@ -9,9 +9,12 @@ from time import perf_counter
 
 import torch
 
-from models.autoencoders import AutoencodeurConvolutif
+from models.autoencoders import AutoencodeurConvolutif, charger_autoencodeur
+from models.autoencoders.chargement import dossier_autoencodeur
 from models.sauvegarde import restaurer_poids, sauvegarder_poids
-from utils.config import CONFIG_DEFAUT, charger_config, dossier_entrainement
+from utils.config import (
+    CONFIG_DEFAUT, charger_config, dossier_dataset, dossier_entrainement,
+)
 from utils.dataset import DatasetEpisodes
 from utils.entrainer_autoencodeur import choisir_device, entrainer_autoencodeur
 from utils.evaluer_autoencodeur import evaluer_autoencodeur
@@ -69,12 +72,47 @@ def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
                              mesures["mse"], mesures["mae"], bilan["secondes"]])
 
 
-def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path:
+def _charger(config: dict, chemin: Path, split: str | None) -> Path:
+    """Charger sans créer de dossier et évaluer uniquement sur demande."""
+    exp = config["experience"]
+    jeu = exp["jeu"]
+    racine = chemin.resolve().parent / exp["dossier_resultats"]
+    ae = config["autoencodeur"]
+    dossier = dossier_autoencodeur(jeu, ae["nom"], racine)
+    device = choisir_device(config["entrainement"]["device"])
+    modele = charger_autoencodeur(jeu, ae["nom"], device, racine=racine)
+    print(f"Autoencodeur chargé depuis {dossier} sur {device}")
+    if split is not None:
+        taille = ae["batch_size"]
+        if type(taille) is not int or taille < 1:
+            raise ValueError("autoencodeur.batch_size doit être un entier positif")
+        donnees = _partition(dossier_dataset(config, chemin), jeu, split)
+        meta = json.loads((dossier / "metadonnees.json").read_text(encoding="utf-8"))
+        if (donnees.forme_image != tuple(meta["forme_image"])
+                or donnees.longueur_historique != meta["longueur_historique"]
+                or donnees.pixel_min != meta["pixel_min"]
+                or donnees.pixel_max != meta["pixel_max"]):
+            raise ValueError("Dataset incompatible avec les dimensions ou les pixels")
+        scores = evaluer_autoencodeur(modele, donnees, taille, references=True)
+        for nom, mesures in scores.items():
+            _afficher_mesures(f"{split} {nom}", mesures)
+    return dossier
+
+
+def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
+              validation_seule: bool = False) -> Path:
     """Lancer l'AE et réserver le test à une demande explicite en fin de parcours."""
     config = charger_config(chemin)
     ae = config["autoencodeur"]
+    if test_final and validation_seule:
+        raise ValueError("Choisir une seule partition à évaluer")
+    if ae["mode"] == "chargement":
+        split = "validation" if validation_seule else "test" if test_final else None
+        return _charger(config, chemin, split)
     if ae["mode"] != "creation":
-        raise ValueError("La création exige autoencodeur.mode = creation")
+        raise ValueError("autoencodeur.mode doit être creation ou chargement")
+    if validation_seule:
+        raise ValueError("--validation exige le mode chargement")
     dossier = dossier_entrainement(config, chemin)
     jeu = config["experience"]["jeu"]
     train = _partition(dossier, jeu, "entrainement")
@@ -152,7 +190,11 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path
 if __name__ == "__main__":
     analyseur = argparse.ArgumentParser(description=__doc__)
     analyseur.add_argument("--config", type=Path, default=CONFIG_DEFAUT)
-    analyseur.add_argument("--test-final", action="store_true",
+    partition = analyseur.add_mutually_exclusive_group()
+    partition.add_argument("--test-final", action="store_true",
                            help="Tester les meilleurs poids une seule fois")
+    partition.add_argument("--validation", action="store_true",
+                           help="Évaluer un AE chargé sur la validation")
     arguments = analyseur.parse_args()
-    entrainer(arguments.config, test_final=arguments.test_final)
+    entrainer(arguments.config, test_final=arguments.test_final,
+              validation_seule=arguments.validation)

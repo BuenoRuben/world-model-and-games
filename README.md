@@ -220,6 +220,8 @@ Un batch de 64 points avec deux images d'historique contient 128 images, répét
 
 La validation a lieu avant la première mise à jour et après chaque époque. Pour évaluer une configuration retenue, ajouter `--test-final` au lancement. Seul ce mode consulte la partition de test, une fois avec les meilleurs poids de validation.
 
+Pour réutiliser un modèle, choisir `mode = "chargement"` et son nom exact sous `[autoencodeur]`. La même commande charge le modèle sans entraînement ni création de dossier. Ajouter `--validation` ou `--test-final` pour afficher les métriques sur la partition choisie sans modifier les résultats archivés. Le dataset courant doit alors partager le jeu, les dimensions, la longueur d’historique et la plage de pixels de l’original. Le device et la taille de batch peuvent changer. Voir aussi le [chargement Python](models/README.md#recharger-un-modèle-nommé).
+
 En création, `autoencodeur.nom` réserve un dossier dans `results/<jeu>/autoencodeurs/`. La valeur `_defaut` utilise la date et l’heure. Les collisions donnent les suffixes `-1`, `-2`, etc. Le dossier contient les résultats et un seul fichier `poids.pt`.
 
 L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès l’époque 1, chaque baisse stricte de la BCE ou MSE de validation selon `autoencodeur.loss` remplace les poids et remet le compteur à zéro. L’entraînement s’arrête après `patience` époques consécutives sans amélioration (5 par défaut), au plus tard à `epochs`. Avec une patience de 2 et les pertes 0,4 puis 0,3 puis 0,3 puis 0,35, l’entraînement s’arrête à l’époque 4 et conserve l’époque 2.

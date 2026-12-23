@@ -70,10 +70,6 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     """Vérifier les réglages propres à l'apprentissage et localiser le dataset."""
     reglage = config.get("entrainement", {})
     ae = config.get("autoencodeur", {})
-    nom = reglage.get("dataset")
-    if (not isinstance(nom, str) or not nom or Path(nom).name != nom
-            or nom in (".", "..") or ":" in nom):
-        raise ValueError("entrainement.dataset doit être un nom de dossier simple")
     graine = reglage.get("graine")
     if type(graine) is not int or not 0 <= graine < 2**64:
         raise ValueError("entrainement.graine doit être un entier non signé de 64 bits")
@@ -90,6 +86,16 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     if type(taux) not in (int, float) or not math.isfinite(taux) or taux <= 0:
         raise ValueError("autoencodeur.learning_rate doit être fini et positif")
 
+    return dossier_dataset(config, chemin)
+
+
+def dossier_dataset(config: dict, chemin: Path) -> Path:
+    """Localiser les données sans imposer les réglages de l’optimiseur en lecture."""
+    reglage = config.get("entrainement", {})
+    nom = reglage.get("dataset")
+    if (not isinstance(nom, str) or not nom or Path(nom).name != nom
+            or nom in (".", "..") or ":" in nom):
+        raise ValueError("entrainement.dataset doit être un nom de dossier simple")
     experience = config["experience"]
     racine = chemin.resolve().parent / experience["dossier_donnees"]
     dossier = racine / experience["jeu"] / "datasets" / nom
