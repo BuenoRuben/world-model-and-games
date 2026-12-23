@@ -38,6 +38,9 @@ graine = 42
 device = "auto"  # auto, cpu ou cuda
 
 [autoencodeur]
+nom = "_defaut"  # horodatage en création, nom exact en chargement
+mode = "creation"  # creation ou chargement
+patience = 5  # époques consécutives sans baisse de la loss de validation
 architecture = "conv"
 encodage = "conjoint"  # conjoint ou separe
 dimension_latente = 64
@@ -70,6 +73,9 @@ padding = [1, 1, 1]
 activation = ["relu", "relu", "sigmoid"]
 
 [dynamique]
+# Réservé au futur modèle de dynamique.
+nom = "_defaut"
+mode = "creation"
 architecture = "conv"
 dimension_embedding_commande = 8
 loss = "mse"

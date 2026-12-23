@@ -22,13 +22,19 @@ def _git_commit() -> str | None:
         return None
 
 
+def verifier_nom(nom: str) -> None:
+    """Limiter la création et la lecture à un enfant direct du dossier choisi."""
+    if (not isinstance(nom, str) or not nom or Path(nom).name != nom
+            or nom in (".", "..") or ":" in nom or "\\" in nom):
+        raise ValueError("Le nom doit être un nom de dossier simple")
+
+
 def dossier_nomme(racine: Path, nom: str = "_defaut",
                   racine_associee: Path | None = None) -> Path:
     """Réserver un nom libre, éventuellement dans les deux dossiers associés."""
     if nom == "_defaut":
         nom = datetime.now().strftime("%Y%m%d_%H%M")
-    if not nom or Path(nom).name != nom or nom in (".", "..") or ":" in nom:
-        raise ValueError("Le nom doit être un nom de dossier simple")
+    verifier_nom(nom)
     racine.mkdir(parents=True, exist_ok=True)
     if racine_associee is not None:
         racine_associee.mkdir(parents=True, exist_ok=True)
@@ -53,6 +59,7 @@ def dossier_nomme(racine: Path, nom: str = "_defaut",
 
 def demarrer_experience(chemin: str | Path = CONFIG_DEFAUT, *,
                         nom: str | None = None,
+                        sous_dossier: Path = Path(),
                         racine_associee: Path | None = None) -> tuple[dict, Path]:
     """Archiver la configuration et renvoyer les paramètres et le dossier créés."""
     chemin = Path(chemin).resolve()
@@ -66,7 +73,7 @@ def demarrer_experience(chemin: str | Path = CONFIG_DEFAUT, *,
         "commit_git": _git_commit(),
     }
 
-    racine = chemin.parent / experience["dossier_resultats"]
+    racine = chemin.parent / experience["dossier_resultats"] / sous_dossier
     racine.mkdir(parents=True, exist_ok=True)
     if nom is None:
         dossier = Path(mkdtemp(

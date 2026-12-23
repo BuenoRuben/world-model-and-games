@@ -28,7 +28,11 @@ def analyser_config(contenu: bytes) -> dict:
     config = config_ancienne(tomllib.loads(contenu.decode("utf-8")))
 
     if "autoencodeur" in config:
-        config["autoencodeur"].setdefault("encodage", "conjoint")
+        ae = config["autoencodeur"]
+        ae.setdefault("encodage", "conjoint")
+        ae.setdefault("mode", "creation")
+        ae.setdefault("nom", "_defaut")
+        ae.setdefault("patience", 5)
 
     jeu = config["experience"]["jeu"]
     if not isinstance(jeu, str) or jeu not in jeux_disponibles():
@@ -79,7 +83,7 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
         raise ValueError("autoencodeur.loss doit être binary_cross_entropy ou mse")
     if ae.get("optimizer") not in ("adam", "adamw", "sgd"):
         raise ValueError("autoencodeur.optimizer doit être adam, adamw ou sgd")
-    for cle in ("batch_size", "epochs"):
+    for cle in ("batch_size", "epochs", "patience"):
         if type(ae.get(cle)) is not int or ae[cle] < 1:
             raise ValueError(f"autoencodeur.{cle} doit être un entier positif")
     taux = ae.get("learning_rate")

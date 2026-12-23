@@ -10,7 +10,7 @@ from time import perf_counter
 import torch
 
 from models.autoencoders import AutoencodeurConvolutif
-from utils.config import CONFIG_DEFAUT, dossier_entrainement
+from utils.config import CONFIG_DEFAUT, charger_config, dossier_entrainement
 from utils.dataset import DatasetEpisodes
 from utils.entrainer_autoencodeur import choisir_device, entrainer_autoencodeur
 from utils.evaluer_autoencodeur import evaluer_autoencodeur
@@ -68,14 +68,19 @@ def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
 
 def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path:
     """Lancer l'AE et réserver le test à une demande explicite en fin de parcours."""
-    config, sortie = demarrer_experience(chemin)
+    config = charger_config(chemin)
+    ae = config["autoencodeur"]
+    if ae["mode"] != "creation":
+        raise ValueError("La création exige autoencodeur.mode = creation")
     dossier = dossier_entrainement(config, chemin)
     jeu = config["experience"]["jeu"]
     train = _partition(dossier, jeu, "entrainement")
     validation = _partition(dossier, jeu, "validation")
     test = _partition(dossier, jeu, "test") if test_final else None
     reglage = config["entrainement"]
-    ae = config["autoencodeur"]
+    _, sortie = demarrer_experience(
+        chemin, nom=ae["nom"], sous_dossier=Path(jeu) / "autoencodeurs",
+    )
     device = choisir_device(reglage["device"])
     torch.manual_seed(reglage["graine"])
     modele = AutoencodeurConvolutif(
