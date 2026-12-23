@@ -29,9 +29,16 @@ def visualiser(chemin=CONFIG_DEFAUT, modele=None, split="test", episode=1, fps=N
         while actif:
             vue.dessiner(ecran)
             pygame.display.flip()
-            delta = horloge.tick(max(60, vue.nav.fps)) / 1000
+            # En pause, attendre une action plutôt que redessiner en continu.
+            if vue.pause:
+                evenements = [pygame.event.wait(), *pygame.event.get()]
+                horloge.tick()
+                delta = 0.
+            else:
+                delta = horloge.tick(max(60, vue.nav.fps)) / 1000
+                evenements = pygame.event.get()
             try:
-                for ev in pygame.event.get():
+                for ev in evenements:
                     if ev.type == pygame.VIDEORESIZE and (ev.w < 940 or ev.h < 620):
                         taille = max(940, ev.w), max(620, ev.h)
                         ecran = pygame.display.set_mode(taille, pygame.RESIZABLE)
@@ -40,7 +47,7 @@ def visualiser(chemin=CONFIG_DEFAUT, modele=None, split="test", episode=1, fps=N
                         break
                 if actif:
                     vue.avancer(delta)
-            except (ValueError, OSError, RuntimeError) as erreur:
+            except (ValueError, OSError, RuntimeError, KeyError) as erreur:
                 vue.pause = True
                 vue.alerte = str(erreur)
     finally:
@@ -58,7 +65,7 @@ def main():
     args = analyseur.parse_args()
     try:
         visualiser(args.config, args.modele, args.split, args.episode, args.fps)
-    except (ValueError, OSError, RuntimeError) as erreur:
+    except (ValueError, OSError, RuntimeError, KeyError) as erreur:
         analyseur.error(str(erreur))
 
 

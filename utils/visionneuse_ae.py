@@ -347,6 +347,7 @@ class Visionneuse:
                 self.valider()
             return True
         if self.nav.changer_cadence(ev):
+            self.nav.fps = min(self.nav.fps, 9999)
             return True
         cible = self.nav.positionner(ev, len(self.images))
         if cible is not None:
