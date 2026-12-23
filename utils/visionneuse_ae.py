@@ -5,8 +5,11 @@ from pathlib import Path
 import pygame
 
 from utils.affichage import surface_image
+from utils.evaluer_autoencodeur import mesurer_reconstruction
 from utils.navigation import Navigation
-from utils.visualisation_ae import PARTITIONS, SourceAE, reconstruire
+from utils.visualisation_ae import (
+    PARTITIONS, SourceAE, colorer_erreurs, reconstruire,
+)
 
 
 FOND = "#0C1320"
@@ -25,6 +28,9 @@ class Visionneuse:
         self.source = source
         self.police = pygame.font.SysFont("segoeui,dejavusans", 16)
         self.gras = pygame.font.SysFont("segoeui,dejavusans", 17, bold=True)
+        self.mode = "Brut"
+        self.gain = 1
+        self.binaire = False
         self.nav = Navigation(1100, 620, fps)
         self.actions = {}
         self.menu = None
@@ -41,6 +47,9 @@ class Visionneuse:
         self.source = source
         self.modele, self.donnees = modele, donnees
         self.nom, self.split = nom, split
+        self.binaire = False
+        self.monochrome = (donnees.forme_image[0] == 1 and donnees.pixel_min == 0
+                           and donnees.pixel_max == 1)
         self.selection = donnees.longueur_historique - 1
         self.changer_episode(episode, (images, sorties))
 
@@ -49,6 +58,7 @@ class Visionneuse:
         self.images, self.sorties = contenu or reconstruire(
             self.modele, self.donnees, numero, self.source.taille
         )
+        self.cle_vue = None
         self.episode = numero
         self.pas = 0
         self.pause = True
@@ -89,6 +99,11 @@ class Visionneuse:
         pygame.draw.rect(self.ecran, MENTHE if actif else fond, rect, border_radius=6)
         self.texte(texte, rect.x + 10, rect.centery, FOND if actif else CLAIR,
                    largeur=rect.w - (38 if action in ("modele", "split") else 18))
+        if action in ("avant", "apres"):
+            x, y = rect.center
+            sens = 1 if action == "apres" else -1
+            pygame.draw.polygon(self.ecran, CLAIR,
+                                [(x+6*sens, y), (x-4*sens, y-7), (x-4*sens, y+7)])
         if action in ("modele", "split"):
             x, y = rect.right - 18, rect.centery
             pygame.draw.polygon(self.ecran, GRIS, [(x-5, y-2), (x+5, y-2), (x, y+3)])
@@ -126,8 +141,43 @@ class Visionneuse:
         age = self.donnees.longueur_historique - 1 - indice
         return f"t−{age}" if age else "t"
 
+    def actualiser(self):
+        """Recalculer les diagnostics uniquement quand la sélection change."""
+        cle = self.pas, self.selection, self.mode, self.gain, self.binaire
+        if self.cle_vue == cle:
+            return
+        original, prediction = self.images[self.pas], self.sorties[self.pas]
+        self.rendu = colorer_erreurs(original, prediction, self.mode,
+                                     self.gain, self.binaire)
+        self.mesures = []
+        for indice in (self.selection, slice(None)):
+            valeurs = mesurer_reconstruction(prediction[indice], original[indice])
+            textes = []
+            for nom in ("mae", "mse", "bce"):
+                valeur = valeurs[nom]
+                nombre = "N/D" if valeur is None else f"{valeur:.5f}"
+                textes.append(f"{nom.upper()} {nombre}")
+            self.mesures.append("    ".join(textes))
+        self.cle_vue = cle
+
+    def diagnostics(self, largeur, hauteur):
+        """Afficher les deux niveaux de mesure et les réglages de la vue."""
+        droite = 42 + largeur
+        self.texte("Image", 22, hauteur - 139, MENTHE, True)
+        self.texte(self.mesures[0], 91, hauteur - 139)
+        self.texte("Historique", droite, hauteur - 139, BLEU, True)
+        self.texte(self.mesures[1], droite + 100, hauteur - 139)
+        self.bouton((droite + 149, 70, 133, 31), f"E   {self.mode}", "erreurs",
+                    self.mode != "Brut")
+        if self.mode != "Brut":
+            self.bouton((droite + 290, 70, 83, 31), f"A   ×{self.gain}", "gain")
+        if self.monochrome and self.mode != "Carte":
+            self.bouton((136, 70, 227, 31), "B   Seuil de sortie à 0,5", "seuil",
+                        self.binaire)
+
     def dessiner(self, ecran):
         """Recomposer les deux colonnes et la barre de lecture après navigation."""
+        self.actualiser()
         self.ecran = ecran
         w, h = ecran.get_size()
         self.actions.clear()
@@ -142,7 +192,8 @@ class Visionneuse:
         largeur = (w - 64) // 2
         self.colonne(22, largeur, "Original", MENTHE, self.images[self.pas])
         self.colonne(42 + largeur, largeur, "Reconstruction", BLEU,
-                     self.sorties[self.pas])
+                     self.rendu)
+        self.diagnostics(largeur, h)
         self.bouton((w - 120, 14, 98, 36), "TOML…", "config")
         self.commandes(w, h)
         if self.menu:
@@ -162,9 +213,9 @@ class Visionneuse:
         pygame.draw.rect(self.ecran, MENTHE, (24, y, x, 6))
         pygame.draw.circle(self.ecran, MENTHE, (24 + x, y + 3), 8)
         y += 22
-        self.bouton((22, y, 40, 35), "←", "avant")
+        self.bouton((22, y, 40, 35), "", "avant")
         self.bouton((68, y, 90, 35), "Lire" if self.pause else "Pause", "pause", True)
-        self.bouton((164, y, 40, 35), "→", "apres")
+        self.bouton((164, y, 40, 35), "", "apres")
         self.texte(f"Pas {self.pas + 1} / {len(self.images)}", 220, y + 17, GRIS)
         self.bouton((370, y, 36, 35), "‹", "precedent")
         numero = self.saisie + "|" if self.saisie is not None else str(self.episode)
@@ -181,7 +232,7 @@ class Visionneuse:
         ligne = self.donnees.episodes[self.episode - 1]
         info = f"{ligne['fichier']}   ·   Graine {ligne['graine']}"
         self.texte(info, 22, h - 27, GRIS, largeur=w - 610)
-        self.texte("Espace  Lecture   ← →  Pas   ↑ ↓  Épisode   Molette  Historique",
+        self.texte("Espace  Lecture    Flèches  Pas / épisode    Molette  Historique",
                    w - 580, h - 27, GRIS)
 
     def liste(self, hauteur):
@@ -223,6 +274,19 @@ class Visionneuse:
 
     def action(self, cle):
         """Interpréter de la même façon les boutons et les raccourcis."""
+        if cle == "erreurs":
+            self.mode = {"Brut": "Erreurs", "Erreurs": "Carte", "Carte": "Brut"}[
+                self.mode
+            ]
+            return
+        if cle == "gain":
+            if self.mode != "Brut":
+                self.gain = {1: 5, 5: 10, 10: 1}[self.gain]
+            return
+        if cle == "seuil":
+            if self.monochrome and self.mode != "Carte":
+                self.binaire = not self.binaire
+            return
         if cle == "pause":
             self.pause = not self.pause
             return
@@ -299,7 +363,8 @@ class Visionneuse:
         elif touche is not None:
             raccourcis = {pygame.K_SPACE: "pause", pygame.K_LEFT: "avant",
                           pygame.K_RIGHT: "apres", pygame.K_UP: "precedent",
-                          pygame.K_DOWN: "suivant"}
+                          pygame.K_DOWN: "suivant", pygame.K_e: "erreurs",
+                          pygame.K_a: "gain", pygame.K_b: "seuil"}
             if touche in raccourcis:
                 self.action(raccourcis[touche])
         return True

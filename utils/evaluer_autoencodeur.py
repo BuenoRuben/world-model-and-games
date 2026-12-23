@@ -43,6 +43,13 @@ class _Mesures:
         return {"bce": None if math.isnan(bce) else bce, "mse": mse, "mae": mae}
 
 
+def mesurer_reconstruction(prediction: Tensor, cible: Tensor) -> dict:
+    """Mesurer une image ou une fenêtre avec les conventions de la validation."""
+    mesures = _Mesures(prediction.device)
+    mesures.ajouter(prediction, cible)
+    return mesures.moyennes()
+
+
 @torch.inference_mode()
 def evaluer_autoencodeur(
     modele: Auto_Encoder, dataset: DatasetEpisodes, batch_size: int,

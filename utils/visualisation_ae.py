@@ -72,3 +72,16 @@ def reconstruire(modele, donnees: DatasetEpisodes, numero: int, taille: int):
         lot = images[debut:debut + taille].to(device)
         sorties[debut:debut + taille].copy_(modele(lot))
     return images, sorties
+
+
+def colorer_erreurs(original, prediction, mode, gain=1, binaire=False):
+    """Calculer la MAE sur les canaux bruts avant tout traitement visuel."""
+    rendu = (prediction >= 0.5).float() if binaire else prediction.clamp(0, 1)
+    if mode == "Brut":
+        return rendu
+    erreur = (prediction - original).abs().mean(dim=1, keepdim=True)
+    alpha = (erreur * gain).clamp(0, 1)
+    rouge = prediction.new_tensor([1, 100 / 255, 100 / 255]).view(1, 3, 1, 1)
+    if mode == "Carte":
+        return rouge * alpha
+    return rendu * (1 - alpha) + rouge * alpha
