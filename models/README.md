@@ -66,6 +66,19 @@ ae = charger_autoencodeur(jeu="pong", nom="pong_ae", device="cpu")
 
 Pour un autre dossier de résultats, passer `racine=Path("mes_resultats")` après import de `Path` depuis `pathlib`. Conserver ensemble `pipeline.toml` (architecture), `metadonnees.json` (dimensions, normalisation et époque retenue) et `poids.pt` (paramètres et buffers). Le chargement restitue le modèle pour utilisation directe. L’état de l’optimiseur n’est pas enregistré.
 
+### Gel et dégel
+
+`charger_autoencodeur` renvoie un modèle figé en mode évaluation. Pour entraîner une dynamique avec une erreur sur les pixels, utiliser `ae.decoder(z_predit)` en laissant PyTorch suivre les opérations. Le gradient remonte jusqu’à `z_predit` sans s’accumuler sur les poids de l’AE.
+
+| Action | Mode juste après l’action | Gradients des paramètres |
+|---|---|---|
+| `ae.fige = True` | Évaluation | Désactivés, anciens gradients effacés |
+| `ae.fige = False` | Entraînement | Réactivés pour toutes les couches |
+| `ae.eval()` | Évaluation | Inchangés |
+| `ae.train()` | Entraînement | Inchangés |
+
+La lecture de `ae.fige` indique si tous les paramètres sont gelés. Pour évaluer un modèle dégelé, appeler `ae.eval()` après le dégel. Un dégel ne restaure aucun état d’optimiseur.
+
 ## Entraîner sur un dataset
 
 Choisir `autoencodeur.encodage` dans le TOML puis suivre les [instructions d'entraînement](../README.md#entraîner-et-évaluer-lautoencodeur). Le lanceur lit T dans le dataset préparé. Pour modifier T, changer `dataset.longueur_historique` puis préparer un nouveau dataset. Changer uniquement le mode d'encodage permet de réutiliser les mêmes données.

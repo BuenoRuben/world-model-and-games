@@ -44,4 +44,6 @@ def charger_autoencodeur(
         longueur_historique=meta["longueur_historique"],
     )
     restaurer_poids(modele, dossier)
-    return modele.to(device).eval()
+    modele.to(device)
+    modele.fige = True
+    return modele
