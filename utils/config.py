@@ -27,6 +27,9 @@ def analyser_config(contenu: bytes) -> dict:
     """Valider les mêmes octets que ceux archivés pour une expérience."""
     config = config_ancienne(tomllib.loads(contenu.decode("utf-8")))
 
+    if "autoencodeur" in config:
+        config["autoencodeur"].setdefault("encodage", "conjoint")
+
     jeu = config["experience"]["jeu"]
     if not isinstance(jeu, str) or jeu not in jeux_disponibles():
         raise ValueError(f"Jeu inconnu : {jeu}")

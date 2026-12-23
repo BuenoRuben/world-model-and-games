@@ -182,22 +182,25 @@ Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si 
 
 ## Construire un autoencodeur
 
-Avec le mode `separe` de `pipeline.toml`, chaque image de l'historique fournit son propre vecteur. Depuis la racine du dépôt, cet exemple utilise deux images monochromes de Pong.
+Par défaut, `autoencodeur.encodage = "conjoint"` empile les T images de C canaux dans l’ordre temporel. La première convolution reçoit T × C canaux et le décodeur en restitue autant avec `"auto"`. Les couches intermédiaires et la dimension latente restent celles du TOML. Avec `"separe"`, le même réseau traite chaque image indépendamment.
+
+Pour deux images monochromes de Pong, on obtient un vecteur de 64 valeurs en conjoint et deux vecteurs de 64 en séparé. Les deux modes reconstruisent les deux images. Exemple depuis la racine avec les réglages par défaut.
 
 ```python
 import torch
 from models.autoencoders import AutoencodeurConvolutif
 from utils.config import charger_config
 
-ae = AutoencodeurConvolutif((1, 48, 64), charger_config()["autoencodeur"])
+config = charger_config()
+ae = AutoencodeurConvolutif((1, 48, 64), config["autoencodeur"], longueur_historique=2)
 images = torch.zeros(2, 1, 48, 64)
-print(ae.encoder(images).shape)  # torch.Size([2, 64])
+print(ae.encoder(images).shape)  # torch.Size([64])
 reconstruction = ae(images)
 print(reconstruction.shape)     # torch.Size([2, 1, 48, 64])
 loss = torch.nn.BCELoss()(reconstruction, images)
 ```
 
-Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques déjà normalisés. Les axes du batch et du temps sont conservés. Les poids sont initialisés aléatoirement. L'interface `Auto_Encoder` enchaîne `encoder` puis `decoder`. La sigmoid configurée en sortie du décodeur fournit directement les intensités entre 0 et 1 pour `BCELoss`, y compris quand les pixels du jeu vont de 0 à 255.
+Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques déjà normalisés. Le lanceur utilise la longueur enregistrée dans le dataset préparé. Pour la changer, préparer un nouveau dataset. La reconstruction conserve les axes du batch et du temps. La loss porte sur tous les pixels de tout l’historique. Les poids sont initialisés aléatoirement. L'interface `Auto_Encoder` enchaîne `encoder` puis `decoder`. La sigmoid configurée en sortie du décodeur fournit directement les intensités entre 0 et 1 pour `BCELoss`, y compris quand les pixels du jeu vont de 0 à 255.
 
 Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Les couches acceptent `"relu"`, `"identity"` et `"sigmoid"`. Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
 
