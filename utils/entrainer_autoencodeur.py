@@ -1,5 +1,6 @@
 """Entraîner un autoencodeur sur les historiques, sans commandes ni images futures."""
 
+import math
 from collections.abc import Callable, Iterator
 from time import perf_counter
 
@@ -64,6 +65,9 @@ def entrainer_autoencodeur(
         modele.parameters(), lr=ae["learning_rate"]
     )
 
+    metrique = "bce" if ae["loss"] == "binary_cross_entropy" else "mse"
+    meilleur = math.inf
+    meilleure_epoque = 0
     for epoch in range(ae["epochs"] + 1):
         debut = perf_counter()
         loss = None
@@ -74,9 +78,20 @@ def entrainer_autoencodeur(
         mesures = evaluer_autoencodeur(
             modele, validation, batch_size, references=epoch == 0
         )
+        # Le bilan initial décrit les poids aléatoires, jamais candidats.
+        if epoch:
+            score = mesures["modele"][metrique]
+            if score is None or not math.isfinite(score):
+                raise FloatingPointError(f"Validation {metrique} indisponible")
+            if score < meilleur:
+                meilleur, meilleure_epoque = score, epoch
         yield {
+            "meilleure_epoque": meilleure_epoque,
+            "meilleure_validation": meilleur if epoch else None,
             "epoch": epoch,
             "train_loss": loss,
             "secondes": perf_counter() - debut,
             **mesures,
         }
+        if epoch - meilleure_epoque >= ae["patience"]:
+            break

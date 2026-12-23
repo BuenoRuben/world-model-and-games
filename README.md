@@ -218,7 +218,11 @@ Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats 
 
 Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch peut se terminer sur un autre épisode, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
 
-La validation a lieu avant la première mise à jour et après chaque époque. Pour évaluer une configuration retenue, ajouter `--test-final` au lancement. Seul ce mode consulte la partition de test, une fois après la dernière époque. Le lanceur entraîne uniquement l'AE. Les poids ne sont pas encore sauvegardés.
+La validation a lieu avant la première mise à jour et après chaque époque. Pour évaluer une configuration retenue, ajouter `--test-final` au lancement. Seul ce mode consulte la partition de test, une fois avec les meilleurs poids de validation.
+
+En création, `autoencodeur.nom` réserve un dossier dans `results/<jeu>/autoencodeurs/`. La valeur `_defaut` utilise la date et l’heure. Les collisions donnent les suffixes `-1`, `-2`, etc. Le dossier contient les résultats et un seul fichier `poids.pt`.
+
+L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès l’époque 1, chaque baisse stricte de la BCE ou MSE de validation selon `autoencodeur.loss` remplace les poids et remet le compteur à zéro. L’entraînement s’arrête après `patience` époques consécutives sans amélioration (5 par défaut), au plus tard à `epochs`. Avec une patience de 2 et les pertes 0,4 puis 0,3 puis 0,3 puis 0,35, l’entraînement s’arrête à l’époque 4 et conserve l’époque 2.
 
 ### Lire les résultats
 

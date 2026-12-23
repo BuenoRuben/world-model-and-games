@@ -10,6 +10,7 @@ from time import perf_counter
 import torch
 
 from models.autoencoders import AutoencodeurConvolutif
+from models.sauvegarde import restaurer_poids, sauvegarder_poids
 from utils.config import CONFIG_DEFAUT, charger_config, dossier_entrainement
 from utils.dataset import DatasetEpisodes
 from utils.entrainer_autoencodeur import choisir_device, entrainer_autoencodeur
@@ -44,6 +45,8 @@ def _archiver_contexte(sortie: Path, train: DatasetEpisodes, modele: torch.nn.Mo
     chemin = sortie / "metadonnees.json"
     contexte = json.loads(chemin.read_text(encoding="utf-8"))
     contexte.update(
+        version_modele=1, jeu=train.jeu, pixel_min=train.pixel_min,
+        pixel_max=train.pixel_max,
         dataset=train.dossier.name, collecte=train.collecte.resolve().name,
         longueur_historique=train.longueur_historique, forme_image=train.forme_image,
         graine_entrainement=graine, device=str(device), torch=torch.__version__,
@@ -111,6 +114,8 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path
     for bilan in entrainer_autoencodeur(modele, train, validation, config, progression):
         epoch = bilan["epoch"]
         _ecrire_bilan(sortie, bilan)
+        if epoch and epoch == bilan["meilleure_epoque"]:
+            sauvegarder_poids(modele, sortie, bilan)
         if epoch == 0:
             references = {nom: bilan[nom] for nom in ("noir", "copie")}
             (sortie / "references_validation.json").write_text(
@@ -124,7 +129,11 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False) -> Path
         epoch += 1
         debut = dernier = perf_counter()
 
+    if epoch - 1 < epochs:
+        print(f"Arrêt anticipé après {epoch - 1} époques")
+    print(f"Meilleurs poids à l'époque {bilan['meilleure_epoque']}")
     if test is not None:
+        restaurer_poids(modele, sortie)
         resultats = evaluer_autoencodeur(
             modele, test, ae["batch_size"], references=True
         )
@@ -144,6 +153,6 @@ if __name__ == "__main__":
     analyseur = argparse.ArgumentParser(description=__doc__)
     analyseur.add_argument("--config", type=Path, default=CONFIG_DEFAUT)
     analyseur.add_argument("--test-final", action="store_true",
-                           help="Évaluer les derniers poids sur le test une seule fois")
+                           help="Tester les meilleurs poids une seule fois")
     arguments = analyseur.parse_args()
     entrainer(arguments.config, test_final=arguments.test_final)
