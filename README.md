@@ -258,7 +258,7 @@ La fenêtre démarre en pause. L’original est à gauche, la reconstruction à 
 | Entrée, Échap | Valider ou annuler une saisie. Échap ferme la fenêtre hors saisie et menu |
 | E | Alterner entre sortie brute, erreurs en rouge clair et carte seule |
 | A | Amplifier les erreurs visibles par 1, 5 ou 10 |
-| B | Basculer le seuil de sortie à 0,5 pour un jeu binaire hors mode carte |
+| B | Pour un jeu binaire hors mode carte, sortie en noir et blanc (seuil à 0,5, par défaut) ou en niveaux de gris bruts |
 
 La lecture enchaîne les épisodes et s’arrête à la fin de la partition. Seul l’épisode courant est reconstruit par lots, puis conservé en mémoire sur CPU. Un changement d’épisode peut donc prendre un instant. La cadence est une consigne de lecture.
 
