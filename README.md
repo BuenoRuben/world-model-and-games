@@ -234,6 +234,36 @@ Les valeurs faibles sont préférables pour la BCE, la MSE et la MAE (erreur abs
 
 Pour entraîner avec `binary_cross_entropy`, fournir des sorties dans [0, 1] à `BCELoss`. Avec `mse`, si une sortie sort de cet intervalle, la BCE d'évaluation est indisponible (case vide du CSV, `null` en JSON). Les autres mesures conservent les valeurs prédites.
 
+## Examiner les reconstructions
+
+Après avoir entraîné un AE, ouvrir la visionneuse avec le même TOML. La commande sans option utilise la partition **test**. Pour choisir une architecture ou ajuster l’entraînement, utiliser la validation.
+
+```powershell
+uv run python -m scripts.visualiser_ae
+uv run python -m scripts.visualiser_ae --split validation --episode 1 --fps 10
+```
+
+La visionneuse charge les poids même si `mode = "creation"`. Elle utilise le nom configuré ou, pour `_defaut`, les poids les plus récemment modifiés du jeu. Après une collision de noms, sélectionner le dossier suffixé dans la liste ou passer son nom exact avec `--modele pong_ae-1`. Utiliser `--config chemin.toml` pour ouvrir une autre configuration. Le dataset choisi doit être compatible avec le modèle.
+
+La fenêtre démarre en pause. L’original est à gauche, la reconstruction à droite. Les deux séries de miniatures vont de la plus ancienne image à **t**, agrandie par défaut. Cliquer sur une miniature de l’une ou l’autre série pour agrandir les deux images correspondantes. La sélection suit la lecture. La molette fait défiler les historiques longs. Chaque fenêtre conserve ses propres sorties, y compris si une image apparaît dans plusieurs fenêtres. La cible future ne fait pas partie de cette comparaison.
+
+| Contrôle | Effet |
+|---|---|
+| Menus en haut | Changer de modèle ou de partition (`test`, `validation`, `entrainement`) |
+| TOML… | Ouvrir une configuration avec Tk en conservant la partition et la cadence |
+| Espace, flèches gauche et droite | Lecture ou pause, pas précédent ou suivant |
+| Barre de progression | Cliquer ou glisser pour se placer en pause |
+| Flèches haut et bas, numéro d’épisode | Épisode précédent ou suivant, saisie directe à partir de 1 dans la partition |
+| Champ FPS, boutons − et + | Saisir une cadence ou l’ajuster par pas de 1 |
+| Entrée, Échap | Valider ou annuler une saisie. Échap ferme la fenêtre hors saisie et menu |
+| E | Alterner entre sortie brute, erreurs en rouge clair et carte seule |
+| A | Amplifier les erreurs visibles par 1, 5 ou 10 |
+| B | Basculer le seuil de sortie à 0,5 pour un jeu binaire hors mode carte |
+
+La lecture enchaîne les épisodes et s’arrête à la fin de la partition. Seul l’épisode courant est reconstruit par lots, puis conservé en mémoire sur CPU. Un changement d’épisode peut donc prendre un instant. La cadence est une consigne de lecture.
+
+L’intensité du rouge suit la moyenne des erreurs absolues sur les canaux du pixel. Les mesures de l’image sélectionnée et de tout l’historique utilisent les valeurs brutes, indépendamment du gain et du seuil. La BCE affiche `N/D` si la reconstruction sort de [0, 1].
+
 ## Interface des jeux
 
 Chaque jeu implémente [EnvironnementBase](environments/base.py) et indique sa résolution, son nombre de canaux, ses valeurs minimale et maximale par canal et la longueur d'historique qu'il recommande. La valeur de `dataset.longueur_historique` reste celle utilisée par le modèle.

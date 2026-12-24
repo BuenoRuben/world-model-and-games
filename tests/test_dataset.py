@@ -160,3 +160,11 @@ def test_batch_independant_du_tampon(preparer_reference):
     copie = premier.clone()
     list(parcours)
     assert torch.equal(premier, copie)
+
+
+def test_fenetres_visionneuse(preparer_reference):
+    """8.8. Exclure le passé du match précédent et la cible finale 255."""
+    donnees = preparer_reference(2)
+    historiques = donnees.historiques_episode(1)
+    attendu = torch.tensor([[100, 100], [100, 120], [120, 140], [140, 160]]) / 255
+    assert torch.equal(historiques.reshape(4, 2), attendu)
