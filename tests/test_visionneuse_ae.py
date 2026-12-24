@@ -99,7 +99,7 @@ def test_selection_liee(vue, ecran):
     assert vue.selection == 1
     assert len(grandes) == 2
     assert torch.equal(grandes[0], vue.images[3, 1])
-    assert torch.equal(grandes[1], vue.sorties[3, 1])
+    assert torch.equal(grandes[1], vue.rendu[1])  # rendu seuillé du pas affiché
 
 
 def test_erreur_monochrome():
@@ -194,9 +194,11 @@ def test_gain_et_seuil(vue):
     assert vue.gain == 5 and torch.all(vue.rendu[:, 0] == 1)
     assert vue.mesures == mesures
     vue.action("erreurs")
+    vue.actualiser()
+    assert torch.all(vue.rendu == 1)  # seuil actif par défaut
     vue.action("seuil")
     vue.actualiser()
-    assert torch.all(vue.rendu == 1)
+    assert torch.all(vue.rendu == 0.75)  # sortie brute en gris
     assert vue.mesures == mesures
 
 

@@ -30,7 +30,6 @@ class Visionneuse:
         self.gras = pygame.font.SysFont("segoeui,dejavusans", 17, bold=True)
         self.mode = "Brut"
         self.gain = 1
-        self.binaire = False
         self.nav = Navigation(1100, 620, fps)
         self.actions = {}
         self.menu = None
@@ -47,9 +46,9 @@ class Visionneuse:
         self.source = source
         self.modele, self.donnees = modele, donnees
         self.nom, self.split = nom, split
-        self.binaire = False
         self.monochrome = (donnees.forme_image[0] == 1 and donnees.pixel_min == 0
                            and donnees.pixel_max == 1)
+        self.binaire = self.monochrome  # B affiche les gris de la sortie brute
         self.selection = donnees.longueur_historique - 1
         self.changer_episode(episode, (images, sorties))
 
