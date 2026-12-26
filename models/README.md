@@ -24,6 +24,15 @@ Si une coordonnée vaut −2, une ReLU en sortie de la dynamique empêcherait de
 la prédire. Une sigmoïde limiterait toutes les coordonnées à l'intervalle de 0 à 1.
 La sigmoïde du décodeur sert, elle, à produire des pixels normalisés pour la BCE.
 
+## Configurer la dynamique
+
+Dans `[dynamique.mlp]`, chaque valeur de `dimensions_cachees` a son entrée dans
+`activation`. Deux listes vides gardent uniquement la projection finale et son
+`activation_sortie` (par défaut `identity`). Avec 133 touches, deux images et
+64 coordonnées, le MLP reçoit 197 valeurs en conjoint ou 261 en séparé.
+Les touches suivent l'ordre de `dataset.vocabulaire`, y compris au repos où
+elles valent toutes zéro. La sortie contient toujours 64 valeurs dans cet exemple.
+
 ## Suivre les dimensions
 
 Un batch contient B historiques de T images, de la plus ancienne à la plus récente. Chaque image a C canaux, une hauteur H et une largeur W. D désigne la dimension latente.

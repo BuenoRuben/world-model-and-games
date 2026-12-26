@@ -32,7 +32,7 @@ On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on 
 
 ### 2. Entraîner la dynamique à prédire la prochaine image
 
-Deux positions successives donnent une indication sur la direction de la balle. Pour la [première dynamique prévue en #6](https://github.com/BuenoRuben/world-model-and-games/issues/6), un réseau de couches linéaires (MLP) recevra les représentations de l'historique et la commande projetée. On entraînera ce réseau et la projection de la commande en gardant les poids de l'autoencodeur figés.
+Deux positions successives donnent une indication sur la direction de la balle. Le [MLP](models/README.md#configurer-la-dynamique) reçoit les représentations de l'historique suivies de toutes les touches de la commande courante. L'entraînement de la dynamique avec l'autoencodeur figé reste prévu dans la [#6](https://github.com/BuenoRuben/world-model-and-games/issues/6).
 
 En **encodage séparé**, chaque image donne un vecteur. On les concatène dans l'ordre temporel et la dynamique prédit un vecteur pour la prochaine image.
 
@@ -45,7 +45,7 @@ En **encodage conjoint**, on empile les images sur l'axe des canaux. L'autoencod
               │
          Vecteur Z0
               │
-          Dynamique  ◀── Commande projetée
+          Dynamique  ◀── Commande courante
               │
       Vecteur prédit Z1
               │
@@ -204,7 +204,7 @@ loss = torch.nn.BCELoss()(reconstruction, images)
 
 Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques déjà normalisés. Le lanceur utilise la longueur enregistrée dans le dataset préparé. Pour la changer, préparer un nouveau dataset. La reconstruction conserve les axes du batch et du temps. La loss porte sur tous les pixels de tout l’historique. Les poids sont initialisés aléatoirement. L'interface `Auto_Encoder` enchaîne `encoder` puis `decoder`. La sigmoid configurée en sortie du décodeur fournit directement les intensités entre 0 et 1 pour `BCELoss`, y compris quand les pixels du jeu vont de 0 à 255.
 
-Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Les couches acceptent `"relu"`, `"identity"` et `"sigmoid"`. Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
+Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Voir les [six activations disponibles](models/README.md#choisir-les-activations). Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
 
 ## Entraîner et évaluer l'autoencodeur
 

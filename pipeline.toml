@@ -54,7 +54,8 @@ epochs = 20
 
 # Une valeur par couche. Cinq listes vides par bloc retirent les convolutions.
 [autoencodeur.encodeur]
-# Garder identity pour laisser les coordonnées du latent libres, y compris négatives.
+# Attention, relu interdit les valeurs négatives et sigmoid limite le latent à [0, 1].
+# Garder identity pour laisser les coordonnées du latent libres.
 activation_linear = "identity"
 canaux = [16, 32, 64]
 kernel_size = [4, 4, 4]
@@ -74,18 +75,24 @@ padding = [1, 1, 1]
 activation = ["relu", "relu", "sigmoid"]
 
 [dynamique]
-# Réservé au futur modèle de dynamique.
 nom = "_defaut"
 mode = "creation"
-architecture = "conv"
-dimension_embedding_commande = 8
-loss = "mse"
+architecture = "mlp"
+patience = 5
+optimizer = "adam"
 learning_rate = 0.001
 batch_size = 64
 epochs = 20
 
-[dynamique.conv]
-canaux_caches = 64
+[dynamique.mlp]
+# Entrée automatique : toutes les touches du dataset + D (conjoint) ou H × D (séparé).
+# H = longueur d'historique, D = dimension latente. Une activation par couche cachée.
+# Deux listes vides donnent une projection directe vers les D coordonnées de sortie.
+dimensions_cachees = [256, 256]
+activation = ["relu", "relu"]
+# Garder identity : une activation bornée peut rendre certains latents impossibles
+# à prédire. Par exemple, relu exclut toutes les coordonnées négatives.
+activation_sortie = "identity"
 
 [dynamique.transformer]
 dimension_embedding = 128
