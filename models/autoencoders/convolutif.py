@@ -61,7 +61,6 @@ class AutoencodeurConvolutif(Auto_Encoder):
         if config.get("architecture") != "conv" or mode not in ("separe", "conjoint"):
             raise ValueError("Architecture conv et encodage separe ou conjoint requis")
 
-        self.forme_entree = self.forme_image
         self.forme_reseau = self.forme_image
         if mode == "conjoint":
             if type(longueur_historique) is not int or longueur_historique < 1:

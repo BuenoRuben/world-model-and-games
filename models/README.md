@@ -1,4 +1,4 @@
-# Autoencodeur convolutif
+# Autoencodeur et dynamique
 
 ![Deux images de Pong sont encodées ensemble dans un vecteur de 64 valeurs puis reconstruites dans leur ordre initial.](../Schemas/autoencodeur.svg)
 
@@ -32,6 +32,32 @@ Dans `[dynamique.mlp]`, chaque valeur de `dimensions_cachees` a son entrée dans
 64 coordonnées, le MLP reçoit 197 valeurs en conjoint ou 261 en séparé.
 Les touches suivent l'ordre de `dataset.vocabulaire`, y compris au repos où
 elles valent toutes zéro. La sortie contient toujours 64 valeurs dans cet exemple.
+
+## Prédire une image avec WorldModel
+
+Depuis la racine, avec le dataset préparé indiqué dans le TOML, cet exemple
+initialise des poids aléatoires. Il vérifie les dimensions avant entraînement.
+
+```python
+from models.world_model import WorldModel
+from utils.config import charger_config, dossier_entrainement
+from utils.dataset import DatasetEpisodes
+
+config = charger_config()
+dataset = DatasetEpisodes(dossier_entrainement(config), "validation")
+modele = WorldModel.depuis_config(config, dataset)
+modele.fige = True
+historique, commande, cible = dataset[0]
+image = modele(historique.unsqueeze(0), commande.unsqueeze(0))
+print(tuple(image.shape))  # (1, 1, 48, 64) pour Pong
+```
+
+Pour réutiliser deux réseaux existants, appeler `WorldModel(ae, dynamique)`.
+Le constructeur conserve leur état. Pour entraîner uniquement la dynamique,
+figer `modele.autoencodeur` avec sa propriété `fige`. Défiger le modèle entier
+réactive les deux composants. La prédiction reste continue et différentiable.
+En conjoint, seule la dernière image décodée est renvoyée. En séparé, la
+dynamique prédit directement le vecteur d'une image.
 
 ## Suivre les dimensions
 

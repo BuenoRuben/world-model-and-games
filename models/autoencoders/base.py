@@ -21,6 +21,12 @@ class Auto_Encoder(Modele, ABC):
             raise ValueError("dimension_latente doit être un entier positif")
         self.forme_image = tuple(forme_image)
         self.dimension_latente = dimension_latente
+        self.forme_entree = self.forme_image
+
+    @property
+    def encodage(self) -> str:
+        """Distinguer une image par vecteur d'une fenêtre encodée ensemble."""
+        return "separe" if self.forme_entree == self.forme_image else "conjoint"
 
     @abstractmethod
     def encoder(self, images: Tensor) -> Tensor:
