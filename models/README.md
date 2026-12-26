@@ -15,6 +15,15 @@ Pour Pong, le dataset fournit deux images monochromes de 48 × 64 pixels par his
 
 `autoencodeur.dimension_latente` fixe la taille d'un vecteur. Pour consacrer 128 valeurs à la paire dans les deux modes, choisir 64 en séparé et 128 en conjoint. Ce réglage reste manuel.
 
+## Choisir les activations
+
+Chaque couche accepte `relu`, `leaky_relu`, `gelu`, `tanh`, `sigmoid` ou `identity`.
+La projection finale de l'encodeur produit toujours `dimension_latente` valeurs.
+Garder `activation_linear = "identity"` pour laisser ces valeurs libres.
+Si une coordonnée vaut −2, une ReLU en sortie de la dynamique empêcherait de
+la prédire. Une sigmoïde limiterait toutes les coordonnées à l'intervalle de 0 à 1.
+La sigmoïde du décodeur sert, elle, à produire des pixels normalisés pour la BCE.
+
 ## Suivre les dimensions
 
 Un batch contient B historiques de T images, de la plus ancienne à la plus récente. Chaque image a C canaux, une hauteur H et une largeur W. D désigne la dimension latente.

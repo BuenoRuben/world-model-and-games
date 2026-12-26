@@ -2,10 +2,12 @@
 
 from abc import ABC, abstractmethod
 
-from torch import Tensor, nn
+from torch import Tensor
+
+from ..base import Modele
 
 
-class Auto_Encoder(nn.Module, ABC):
+class Auto_Encoder(Modele, ABC):
     """Reconstruire des images normalisées en passant par des vecteurs latents."""
 
     def __init__(self, forme_image: tuple[int, int, int], dimension_latente: int):
@@ -19,22 +21,6 @@ class Auto_Encoder(nn.Module, ABC):
             raise ValueError("dimension_latente doit être un entier positif")
         self.forme_image = tuple(forme_image)
         self.dimension_latente = dimension_latente
-
-    @property
-    def fige(self) -> bool:
-        """Indiquer si tous les paramètres sont exclus du calcul des gradients."""
-        return not any(p.requires_grad for p in self.parameters())
-
-    @fige.setter
-    def fige(self, valeur: bool) -> None:
-        """Geler en évaluation ou réactiver tout le réseau en entraînement."""
-        if not isinstance(valeur, bool):
-            raise TypeError("fige attend un booléen")
-        if valeur:
-            # Un optimiseur peut encore appliquer un gradient du batch précédent.
-            self.zero_grad(set_to_none=True)
-        self.requires_grad_(not valeur)
-        self.train(not valeur)
 
     @abstractmethod
     def encoder(self, images: Tensor) -> Tensor:
