@@ -4,15 +4,8 @@ from math import prod
 
 from torch import Tensor, nn
 
+from ..activations import creer_activation
 from .base import Auto_Encoder
-
-
-def _activation(nom: str, contexte: str) -> nn.Module:
-    """Construire une activation pour une convolution ou une projection."""
-    activations = {"relu": nn.ReLU, "sigmoid": nn.Sigmoid, "identity": nn.Identity}
-    if not isinstance(nom, str) or nom not in activations:
-        raise ValueError(f"{contexte} : activation inconnue {nom!r}")
-    return activations[nom]()
 
 
 def _bloc(
@@ -50,7 +43,7 @@ def _bloc(
         if min(hauteur, largeur) < 1:
             raise ValueError(f"{contexte} : dimensions spatiales impossibles")
         couches.append(convolution(entree, canaux, k, stride, padding))
-        couches.append(_activation(activation, contexte))
+        couches.append(creer_activation(activation, contexte))
         entree = canaux
     return nn.Sequential(*couches), (entree, hauteur, largeur)
 
@@ -68,7 +61,6 @@ class AutoencodeurConvolutif(Auto_Encoder):
         if config.get("architecture") != "conv" or mode not in ("separe", "conjoint"):
             raise ValueError("Architecture conv et encodage separe ou conjoint requis")
 
-        self.forme_entree = self.forme_image
         self.forme_reseau = self.forme_image
         if mode == "conjoint":
             if type(longueur_historique) is not int or longueur_historique < 1:
@@ -91,11 +83,11 @@ class AutoencodeurConvolutif(Auto_Encoder):
         expansion = config["decodeur"].get("activation_linear", "identity")
         self.encodeur = nn.Sequential(
             encodeur, nn.Flatten(), nn.Linear(prod(cartes), self.dimension_latente),
-            _activation(projection, "encodeur.activation_linear"),
+            creer_activation(projection, "encodeur.activation_linear"),
         )
         self.decodeur = nn.Sequential(
             nn.Linear(self.dimension_latente, prod(cartes)),
-            _activation(expansion, "decodeur.activation_linear"),
+            creer_activation(expansion, "decodeur.activation_linear"),
             nn.Unflatten(1, cartes), decodeur,
         )
 
