@@ -1,0 +1,1 @@
+"""Scénarios propres au carré."""
