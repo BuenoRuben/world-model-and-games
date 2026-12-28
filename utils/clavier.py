@@ -3,6 +3,13 @@
 import pygame
 
 
+def touches_nommees() -> set[str]:
+    """Recenser les noms de touches de Pygame, sans les alias."""
+    noms = {pygame.key.name(code) for nom, code in vars(pygame).items()
+            if nom.startswith("K_")}
+    return noms - {""}
+
+
 class Clavier:
     """Suivre les touches maintenues d'une image à l'autre."""
 
