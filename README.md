@@ -114,7 +114,7 @@ Le modèle ne prédit pas la fin du match, la simulation continue donc après le
 ### Voir un latent de 2 dimensions
 
 ```bash
-uv run python -m utils.latent_2d --modele carre-1px-g42
+uv run python -m utils.latent_2d --modele essai
 ```
 
 **Uniquement pour les modèles avec `dimension_latente = 2`.** Les deux valeurs servent directement de coordonnées, sans projection. Le script refuse les autres dimensions. Le jeu vient de `pipeline.toml`, ou de `--jeu`.

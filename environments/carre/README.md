@@ -8,4 +8,8 @@ Le carré n'a pas d'élan. Sa colonne et sa ligne, visibles sur une seule image,
 
 ## Collecte
 
-Le [contrôleur](controleur.py) choisit une direction ou aucune sur chaque axe et la garde 1 à 10 pas. Les flèches opposées sont pressées ensemble avec une probabilité de 5 % par axe à chaque tirage. Chaque touche sans effet a 0,2 % de chance par pas. Le carré part toujours du centre et la graine ne change que les touches. La validation contient donc les mêmes positions que l'entraînement.
+Le [contrôleur](controleur.py) choisit une direction ou aucune sur chaque axe et la garde 1 à 10 pas.
+
+Sans correction, le carré passe la moitié du temps contre un bord, car il y reste tant que sa direction y mène. `attraction_centre` (0,7 dans `[collecte.carre]`) le ramène : à chaque tirage, la probabilité d'aller vers le centre augmente avec la distance, de 0 au milieu à 0,7 contre un bord. Sinon, la direction reste tirée au hasard et les bords restent visités.
+
+ Les flèches opposées sont pressées ensemble avec une probabilité de 5 % par axe à chaque tirage. Chaque touche sans effet a 0,2 % de chance par pas. Le carré part toujours du centre et la graine ne change que les touches. La validation contient donc les mêmes positions que l'entraînement.
