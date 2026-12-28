@@ -112,7 +112,7 @@ uv run python -m scripts.jouer
 
 Le match commence à l'ouverture de la fenêtre. Z et S déplacent la raquette gauche, les flèches haut et bas déplacent celle de droite. Deux directions opposées immobilisent la raquette. Une frappe sur une extrémité oriente le retour vers cette extrémité. Au centre, la balle garde sa direction verticale.
 
-La graine détermine le côté du premier service. Après chaque point, une barre apparaît en haut de l'image du joueur qui marque et la balle repart du centre vers lui. Le premier à trois points gagne. Le score final reste affiché jusqu'à la fermeture de la fenêtre.
+Le premier service part toujours vers la gauche. Après chaque point, une barre apparaît en haut de l'image du joueur qui marque et la balle repart du centre vers lui. Le premier à trois points gagne. Le score final reste affiché jusqu'à la fermeture de la fenêtre.
 
 Dans `[jeux.pong]`, `points_victoire` fixe le seuil de victoire. À 10 FPS, chaque pas dure 100 ms à l'écran. Chaque raquette avance au maximum d'un pixel par pas. La balle se déplace d'un pixel sur chaque axe. Modifier `fps` change le rythme sans changer le calcul d'une transition. Le paramètre `echelle` agrandit la fenêtre sans modifier la résolution du tenseur.
 
