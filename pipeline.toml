@@ -32,7 +32,7 @@ fraction_parties_parfaites = 0.05
 probabilite_vers_balle = 0.75
 
 [dataset]
-longueur_historique = 2
+longueur_historique = 4
 graine_split = 42
 fraction_entrainement = 0.8
 fraction_validation = 0.1
@@ -40,7 +40,7 @@ fraction_test = 0.1
 
 [entrainement]
 # Nom du dossier sous data/<jeu>/datasets/.
-dataset = "service-gauche"
+dataset = "echanges-h4"
 graine = 42
 device = "auto"  # auto, cpu ou cuda
 # Commune à l'AE et à la dynamique : binary_cross_entropy ou mse.
@@ -52,7 +52,7 @@ mode = "creation"  # creation ou chargement
 patience = 5  # époques consécutives sans baisse de la loss de validation
 architecture = "conv"
 encodage = "conjoint"  # conjoint ou separe
-dimension_latente = 64
+dimension_latente = 256
 optimizer = "adam"  # adam, adamw ou sgd
 learning_rate = 0.001
 # Un point correspond à X = (historique, commande), y = image suivante.
@@ -65,7 +65,7 @@ epochs = 20
 # Attention, relu interdit les valeurs négatives et sigmoid limite le latent à [0, 1].
 # Garder identity pour laisser les coordonnées du latent libres.
 activation_linear = "identity"
-canaux = [16, 32, 64]
+canaux = [32, 64, 128]
 kernel_size = [4, 4, 4]
 stride = [2, 2, 2]
 padding = [1, 1, 1]
@@ -76,7 +76,7 @@ activation = ["relu", "relu", "relu"]
 [autoencodeur.decodeur]
 # Sans convolution, choisir "sigmoid" ici pour la BCE.
 activation_linear = "identity"
-canaux = [32, 16, "auto"]
+canaux = [64, 32, "auto"]
 kernel_size = [4, 4, 4]
 stride = [2, 2, 2]
 padding = [1, 1, 1]
@@ -88,17 +88,18 @@ activation = ["relu", "relu", "sigmoid"]
 nom = "_defaut"
 mode = "creation"  # creation ou chargement
 architecture = "mlp"
-patience = 5
+patience = 10
 optimizer = "adam"
-learning_rate = 0.001
+# Avec 0.001, la loss d'entraînement de ce réseau remonte après quelques époques.
+learning_rate = 0.0003
 batch_size = 64
-epochs = 20
+epochs = 60
 
 [dynamique.mlp]
 # Entrée automatique : toutes les touches du dataset + D (conjoint) ou H × D (séparé).
 # H = longueur d'historique, D = dimension latente. Une activation par couche cachée.
 # Deux listes vides donnent une projection directe vers les D coordonnées de sortie.
-dimensions_cachees = [256, 256]
+dimensions_cachees = [1024, 1024]
 activation = ["relu", "relu"]
 # Garder identity : une activation bornée peut rendre certains latents impossibles
 # à prédire. Par exemple, relu exclut toutes les coordonnées négatives.

@@ -212,7 +212,7 @@ Le lecteur décompresse un épisode lors de son premier accès, ou le rejoue si 
 
 Par défaut, `autoencodeur.encodage = "conjoint"` empile les T images de C canaux dans l’ordre temporel. La première convolution reçoit T × C canaux et le décodeur en restitue autant avec `"auto"`. Les couches intermédiaires et la dimension latente restent celles du TOML. Avec `"separe"`, le même réseau traite chaque image indépendamment.
 
-Pour deux images monochromes de Pong, on obtient un vecteur de 64 valeurs en conjoint et deux vecteurs de 64 en séparé. Les deux modes reconstruisent les deux images. Exemple depuis la racine avec les réglages par défaut.
+Pour deux images monochromes de Pong, on obtient un vecteur de 256 valeurs en conjoint et deux vecteurs de 256 en séparé. Les deux modes reconstruisent les deux images. Exemple depuis la racine avec les réglages par défaut.
 
 ```python
 import torch
@@ -222,7 +222,7 @@ from utils.config import charger_config
 config = charger_config()
 ae = AutoencodeurConvolutif((1, 48, 64), config["autoencodeur"], longueur_historique=2)
 images = torch.zeros(2, 1, 48, 64)
-print(ae.encoder(images).shape)  # torch.Size([64])
+print(ae.encoder(images).shape)  # torch.Size([256])
 reconstruction = ae(images)
 print(reconstruction.shape)     # torch.Size([2, 1, 48, 64])
 loss = torch.nn.BCELoss()(reconstruction, images)
