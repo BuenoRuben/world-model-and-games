@@ -92,14 +92,14 @@ from utils.simulation import Simulation, simuler_episode
 
 simulation = Simulation.charger("pong", "essai")  # world model sauvegardé
 simulation.reinitialiser(image)                   # uint8 (canaux, hauteur, largeur)
-suivante = simulation.avancer(["z", "up"])        # uint8, réinjectée pour la suite
+suivante = simulation.step(["z", "up"])           # uint8, réinjectée pour la suite
 
 # Images réelles et simulées d'un match du dataset d'entraînement de la dynamique.
 # Par défaut, le premier match du test.
 reelles, simulees = simuler_episode("pong", "essai", split="validation", episode=3)
 ```
 
-L'amorce répète l'image de départ pour remplir l'historique : aucun mouvement n'y est visible. Le modèle ne prédit pas la fin du match. `avancer` peut donc être appelé sans limite, et `simuler_episode` s'arrête avec les touches enregistrées.
+L'amorce répète l'image de départ pour remplir l'historique : aucun mouvement n'y est visible. Le modèle ne prédit pas la fin du match. `step` peut donc être appelé sans limite, et `simuler_episode` s'arrête avec les touches enregistrées.
 
 ## Préparer le projet
 

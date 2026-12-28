@@ -16,7 +16,7 @@ class Simulation:
     """S'utiliser comme un jeu, chaque image prédite servant à prédire la suivante.
 
     La simulation ne prédit pas la fin du match. L'appelant décide quand
-    arrêter d'appeler `avancer`.
+    arrêter d'appeler `step`.
     """
 
     def __init__(self, modele: WorldModel, vocabulaire: list[str],
@@ -52,10 +52,10 @@ class Simulation:
         return self.historique.clone()
 
     @torch.inference_mode()
-    def avancer(self, touches: list[str]) -> Tensor:
+    def step(self, touches: list[str]) -> Tensor:
         """Prédire l'image suivante en uint8 et la réinjecter dans l'historique."""
         if self.historique is None:
-            raise RuntimeError("Appeler reinitialiser() avant avancer()")
+            raise RuntimeError("Appeler reinitialiser() avant step()")
         inconnues = sorted(set(touches) - set(self.vocabulaire))
         if inconnues:
             raise ValueError(f"Touches inconnues du modèle : {inconnues}")
@@ -94,5 +94,5 @@ def simuler_episode(
                          f"numérotés à partir de 0 : {episode} demandé")
     reelles, commandes = dataset.lire_episode(episode)
     simulees = [simulation.reinitialiser(torch.from_numpy(reelles[0]))[-1]]
-    simulees += [simulation.avancer(touches) for touches in commandes]
+    simulees += [simulation.step(touches) for touches in commandes]
     return reelles, torch.stack(simulees).numpy()
