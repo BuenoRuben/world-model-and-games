@@ -3,6 +3,7 @@
 import pygame
 
 from utils.affichage import rendre
+from utils.clavier import Clavier
 from utils.enregistrement import Enregistreur
 from .jeu import Pong
 
@@ -16,29 +17,17 @@ def jouer(config: dict, *, enregistrer: bool = False) -> None:
         ecran = pygame.display.set_mode((jeu.largeur * echelle, jeu.hauteur * echelle))
         pygame.display.set_caption("Traverse")
         horloge = pygame.time.Clock()
-        maintenues = set()
+        clavier = Clavier()
         initiale = jeu.rendre().numpy()
         enregistreur = Enregistreur(config, initiale) if enregistrer else None
         rendre(ecran, initiale)
         while True:
             horloge.tick(jeu.regles.fps)
-            # Une pression brève entre deux images doit durer au moins un pas.
-            presses = set()
-            for evenement in pygame.event.get():
-                if evenement.type == pygame.QUIT:
-                    return
-                if evenement.type == pygame.WINDOWFOCUSLOST:
-                    maintenues.clear()
-                    presses.clear()
-                elif evenement.type == pygame.KEYDOWN:
-                    maintenues.add(evenement.key)
-                    presses.add(evenement.key)
-                elif evenement.type == pygame.KEYUP:
-                    maintenues.discard(evenement.key)
+            evenements = pygame.event.get()
+            if any(evenement.type == pygame.QUIT for evenement in evenements):
+                return
+            touches = clavier.lire(evenements)
             if not jeu.termine:
-                touches = sorted(
-                    pygame.key.name(touche) for touche in maintenues | presses
-                )
                 image, termine = jeu.avancer(touches)
                 pixels = image.numpy()
                 rendre(ecran, pixels)

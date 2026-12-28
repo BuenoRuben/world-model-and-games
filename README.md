@@ -101,6 +101,16 @@ reelles, simulees = simuler_episode("pong", "essai", split="validation", episode
 
 L'amorce répète l'image de départ pour remplir l'historique : aucun mouvement n'y est visible. Le modèle ne prédit pas la fin du match. `step` peut donc être appelé sans limite, et `simuler_episode` s'arrête avec les touches enregistrées.
 
+### Jouer dans la simulation
+
+```bash
+uv run python -m scripts.simuler --modele essai
+```
+
+Donner à `--modele` le nom d'un dossier de `results/<jeu>/world_models/`. Le vrai jeu dessine l'image de départ, puis ne sert plus : chaque image affichée est une prédiction. Les touches sont celles du [jeu à deux](#jouer-à-traverse). Une touche inconnue du modèle est ignorée et signalée une fois dans le terminal.
+
+Le modèle ne prédit pas la fin du match, la simulation continue donc après le dernier point. Le bouton Quitter, Échap ou la croix ferment la fenêtre. Le calcul se fait sur processeur par défaut, `--device cuda` utilise la carte graphique.
+
 ## Préparer le projet
 
 Avec Python 3.12 et uv, exécuter ces commandes à la racine du dépôt.
@@ -320,7 +330,7 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 |---|---|
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
-| `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. |
+| `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. `simuler.py` permet de jouer dans les prédictions d'un modèle. |
 | [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
 | [models/](models/README.md) | Autoencodeur, dynamique, boucles d'entraînement et world model |
 | `utils/` | Configuration, données, visionneuse et simulation autonome |
@@ -328,4 +338,4 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
-Le jeu au clavier dans la simulation est prévu dans l'issue #6. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
