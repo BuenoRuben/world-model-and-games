@@ -1,0 +1,18 @@
+# Partie de référence indépendante de pipeline.toml.
+[experience]
+graine = 42
+
+[dynamique]
+longueur_historique = 2
+
+[jeux.pendule]
+largeur = 64
+hauteur = 48
+fps = 10
+echelle = 10
+longueur_tige = 36
+rayon_boule = 4
+amplitude_degres = 45
+# Nombre d'images d'un aller-retour. Deux images de suite sont toujours différentes.
+periode = 40
+max_pas_episode = 200

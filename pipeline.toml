@@ -1,38 +1,35 @@
-# Réglages proposés pour la première expérience
+# Expérience en cours. Les réglages testés de chaque jeu sont dans
+# environments/<jeu>/pipeline.toml.
 [experience]
-jeu = "pong"
+jeu = "pendule"
 graine = 42
 dossier_donnees = "data"
 dossier_resultats = "results"
 
-[jeux.pong]
+[jeux.pendule]
 largeur = 64
 hauteur = 48
 fps = 10
 echelle = 10
-points_victoire = 3
-max_pas_episode = 3000
-hauteur_score = 6
-taille_balle = 2
-largeur_raquette = 2
-hauteur_raquette = 10
-marge_raquette = 2
+longueur_tige = 36
+rayon_boule = 4
+amplitude_degres = 45
+# Nombre d'images d'un aller-retour. Deux images de suite sont toujours différentes.
+periode = 40
+max_pas_episode = 200
 
 [enregistrement]
 sauvegarder_images = true
 
 [collecte]
-episodes = 1000
+episodes = 500
 
-[collecte.pong]
-# Part des parties où les deux joueurs ne manquent jamais la balle.
-# Elles durent toutes jeux.pong.max_pas_episode pas.
-fraction_parties_parfaites = 0.05
-# Dans les autres, chance de viser la balle à chaque nouvelle commande.
-probabilite_vers_balle = 0.75
+[collecte.pendule]
+# Chance d'appuyer sur espace à chaque pas.
+probabilite_reset = 0.02
 
 [dataset]
-longueur_historique = 4
+longueur_historique = 2
 graine_split = 42
 fraction_entrainement = 0.8
 fraction_validation = 0.1
@@ -40,7 +37,7 @@ fraction_test = 0.1
 
 [entrainement]
 # Nom du dossier sous data/<jeu>/datasets/.
-dataset = "echanges-h4"
+dataset = "pendule"
 graine = 42
 device = "auto"  # auto, cpu ou cuda
 # Commune à l'AE et à la dynamique : binary_cross_entropy ou mse.
@@ -49,23 +46,23 @@ loss = "binary_cross_entropy"
 [autoencodeur]
 nom = "_defaut"  # horodatage en création, nom exact en chargement
 mode = "creation"  # creation ou chargement
-patience = 5  # époques consécutives sans baisse de la loss de validation
+patience = 10  # époques consécutives sans baisse de la loss de validation
 architecture = "conv"
 encodage = "conjoint"  # conjoint ou separe
-dimension_latente = 256
+dimension_latente = 2
 optimizer = "adam"  # adam, adamw ou sgd
 learning_rate = 0.001
 # Un point correspond à X = (historique, commande), y = image suivante.
 # Le batch compte des points. L'AE utilise uniquement leur historique.
 batch_size = 64
-epochs = 20
+epochs = 60
 
 # Une valeur par couche. Cinq listes vides par bloc retirent les convolutions.
 [autoencodeur.encodeur]
 # Attention, relu interdit les valeurs négatives et sigmoid limite le latent à [0, 1].
 # Garder identity pour laisser les coordonnées du latent libres.
 activation_linear = "identity"
-canaux = [32, 64, 128]
+canaux = [16, 32, 64]
 kernel_size = [4, 4, 4]
 stride = [2, 2, 2]
 padding = [1, 1, 1]
@@ -76,7 +73,7 @@ activation = ["relu", "relu", "relu"]
 [autoencodeur.decodeur]
 # Sans convolution, choisir "sigmoid" ici pour la BCE.
 activation_linear = "identity"
-canaux = [64, 32, "auto"]
+canaux = [32, 16, "auto"]
 kernel_size = [4, 4, 4]
 stride = [2, 2, 2]
 padding = [1, 1, 1]
@@ -90,8 +87,7 @@ mode = "creation"  # creation ou chargement
 architecture = "mlp"
 patience = 10
 optimizer = "adam"
-# Avec 0.001, la loss d'entraînement de ce réseau remonte après quelques époques.
-learning_rate = 0.0003
+learning_rate = 0.001
 batch_size = 64
 epochs = 60
 
@@ -99,7 +95,7 @@ epochs = 60
 # Entrée automatique : toutes les touches du dataset + D (conjoint) ou H × D (séparé).
 # H = longueur d'historique, D = dimension latente. Une activation par couche cachée.
 # Deux listes vides donnent une projection directe vers les D coordonnées de sortie.
-dimensions_cachees = [1024, 1024]
+dimensions_cachees = [64, 64]
 activation = ["relu", "relu"]
 # Garder identity : une activation bornée peut rendre certains latents impossibles
 # à prédire. Par exemple, relu exclut toutes les coordonnées négatives.
