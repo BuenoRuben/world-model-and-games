@@ -29,6 +29,7 @@ class WorldModel(Modele):
             raise ValueError("Longueurs d'historique incompatibles")
         self.autoencodeur = autoencodeur
         self.dynamique = dynamique
+        self._taux_autoencodeur = 0.0
 
     @classmethod
     def depuis_config(cls, config: dict, dataset) -> "WorldModel":
@@ -58,22 +59,56 @@ class WorldModel(Modele):
     ) -> Iterator[tuple[str, dict]]:
         """Entraîner chaque composant non figé, l'AE puis la dynamique.
 
+        `entrainement.gel_autoencodeur` règle la phase de la dynamique. À 1,
+        l'AE est figé. En dessous, il apprend avec elle et son learning rate
+        est multiplié par 1 - gel. À 0, un nouvel AE n'est pas entraîné seul
+        avant. Un AE reçu figé est donc adapté dès que le gel est inférieur à 1.
+
         Chaque bilan est accompagné du nom du composant, pour que l'appelant
         sauvegarde ses poids au moment où ils sont les meilleurs.
         """
         communs = config["entrainement"]
-        if not self.autoencodeur.fige:
+        gel = communs.get("gel_autoencodeur", 1)
+        if not self.autoencodeur.fige and (gel > 0 or self.dynamique.fige):
             for bilan in self.autoencodeur.entrainer(
                 entrainement, validation, config["autoencodeur"], communs, progression
             ):
                 yield "autoencodeur", bilan
             self.autoencodeur.fige = True
         if not self.dynamique.fige:
-            # L'AE figé est traversé par le gradient, seule la dynamique change.
+            # Même figé, l'AE est traversé par le gradient de la dynamique.
+            self.autoencodeur.fige = gel == 1
+            if gel < 1:
+                taux = config["autoencodeur"]["learning_rate"]
+                self._taux_autoencodeur = taux * (1 - gel)
             for bilan in super().entrainer(
                 entrainement, validation, config["dynamique"], communs, progression
             ):
                 yield "dynamique", bilan
+            self.autoencodeur.fige = True
+
+    def _groupes(self, reglages):
+        """Ralentir l'AE par son learning rate.
+
+        Réduire ses gradients n'aurait presque aucun effet avec Adam, qui
+        les normalise.
+        """
+        groupes = [{"params": list(self.dynamique.parameters()),
+                    "lr": reglages["learning_rate"]}]
+        if not self.autoencodeur.fige:
+            groupes.append({"params": list(self.autoencodeur.parameters()),
+                            "lr": self._taux_autoencodeur})
+        return groupes
+
+    def _perte(self, batch, critere):
+        """Garder la reconstruction dans la loss quand l'AE change aussi."""
+        if self.autoencodeur.fige:
+            return super()._perte(batch, critere)
+        historique, commandes, cible = batch
+        latents = self.autoencodeur.encoder(historique)
+        reconstruction = critere(self.autoencodeur.decoder(latents), historique)
+        prediction = critere(self._predire(latents, commandes), cible)
+        return prediction + reconstruction, prediction, cible.numel()
 
     def _batchs(self, dataset, batch_size, rng=None):
         """Lire les transitions complètes."""
@@ -96,7 +131,10 @@ class WorldModel(Modele):
         forme = (self.dynamique.longueur_historique, *self.autoencodeur.forme_image)
         if historique.shape[1:] != forme:
             raise ValueError(f"Historique attendu par exemple : {forme}")
-        latents = self.autoencodeur.encoder(historique)
+        return self._predire(self.autoencodeur.encoder(historique), commandes)
+
+    def _predire(self, latents: Tensor, commandes: Tensor) -> Tensor:
+        """Décoder la nouvelle image à partir des latents de l'historique."""
         prediction = self.dynamique(latents, commandes)
         images = self.autoencodeur.decoder(prediction)
         return images[:, -1] if self.dynamique.encodage == "conjoint" else images

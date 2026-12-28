@@ -34,6 +34,19 @@ class Modele(nn.Module):
         """Associer à chaque nom une prédiction et sa cible, dont « modele »."""
         raise NotImplementedError
 
+    def _groupes(self, reglages: dict) -> list[dict]:
+        """Associer un learning rate aux paramètres à entraîner."""
+        parametres = [p for p in self.parameters() if p.requires_grad]
+        return [{"params": parametres, "lr": reglages["learning_rate"]}]
+
+    def _perte(
+        self, batch: tuple[Tensor, ...], critere: nn.Module,
+    ) -> tuple[Tensor, Tensor, int]:
+        """Renvoyer la loss à minimiser, celle à suivre et son nombre de pixels."""
+        prediction, cible = self._comparaisons(batch, False)["modele"]
+        loss = critere(prediction, cible)
+        return loss, loss, cible.numel()
+
     @property
     def fige(self) -> bool:
         """Indiquer si tous les paramètres sont exclus du calcul des gradients."""
@@ -85,15 +98,13 @@ class Modele(nn.Module):
         somme, nombre = 0.0, 0
         for numero, batch in enumerate(self._batchs(dataset, batch_size, rng), 1):
             optimizer.zero_grad(set_to_none=True)
-            comparaisons = self._comparaisons(self._vers_device(batch), False)
-            prediction, cible = comparaisons["modele"]
-            loss = critere(prediction, cible)
+            loss, suivie, pixels = self._perte(self._vers_device(batch), critere)
             if not torch.isfinite(loss):
                 raise FloatingPointError(f"Loss non finie au batch {numero}")
             loss.backward()
             optimizer.step()
-            somme += loss.detach().double() * cible.numel()
-            nombre += cible.numel()
+            somme += suivie.detach().double() * pixels
+            nombre += pixels
             if progression is not None:
                 progression(numero)
         if not nombre:
@@ -110,10 +121,7 @@ class Modele(nn.Module):
         `[entrainement]`. À la fin, le modèle retrouve ses meilleurs poids.
         """
         critere = CRITERES[communs["loss"]]()
-        optimizer = OPTIMISEURS[reglages["optimizer"]](
-            [p for p in self.parameters() if p.requires_grad],
-            lr=reglages["learning_rate"],
-        )
+        optimizer = OPTIMISEURS[reglages["optimizer"]](self._groupes(reglages))
         rng = np.random.default_rng(communs["graine"])
         metrique = "bce" if communs["loss"] == "binary_cross_entropy" else "mse"
         meilleur = math.inf

@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 import math
+import shutil
 from pathlib import Path
 from time import perf_counter
 from typing import NamedTuple
@@ -100,7 +101,7 @@ def _archiver_contexte(sortie: Path, train: DatasetEpisodes, modele: torch.nn.Mo
         dataset=train.dossier.name, collecte=train.collecte.resolve().name,
         longueur_historique=train.longueur_historique, forme_image=train.forme_image,
         graine_entrainement=graine, device=str(device), torch=torch.__version__,
-        parametres=sum(p.numel() for p in modele.parameters() if p.requires_grad),
+        parametres=sum(p.numel() for p in modele.parameters()),
         test_final=test_final, **details,
     )
     chemin = sortie / "metadonnees.json"
@@ -150,6 +151,7 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
 
     # Le world model n'est utilisable qu'avec les poids du dernier réseau entraîné.
     final = "autoencodeur" if modele.dynamique.fige else "dynamique"
+    gel = config["entrainement"].get("gel_autoencodeur", 1)
     precedent = None
     for composant, bilan in modele.entrainer(train, validation, config, progression):
         sortie = sorties[composant]
@@ -163,10 +165,16 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
                   f"{config['entrainement']['loss']} | lr {reglages['learning_rate']}"
                   f" | batch {reglages['batch_size']} | epochs {reglages['epochs']}")
             print(f"Résultats dans {sortie}", flush=True)
+            if composant == "dynamique" and gel < 1:
+                print(f"AE entraîné avec la dynamique, gel {gel}, sauvegardé dans "
+                      f"{sorties['autoencodeur']}", flush=True)
         _ecrire_bilan(sortie, bilan)
         epoch = bilan["epoch"]
         if epoch and epoch == bilan["meilleure_epoque"]:
             sauvegarder_poids(getattr(modele, composant), sortie, bilan)
+            if composant == "dynamique" and gel < 1:
+                # Les deux réseaux ont changé, leurs poids vont ensemble.
+                sauvegarder_poids(modele.autoencodeur, sorties["autoencodeur"], bilan)
             if composant == final:
                 ecrire_world_model(world_model, sorties["autoencodeur"].name,
                                    sorties["dynamique"].name)
@@ -190,7 +198,8 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
               validation_seule: bool = False) -> Sorties:
     """Créer ou charger les deux réseaux, le test restant une demande explicite.
 
-    Un réseau en creation est entraîné. Un réseau chargé reste figé. Une
+    Un réseau en creation est entraîné. Un réseau chargé reste figé, sauf l'AE
+    si gel_autoencodeur < 1 : une copie est alors adaptée avec la dynamique. Une
     dynamique chargée exige l'AE avec lequel elle a appris, sauf si l'AE est
     créé : cet assemblage est permis avec un avertissement.
     """
@@ -253,7 +262,9 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
             _verifier_donnees(_meta(sortie), donnees, composant)
 
     world_model = None
+    crees = {section for section in SECTIONS if config[section]["mode"] == "creation"}
     if creation:
+        gel = reglage.get("gel_autoencodeur", 1)
         torch.manual_seed(reglage["graine"])
         if creer_ae:
             reseaux["autoencodeur"] = AutoencodeurConvolutif(
@@ -270,6 +281,20 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
                 sorties["autoencodeur"], train, reseaux["autoencodeur"], device,
                 reglage["graine"], test_final,
             )
+        elif gel < 1:
+            # Adapter une copie, l'AE chargé reste intact.
+            origine = sorties["autoencodeur"]
+            _, sorties["autoencodeur"] = demarrer_experience(
+                chemin, nom=dynamique["nom"], sous_dossier=Path(jeu) / "autoencodeurs",
+            )
+            # Le rechargement lit l'architecture dans ce fichier.
+            shutil.copy(origine / "pipeline.toml", sorties["autoencodeur"])
+            _archiver_contexte(
+                sorties["autoencodeur"], train, reseaux["autoencodeur"], device,
+                reglage["graine"], test_final, autoencodeur_origine=origine.name,
+                gel_autoencodeur=gel,
+            )
+            crees.add("autoencodeur")
         if creer_dynamique:
             _, sorties["dynamique"] = demarrer_experience(
                 chemin, nom=dynamique["nom"], sous_dossier=Path(jeu) / "dynamiques",
@@ -288,7 +313,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
                 reglage["graine"], test_final,
                 vocabulaire=train.vocabulaire, encodage=encodeur.encodage,
                 dimension_latente=encodeur.dimension_latente,
-                autoencodeur=sorties["autoencodeur"].name,
+                autoencodeur=sorties["autoencodeur"].name, gel_autoencodeur=gel,
             )
         else:
             world_model = dossier_nomme(
@@ -311,7 +336,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
                 evaluation, config[composant]["batch_size"], references=True
             )
             # Une évaluation de modèles chargés ne modifie pas leurs archives.
-            if config[composant]["mode"] == "creation":
+            if composant in crees:
                 _ecrire_json(sorties[composant] / "test.json", resultats)
             print(f"--- {composant}")
             for nom, mesures in resultats.items():

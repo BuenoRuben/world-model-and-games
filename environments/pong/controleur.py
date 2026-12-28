@@ -3,20 +3,13 @@
 from dataclasses import dataclass, replace
 from random import Random
 
-import pygame
+from utils.clavier import touches_nommees
 
 from .commandes import ORDRE_TOUCHES
 from .jeu import Pong
 
 
-def _touches_supplementaires() -> tuple[str, ...]:
-    """Recenser les touches nommées comme au clavier, en éliminant les alias."""
-    noms = {pygame.key.name(code) for nom, code in vars(pygame).items()
-            if nom.startswith("K_")}
-    return tuple(sorted(noms.difference(ORDRE_TOUCHES, {""})))
-
-
-TOUCHES_SUPPLEMENTAIRES = _touches_supplementaires()
+TOUCHES_SUPPLEMENTAIRES = tuple(sorted(touches_nommees().difference(ORDRE_TOUCHES)))
 
 
 @dataclass(frozen=True)

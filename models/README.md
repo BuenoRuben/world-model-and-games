@@ -136,9 +136,12 @@ Le [contrat commun](autoencoders/base.py) enchaîne `encoder` et `decoder`. Le [
 `Modele` ([base.py](base.py)) porte `entrainer()` et `evaluer()` : époques,
 patience, choix des meilleurs poids et métriques. Un modèle décrit seulement
 `_batchs` (les tenseurs qu'il lit) et `_comparaisons` (prédiction et cible).
+`_perte` et `_groupes` permettent de changer la loss et les learning rates.
 L'AE compare sa reconstruction à l'historique. `WorldModel` compare l'image
 prédite à l'image suivante, et `WorldModel.entrainer()` enchaîne les composants
-non figés.
+non figés. Il fait aussi apprendre l'AE avec la dynamique si
+[`gel_autoencodeur`](../README.md#choisir-si-lae-change-avec-la-dynamique) est
+inférieur à 1.
 
 ## Recharger un world model
 

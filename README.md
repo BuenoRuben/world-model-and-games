@@ -32,7 +32,7 @@ On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on 
 
 ### 2. Entraîner la dynamique à prédire la prochaine image
 
-Deux positions successives donnent une indication sur la direction de la balle. Le [MLP](models/README.md#configurer-la-dynamique) reçoit les représentations de l'historique suivies de toutes les touches de la commande courante. Elle apprend ensuite avec l'autoencodeur figé, voir [Entraîner et évaluer les modèles](#entraîner-et-évaluer-les-modèles).
+Deux positions successives donnent une indication sur la direction de la balle. Le [MLP](models/README.md#configurer-la-dynamique) reçoit les représentations de l'historique suivies de toutes les touches de la commande courante. Elle apprend ensuite avec l'autoencodeur, figé ou non selon `gel_autoencodeur`, voir [Choisir si l'AE change avec la dynamique](#choisir-si-lae-change-avec-la-dynamique).
 
 En **encodage séparé**, chaque image donne un vecteur. On les concatène dans l'ordre temporel et la dynamique prédit un vecteur pour la prochaine image.
 
@@ -126,6 +126,10 @@ uv run flake8 .
 Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `environments/`. Les dossiers dont le nom commence par un point ou un tiret bas sont ignorés. Un jeu sans paramètres peut se passer de section.
 
 La commande `uv run pytest` utilise le mode compact par défaut. Chaque point représente un succès et chaque `F` un échec. Les détails des échecs restent visibles. GitHub Actions lance Flake8 et pytest sur les PR vers `main` et les envois sur cette branche.
+
+## Regarder le pendule
+
+Avec `jeu = "pendule"` dans `[experience]`, `uv run python -m scripts.jouer` ouvre un pendule qui bascule de gauche à droite sans ralentir. Espace le ramène à gauche. Voir [son fonctionnement](environments/pendule/README.md).
 
 ## Jouer à Traverse
 
@@ -244,7 +248,7 @@ Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats 
 
 Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch peut se terminer sur un autre épisode, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
 
-La dynamique apprend ensuite à travers l'AE figé : seuls ses poids changent. La loss `entrainement.loss` compare la nouvelle image décodée à l'image réelle.
+La dynamique apprend ensuite à travers l'AE. Avec un gel de 1, seuls ses poids changent. La loss `entrainement.loss` compare la nouvelle image décodée à l'image réelle.
 
 `autoencodeur.mode` et `dynamique.mode` choisissent ce qui est entraîné.
 
@@ -264,6 +268,20 @@ En création, `autoencodeur.nom` réserve un dossier dans `results/<jeu>/autoenc
 La dynamique suit la même règle dans `results/<jeu>/dynamiques/`, avec ses seuls poids. Le dossier de même nom dans `results/<jeu>/world_models/` contient `modele.json`, qui désigne l'AE et la dynamique à assembler. Pour un nouvel AE avec une ancienne dynamique, ce dossier prend le nom de l'AE.
 
 L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès l’époque 1, chaque baisse stricte de la BCE ou MSE de validation selon `entrainement.loss` remplace les poids du modèle en cours d'entraînement et remet le compteur à zéro. L’entraînement s’arrête après `patience` époques consécutives sans amélioration (5 par défaut), au plus tard à `epochs`. Avec une patience de 2 et les pertes 0,4 puis 0,3 puis 0,3 puis 0,35, l’entraînement s’arrête à l’époque 4 et conserve l’époque 2.
+
+### Choisir si l'AE change avec la dynamique
+
+Un AE entraîné seul apprend à redessiner les images, sans savoir que la dynamique devra prédire ses latents. Avec 2 latents, l'AE du pendule reconstruisait très bien les images, mais la dynamique n'arrivait pas à prédire la suite. `entrainement.gel_autoencodeur` règle à quel point l'AE change pendant l'entraînement de la dynamique, quel que soit le jeu.
+
+| Gel | AE en `creation` | AE en `chargement` |
+|---:|---|---|
+| 1 (par défaut) | Appris seul, puis figé | Figé |
+| 0,9 | Appris seul, puis adapté 10 fois plus lentement | Adapté 10 fois plus lentement |
+| 0 | Appris avec la dynamique dès le début | Adapté à pleine vitesse |
+
+En dessous de 1, on additionne deux loss : la reconstruction de l'historique et la prédiction de l'image suivante. Le learning rate de l'AE est `autoencodeur.learning_rate × (1 − gel)`. On ne réduit pas ses gradients, car Adam les normalise et l'effet serait presque nul. L'arrêt anticipé et les meilleurs poids suivent la prédiction, et `train_loss` ne compte qu'elle.
+
+Un AE chargé n'est jamais modifié. Sa version adaptée est enregistrée dans un nouveau dossier d'`autoencodeurs/`, au nom de la dynamique. Le gel ne change rien si la dynamique est chargée. Réutiliser un même AE pour comparer plusieurs dynamiques demande un gel de 1.
 
 ### Lire les résultats
 
@@ -331,7 +349,7 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
 | `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. `simuler.py` permet de jouer dans les prédictions d'un modèle. |
-| [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
+| [environments/](environments/README.md) | Interface commune et fonctionnement du [jeu de raquettes](environments/pong/README.md) et du [pendule](environments/pendule/README.md). Chaque jeu testé garde ses réglages dans son `pipeline.toml`. |
 | [models/](models/README.md) | Autoencodeur, dynamique, boucles d'entraînement et world model |
 | `utils/` | Configuration, données, visionneuse et simulation autonome |
 | `data/` | Enregistrements et partitions |

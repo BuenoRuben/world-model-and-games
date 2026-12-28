@@ -161,3 +161,45 @@ def test_meilleurs_poids_restaures(deux_transitions):
     couche = "dynamique.reseau.0.weight"
     assert not torch.equal(poids[2][couche], poids[3][couche])
     torch.testing.assert_close(modele.state_dict(), poids[2], rtol=0, atol=0)
+
+
+def ecarts_un_pas(donnees, gel, *, ae_charge):
+    """Entraîner sur un seul batch et relever le mouvement de chaque réseau."""
+    modele = creer_modele("sigmoid")
+    # Un AE chargé arrive figé, un AE créé est entraînable.
+    modele.autoencodeur.fige = ae_charge
+    config = configuration(1)
+    config["entrainement"]["gel_autoencodeur"] = gel
+    avant = deepcopy(modele.state_dict())
+    phases = [composant for composant, _ in modele.entrainer(donnees, donnees, config)]
+    ecarts = {"autoencodeur": 0., "dynamique": 0.}
+    for nom, valeur in modele.state_dict().items():
+        reseau = nom.split(".")[0]
+        ecart = (valeur - avant[nom]).abs().max().item()
+        ecarts[reseau] = max(ecarts[reseau], ecart)
+    return ecarts, set(phases)
+
+
+def test_gel_complet(deux_transitions):
+    """5. À 1, seule la dynamique bouge."""
+    ecarts, _ = ecarts_un_pas(deux_transitions, 1, ae_charge=True)
+    assert ecarts["autoencodeur"] == 0
+    assert ecarts["dynamique"] > 0
+
+
+def test_gel_partiel(deux_transitions):
+    """6. À 0,9, un pas d'Adam déplace l'AE dix fois moins qu'à 0."""
+    libre, _ = ecarts_un_pas(deux_transitions, 0, ae_charge=True)
+    lent, _ = ecarts_un_pas(deux_transitions, 0.9, ae_charge=True)
+    # Le premier pas d'Adam vaut le learning rate, soit 0,1 puis 0,01.
+    assert libre["autoencodeur"] == pytest.approx(0.1, rel=1e-3)
+    assert lent["autoencodeur"] == pytest.approx(0.01, rel=1e-3)
+    assert lent["dynamique"] == pytest.approx(libre["dynamique"])
+
+
+def test_sans_gel(deux_transitions):
+    """7. À 0, un nouvel AE apprend avec la dynamique, sans phase seul."""
+    ecarts, phases = ecarts_un_pas(deux_transitions, 0, ae_charge=False)
+    assert phases == {"dynamique"}
+    assert ecarts["autoencodeur"] > 0
+    assert ecarts["dynamique"] > 0

@@ -9,10 +9,10 @@ from random import Random
 from itertools import accumulate
 
 import numpy as np
-import pygame
 import torch
 from torch.utils.data import Dataset
 
+from utils.clavier import touches_nommees
 from utils.enregistrement import charger
 from utils.formats import lire_partitions
 
@@ -56,9 +56,7 @@ def repartir_episodes(episodes: list[dict], fractions: dict, graine: int) -> dic
 
 def vocabulaire_clavier(episodes: list[dict]) -> list[str]:
     """Définir un ordre stable, avec toutes les touches nommées et observées."""
-    touches = {pygame.key.name(code) for nom, code in vars(pygame).items()
-               if nom.startswith("K_")}
-    touches.discard("")
+    touches = touches_nommees()
     for ligne in episodes:
         touches.update(ligne["comptes_touches"])
     return sorted(touches)
