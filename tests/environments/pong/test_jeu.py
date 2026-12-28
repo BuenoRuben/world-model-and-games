@@ -20,6 +20,14 @@ def test_match_reproductible(jeu):
         assert termine == autre_termine
 
 
+def test_premier_service_a_gauche(jeu):
+    """Partir de la colonne 31 vers la 30, quelle que soit la graine."""
+    for graine in range(20):
+        jeu.reinitialiser(graine)
+        jeu.avancer([])
+        assert jeu.balle.x == 30
+
+
 @pytest.mark.parametrize("x, dx, score, colonne", [
     (58, 1, [1, 0], 1),
     (4, -1, [0, 1], 62),

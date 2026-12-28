@@ -1,7 +1,5 @@
 """Match de raquettes sans dépendance à la fenêtre."""
 
-from random import Random
-
 from torch import Tensor
 
 from environments.base import EnvironnementBase
@@ -42,13 +40,17 @@ class Pong(EnvironnementBase):
         )
 
     def reinitialiser(self, graine: int = 42) -> Tensor:
-        """Réinitialiser le match et tirer le côté du premier service."""
+        """Réinitialiser le match, avec un premier service toujours vers la gauche.
+
+        L'image initiale ne montre pas la direction de la balle. Un côté fixe
+        permet de la prévoir. La graine n'a donc plus d'effet sur Pong.
+        """
         self.scores = [0, 0]
         self.termine = False
         self.pas = 0
         centre = (self.hauteur + self.regles.hauteur_score) // 2
         self.raquettes = [centre - self.regles.hauteur_raquette // 2] * 2
-        self._servir(Random(graine).randrange(2))
+        self._servir(0)
         return self._historique_initial()
 
     def avancer(self, touches: list[str]) -> tuple[Tensor, bool]:

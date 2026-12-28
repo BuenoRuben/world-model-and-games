@@ -32,7 +32,7 @@ Une seule ligne de recouvrement suffit. Une balle occupant les lignes 21 et 22 t
 
 ## Point et fin de match
 
-La graine détermine le côté du premier service. Après un point, le score apparaît sur l'image renvoyée par ce même pas et la balle repart du centre vers le joueur qui vient de marquer. Au dernier point, elle reste à sa position finale. La limite `jeux.pong.max_pas_episode` termine aussi le match, même à égalité. Les 3 000 pas par défaut correspondent à cinq minutes à 10 FPS. Seuls les appels à `avancer` comptent. Un point marqué au dernier pas est compté sans nouveau service. Appeler `reinitialiser()` pour démarrer un nouveau match.
+Le premier service part toujours vers la gauche, quelle que soit la graine. L'image initiale ne montre pas la direction de la balle : avec un côté tiré au hasard, un modèle qui démarre sur cette seule image ne pouvait pas la deviner. Les collectes antérieures à ce choix contiennent des services des deux côtés. Leurs images archivées restent lisibles, mais un ancien match enregistré sans images et servi à droite ne peut plus être rejoué. Après un point, le score apparaît sur l'image renvoyée par ce même pas et la balle repart du centre vers le joueur qui vient de marquer. Au dernier point, elle reste à sa position finale. La limite `jeux.pong.max_pas_episode` termine aussi le match, même à égalité. Les 3 000 pas par défaut correspondent à cinq minutes à 10 FPS. Seuls les appels à `avancer` comptent. Un point marqué au dernier pas est compté sans nouveau service. Appeler `reinitialiser()` pour démarrer un nouveau match.
 
 ## Commandes automatiques
 

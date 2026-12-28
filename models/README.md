@@ -145,7 +145,8 @@ non figés.
 ```python
 from models.chargement import charger_world_model
 
-modele = charger_world_model(jeu="pong", nom="essai")  # figé
+# Modèle figé et métadonnées de la dynamique (touches, pixels, dataset)
+modele, meta = charger_world_model(jeu="pong", nom="essai")
 ```
 
 Le dossier `results/pong/world_models/essai/` ne contient que des références.
