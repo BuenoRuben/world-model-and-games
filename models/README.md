@@ -4,16 +4,16 @@
 
 ## Un vecteur par image ou par historique ?
 
-Pour Pong, le dataset fournit deux images monochromes de 48 × 64 pixels par historique. Avec les réglages de [pipeline.toml](../pipeline.toml), le mode conjoint produit un seul vecteur de 64 valeurs pour la paire. En mode séparé, les deux images passent par le même réseau et donnent chacune un vecteur de 64 valeurs.
+Prenons deux images monochromes de 48 × 64 pixels par historique. Avec la dimension latente de 256 de [pipeline.toml](../pipeline.toml), le mode conjoint produit un seul vecteur de 256 valeurs pour la paire. En mode séparé, les deux images passent par le même réseau et donnent chacune un vecteur de 256 valeurs. Le schéma utilise 64 valeurs.
 
 | Dimension | Séparé | Conjoint |
 |---|---:|---:|
 | Canaux d'entrée par encodage | 1 | 2 |
-| Canaux intermédiaires | 16, 32, 64 | 16, 32, 64 |
-| Latents par historique | 2 × 64 | 1 × 64 |
+| Canaux intermédiaires | 32, 64, 128 | 32, 64, 128 |
+| Latents par historique | 2 × 256 | 1 × 256 |
 | Canaux de sortie par décodage | 1 | 2 |
 
-`autoencodeur.dimension_latente` fixe la taille d'un vecteur. Pour consacrer 128 valeurs à la paire dans les deux modes, choisir 64 en séparé et 128 en conjoint. Ce réglage reste manuel.
+`autoencodeur.dimension_latente` fixe la taille d'un vecteur. Pour consacrer 256 valeurs à la paire dans les deux modes, choisir 128 en séparé et 256 en conjoint. Ce réglage reste manuel.
 
 ## Choisir les activations
 
@@ -29,9 +29,9 @@ La sigmoïde du décodeur sert, elle, à produire des pixels normalisés pour la
 Dans `[dynamique.mlp]`, chaque valeur de `dimensions_cachees` a son entrée dans
 `activation`. Deux listes vides gardent uniquement la projection finale et son
 `activation_sortie` (par défaut `identity`). Avec 133 touches, deux images et
-64 coordonnées, le MLP reçoit 197 valeurs en conjoint ou 261 en séparé.
+256 coordonnées, le MLP reçoit 389 valeurs en conjoint ou 645 en séparé.
 Les touches suivent l'ordre de `dataset.vocabulaire`, y compris au repos où
-elles valent toutes zéro. La sortie contient toujours 64 valeurs dans cet exemple.
+elles valent toutes zéro. La sortie contient toujours 256 valeurs dans cet exemple.
 
 ## Prédire une image avec WorldModel
 
@@ -94,8 +94,8 @@ for mode in ("separe", "conjoint"):
 Avec les réglages du dépôt, on obtient les formes suivantes.
 
 ```text
-separe (2, 2, 64) (2, 2, 1, 48, 64)
-conjoint (2, 64) (2, 2, 1, 48, 64)
+separe (2, 2, 256) (2, 2, 1, 48, 64)
+conjoint (2, 256) (2, 2, 1, 48, 64)
 ```
 
 ## Recharger un modèle nommé

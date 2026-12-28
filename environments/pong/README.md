@@ -40,13 +40,18 @@ Un [contrôleur](controleur.py) pilote les deux raquettes. Il compare le centre 
 
 | Réglage dans `Parametres` | Valeur | Effet au tirage |
 |---|---|---|
+| `fraction_parties_parfaites` | 0 | Part des parties où les deux joueurs ne manquent jamais la balle, tirée à chaque épisode |
 | `probabilite_vers_balle` | 0,5 | 50 % vers la balle |
 | `oppose_si_pas_vers_balle` | 0,5 | 50 % des 50 % restants, soit 25 % à l’opposé |
 | `deux_si_immobile` | 0,5 | Sur les 25 % immobiles, 12,5 points pour les deux touches et 12,5 pour aucune |
 | `probabilite_touche_supplementaire` | 0,005 | 0,5 % par autre touche nommée par Pygame, indépendamment |
 | `min_pas_maintien`, `max_pas_maintien` | 2, 10 | Durée uniforme en pas par commande |
 
-Ces probabilités concernent la décision initiale. La balle peut ensuite passer de l’autre côté du centre et une raquette peut rester bloquée au bord. Deux tirages consécutifs identiques peuvent donner plus de dix pas de mouvement continu. Les touches supplémentaires restent visibles dans les enregistrements.
+La section `[collecte.pong]` de [pipeline.toml](../../pipeline.toml) remplace ces valeurs par défaut. Elle fixe 5 % de parties parfaites et 75 % de commandes vers la balle.
+
+Dans une partie parfaite, la raquette qui reçoit calcule la hauteur d'arrivée de la balle et vise un point d'impact tiré au hasard à chaque frappe. L'autre raquette attend. Personne ne marque : la partie dure toujours `max_pas_episode` pas. 5 % des parties peuvent donc représenter une part bien plus grande des transitions.
+
+Dans les autres parties, ces probabilités concernent la décision initiale. La balle peut ensuite passer de l’autre côté du centre et une raquette peut rester bloquée au bord. Deux tirages consécutifs identiques peuvent donner plus de dix pas de mouvement continu. Les touches supplémentaires restent visibles dans les enregistrements.
 
 ## Première collecte
 
