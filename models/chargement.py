@@ -65,16 +65,16 @@ def ecrire_world_model(dossier: Path, autoencodeur: str, dynamique: str) -> None
 def charger_world_model(
     jeu: str, nom: str, device: str | torch.device = "cpu", *,
     racine: Path = CONFIG_DEFAUT.parent / "results",
-) -> WorldModel:
-    """Assembler les réseaux figés désignés par un dossier de world model."""
+) -> tuple[WorldModel, dict]:
+    """Assembler les réseaux figés et renvoyer les métadonnées de la dynamique."""
     dossier = _dossier(jeu, "world_models", nom, racine)
     references = json.loads((dossier / "modele.json").read_text(encoding="utf-8"))
     autoencodeur = charger_autoencodeur(
         jeu, references["autoencodeur"], device, racine=racine
     )
-    dynamique, _ = charger_dynamique(
+    dynamique, meta = charger_dynamique(
         jeu, references["dynamique"], device, racine=racine
     )
     modele = WorldModel(autoencodeur, dynamique)
     modele.fige = True
-    return modele
+    return modele, meta

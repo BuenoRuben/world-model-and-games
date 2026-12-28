@@ -32,7 +32,7 @@ On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on 
 
 ### 2. Entraîner la dynamique à prédire la prochaine image
 
-Deux positions successives donnent une indication sur la direction de la balle. Le [MLP](models/README.md#configurer-la-dynamique) reçoit les représentations de l'historique suivies de toutes les touches de la commande courante. L'entraînement de la dynamique avec l'autoencodeur figé reste prévu dans la [#6](https://github.com/BuenoRuben/world-model-and-games/issues/6).
+Deux positions successives donnent une indication sur la direction de la balle. Le [MLP](models/README.md#configurer-la-dynamique) reçoit les représentations de l'historique suivies de toutes les touches de la commande courante. Elle apprend ensuite avec l'autoencodeur figé, voir [Entraîner et évaluer les modèles](#entraîner-et-évaluer-les-modèles).
 
 En **encodage séparé**, chaque image donne un vecteur. On les concatène dans l'ordre temporel et la dynamique prédit un vecteur pour la prochaine image.
 
@@ -75,7 +75,7 @@ Une séquence contient T + 1 images et T commandes. La commande t fait passer de
 
 On sépare les épisodes avant de construire les fenêtres. `collecte.episodes` fixe le nombre d’épisodes complets (1 000 par défaut). Le nombre de transitions dépend de leur durée. Dans Pong, un épisode va du premier service à la victoire ou à la limite de pas.
 
-Après l'amorce, on prévoit une **simulation autorégressive en images**. On affiche la dernière image prédite, on retire la plus ancienne et on réencode la fenêtre mise à jour pour le pas suivant.
+Après l'amorce, le modèle effectue une **simulation autorégressive en images**. On arrondit la dernière image prédite aux valeurs du jeu, on retire la plus ancienne et on réencode la fenêtre mise à jour pour le pas suivant.
 
 ```text
 [F0, F1, F2, F3]   + commande 3 → F4'
@@ -84,6 +84,22 @@ Après l'amorce, on prévoit une **simulation autorégressive en images**. On af
 ```
 
 Seules les commandes sont fournies après l'amorce. Les vraies images suivantes servent à évaluer la simulation et à la comparer à la copie de la dernière image.
+
+`Simulation` ([utils/simulation.py](utils/simulation.py)) s'utilise comme un jeu, avec les noms de touches de Pygame.
+
+```python
+from utils.simulation import Simulation, simuler_episode
+
+simulation = Simulation.charger("pong", "essai")  # world model sauvegardé
+simulation.reinitialiser(image)                   # uint8 (canaux, hauteur, largeur)
+suivante = simulation.avancer(["z", "up"])        # uint8, réinjectée pour la suite
+
+# Images réelles et simulées d'un match du dataset d'entraînement de la dynamique.
+# Par défaut, le premier match du test.
+reelles, simulees = simuler_episode("pong", "essai", split="validation", episode=3)
+```
+
+L'amorce répète l'image de départ pour remplir l'historique : aucun mouvement n'y est visible. Le modèle ne prédit pas la fin du match. `avancer` peut donc être appelé sans limite, et `simuler_episode` s'arrête avec les touches enregistrées.
 
 ## Préparer le projet
 
@@ -307,9 +323,9 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. |
 | [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
 | [models/](models/README.md) | Autoencodeur, dynamique, boucles d'entraînement et world model |
-| `utils/` | Configuration, données et visionneuse |
+| `utils/` | Configuration, données, visionneuse et simulation autonome |
 | `data/` | Enregistrements et partitions |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
-La simulation autonome et le jeu au clavier sont prévus dans l'issue #6. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+Le jeu au clavier dans la simulation est prévu dans l'issue #6. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.

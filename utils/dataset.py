@@ -150,6 +150,12 @@ class DatasetEpisodes(Dataset):
             raise ValueError(f"Dimensions ou types inattendus : {ligne['fichier']}")
         return commandes
 
+    def lire_episode(self, episode: int) -> tuple[np.ndarray, list[list[str]]]:
+        """Renvoyer les images uint8 d'un match et les touches de chaque pas."""
+        touches = [[self.vocabulaire[i] for i in np.flatnonzero(commande)]
+                   for commande in self._lire_commandes(episode)]
+        return self._lire_images(episode), touches
+
     def _charger_episode(self, episode: int) -> None:
         """Remplacer le seul épisode en mémoire."""
         if self.episode_en_cache == episode:

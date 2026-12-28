@@ -98,7 +98,7 @@ def test_world_model_recharge(chemin):
 
     with patch("scripts.entrainer.WorldModel", side_effect=conserver):
         entrainer(chemin)
-    recharge = charger_world_model("demo", "dyn", racine=chemin.parent / "runs")
+    recharge, _ = charger_world_model("demo", "dyn", racine=chemin.parent / "runs")
     # Deux fenêtres de quatre images 8 x 8, sans touche puis avec la touche z.
     images = torch.linspace(0, 1, 512).reshape(2, 4, 1, 8, 8)
     touches = torch.tensor([[0.], [1.]])
