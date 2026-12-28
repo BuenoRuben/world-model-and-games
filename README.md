@@ -111,6 +111,16 @@ Donner à `--modele` le nom d'un dossier de `results/<jeu>/world_models/`. Le vr
 
 Le modèle ne prédit pas la fin du match, la simulation continue donc après le dernier point. Le bouton Quitter, Échap ou la croix ferment la fenêtre. Le calcul se fait sur processeur par défaut, `--device cuda` utilise la carte graphique.
 
+### Voir un latent de 2 dimensions
+
+```bash
+uv run python -m utils.latent_2d --modele carre-1px-g42
+```
+
+**Uniquement pour les modèles avec `dimension_latente = 2`.** Les deux valeurs servent directement de coordonnées, sans projection. Le script refuse les autres dimensions. Le jeu vient de `pipeline.toml`, ou de `--jeu`.
+
+La simulation est à gauche et se joue au clavier. À droite, chaque point est un état vu dans les 100 premières parties d'entraînement. Le rouge augmente avec la colonne moyenne des pixels allumés, le bleu avec leur ligne. Un trait relie deux états successifs si l'image a bougé d'un pixel au plus. Un trait long montre donc deux états voisins à l'écran que le modèle a éloignés. Le cercle blanc suit l'état simulé.
+
 ## Préparer le projet
 
 Avec Python 3.12 et uv, exécuter ces commandes à la racine du dépôt.
