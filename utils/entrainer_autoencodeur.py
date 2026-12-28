@@ -65,7 +65,8 @@ def entrainer_autoencodeur(
         modele.parameters(), lr=ae["learning_rate"]
     )
 
-    metrique = "bce" if config["entrainement"]["loss"] == "binary_cross_entropy" else "mse"
+    bce = config["entrainement"]["loss"] == "binary_cross_entropy"
+    metrique = "bce" if bce else "mse"
     meilleur = math.inf
     meilleure_epoque = 0
     for epoch in range(ae["epochs"] + 1):
