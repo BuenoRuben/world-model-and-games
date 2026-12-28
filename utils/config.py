@@ -80,10 +80,16 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
         raise ValueError("entrainement.device doit être auto, cpu ou cuda")
     if reglage.get("loss") not in ("binary_cross_entropy", "mse"):
         raise ValueError("entrainement.loss doit être binary_cross_entropy ou mse")
+    gel = reglage.get("gel_autoencodeur", 1)
+    if type(gel) not in (int, float) or not 0 <= gel <= 1:
+        raise ValueError("entrainement.gel_autoencodeur doit être entre 0 et 1")
     # Les réglages d'optimisation ne concernent que les modèles à entraîner.
     for section in ("autoencodeur", "dynamique"):
         modele = config.get(section, {})
-        if modele.get("mode", "creation") != "creation":
+        # Un AE chargé est adapté avec la dynamique si son gel est partiel.
+        adapte = (section == "autoencodeur" and gel < 1
+                  and config.get("dynamique", {}).get("mode") == "creation")
+        if modele.get("mode", "creation") != "creation" and not adapte:
             continue
         if modele.get("optimizer") not in ("adam", "adamw", "sgd"):
             raise ValueError(f"{section}.optimizer doit être adam, adamw ou sgd")
