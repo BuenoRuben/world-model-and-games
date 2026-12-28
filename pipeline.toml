@@ -24,6 +24,13 @@ sauvegarder_images = true
 [collecte]
 episodes = 1000
 
+[collecte.pong]
+# Part des parties où les deux joueurs ne manquent jamais la balle.
+# Elles durent toutes jeux.pong.max_pas_episode pas.
+fraction_parties_parfaites = 0.05
+# Dans les autres, chance de viser la balle à chaque nouvelle commande.
+probabilite_vers_balle = 0.75
+
 [dataset]
 longueur_historique = 2
 graine_split = 42

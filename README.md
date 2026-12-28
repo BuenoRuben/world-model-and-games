@@ -173,7 +173,7 @@ Dans [pipeline.toml](pipeline.toml), la section `[enregistrement]` accepte deux 
 
 ## Collecter des épisodes
 
-Depuis la racine, lancer `uv run python -m scripts.collecter`. Le jeu et la graine viennent de `[experience]`, la quantité de `[collecte]` et le stockage des images de `[enregistrement]`. La collecte utilise le [contrôleur de Pong](environments/pong/README.md#commandes-automatiques) sans fenêtre ni attente entre les pas.
+Depuis la racine, lancer `uv run python -m scripts.collecter`. Le jeu et la graine viennent de `[experience]`, la quantité de `[collecte]`, le niveau des joueurs de `[collecte.pong]` et le stockage des images de `[enregistrement]`. La collecte utilise le [contrôleur de Pong](environments/pong/README.md#commandes-automatiques) sans fenêtre ni attente entre les pas.
 
 Deux dossiers portent le même identifiant de lancement. L’option `--nom essai` choisit leur nom. Par défaut (`_defaut`), le nom est la date et l’heure à la minute (par exemple `20261222_0930`). Un suffixe `-1`, `-2`, etc. évite d’écraser une collecte ou ses résultats existants.
 

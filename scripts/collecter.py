@@ -46,7 +46,7 @@ def collecter(chemin: Path = CONFIG_DEFAUT, *, nom: str = "_defaut") -> Path:
     experience = config["experience"]
     nom = experience["jeu"]
     module = import_module(f"environments.{nom}.controleur")
-    parametres = module.Parametres()
+    parametres = module.Parametres(**config["collecte"].get(nom, {}))
     dossier = racine / lancement.name
     (lancement / "collecte.json").write_text(
         json.dumps(asdict(parametres), ensure_ascii=False, indent=2), encoding="utf-8"
