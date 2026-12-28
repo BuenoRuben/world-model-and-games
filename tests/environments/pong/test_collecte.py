@@ -1,5 +1,6 @@
 """Vérifier les fins de match et le décompte des contacts de Pong."""
 
+import json
 import tomllib
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import pytest
 from environments.pong.controleur import Parametres
 from environments.pong.diagnostics import Diagnostics
 from environments.pong.physique import Balle
-from scripts.collecter import resumer
+from scripts.collecter import collecter, resumer
 from utils.collecte import collecter_episodes
 from utils.enregistrement import charger
 
@@ -48,3 +49,51 @@ def test_inversion_horizontale(jeu, y, score, contacts):
     assert jeu.scores == score
     assert jeu.balle.dx == 1
     assert diagnostics.contacts == contacts
+
+
+@pytest.fixture
+def config_collecte(tmp_path):
+    """Préparer une petite collecte avec la part de parties parfaites demandée."""
+    def ecrire(fraction):
+        reference = Path(__file__).with_name("config.toml")
+        reglages = reference.read_text(encoding="utf-8").replace(
+            "[experience]",
+            '[experience]\njeu = "pong"\n'
+            'dossier_donnees = "data"\ndossier_resultats = "results"',
+        ).replace("max_pas_episode = 3000", "max_pas_episode = 600")
+        chemin = tmp_path / "pipeline.toml"
+        chemin.write_text(reglages + f"""
+[collecte]
+episodes = 3
+[collecte.pong]
+fraction_parties_parfaites = {fraction}
+[dataset]
+fraction_entrainement = 0.8
+fraction_validation = 0.1
+fraction_test = 0.1
+""", encoding="utf-8")
+        return chemin
+
+    return ecrire
+
+
+def test_reglage_du_toml(config_collecte, tmp_path):
+    """5. Appliquer et archiver la part de parties parfaites demandée."""
+    dossier = collecter(config_collecte(1.0))
+    fichiers = list(dossier.glob("*.npz"))
+    assert len(fichiers) == 3
+    for fichier in fichiers:
+        images = charger(fichier).images
+        assert len(images) == 601
+        # Les six premières lignes contiennent le score.
+        assert not images[:, :, :6].any()
+    archive = tmp_path / "results" / dossier.name / "collecte.json"
+    parametres = json.loads(archive.read_text(encoding="utf-8"))
+    assert parametres["fraction_parties_parfaites"] == 1
+
+
+def test_fraction_impossible(config_collecte, tmp_path):
+    """6. Refuser 150 % avant de jouer le moindre match."""
+    with pytest.raises(ValueError, match="entre 0 et 1"):
+        collecter(config_collecte(1.5))
+    assert not list(tmp_path.rglob("*.npz"))
