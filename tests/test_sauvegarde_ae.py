@@ -2,6 +2,7 @@
 
 import csv
 import json
+import shutil
 from copy import deepcopy
 from unittest.mock import patch
 
@@ -34,16 +35,23 @@ def creation(experience_ae):
     """Nommer un AE conjoint entraîné sur des fenêtres de quatre images."""
     chemin = experience_ae()
     modifier(chemin, ('"separe"', '"conjoint"'),
-             ("[autoencodeur]", '[autoencodeur]\nnom = "pong"'))
+             ("[autoencodeur]", '[autoencodeur]\nnom = "pong"'),
+             ("[dynamique]", '[dynamique]\nnom = "pong"'))
     return chemin
 
 
 @pytest.fixture
 def archive(creation):
     """Créer une sauvegarde et préparer sa lecture depuis le même TOML."""
-    dossier = entrainer(creation)
-    modifier(creation, ("[autoencodeur]", '[autoencodeur]\nmode = "chargement"'))
+    dossier = entrainer(creation).autoencodeur
+    charger_les_deux(creation)
     return dossier
+
+
+def charger_les_deux(chemin):
+    """Passer l'AE et la dynamique en chargement."""
+    modifier(chemin, ("[autoencodeur]", '[autoencodeur]\nmode = "chargement"'),
+             ("[dynamique]", '[dynamique]\nmode = "chargement"'))
 
 
 def lire(dossier):
@@ -58,12 +66,12 @@ def contenu(dossier):
 
 def test_collisions(creation):
     """6.1. Une nouvelle création préserve chaque archive antérieure."""
-    premier = entrainer(creation)
+    premier = entrainer(creation).autoencodeur
     initial = contenu(premier)
     modifier(creation, ("graine = 42", "graine = 43"))
-    second = entrainer(creation)
+    second = entrainer(creation).autoencodeur
     suivant = contenu(second)
-    troisieme = entrainer(creation)
+    troisieme = entrainer(creation).autoencodeur
     assert [premier.name, second.name, troisieme.name] == ["pong", "pong-1", "pong-2"]
     assert contenu(premier) == initial
     assert contenu(second) == suivant
@@ -73,15 +81,17 @@ def test_nom_exact(creation):
     """6.2. Choisir les poids du deuxième essai sans nouvelle expérience."""
     for graine in range(43, 46):
         modifier(creation, (f"graine = {graine - 1}", f"graine = {graine}"))
-        dossier = entrainer(creation)
+        dossier = entrainer(creation).autoencodeur
     racine = dossier.parent
     avant = contenu(racine)
-    modifier(creation, ('nom = "pong"', 'nom = "pong-1"\nmode = "chargement"'))
+    for section in ("autoencodeur", "dynamique"):
+        modifier(creation, (f'[{section}]\nnom = "pong"',
+                            f'[{section}]\nnom = "pong-1"\nmode = "chargement"'))
     with (
         patch.object(AutoencodeurConvolutif, "entrainer") as apprentissage,
         espionner_evaluation() as mesure,
     ):
-        selection = entrainer(creation, validation_seule=True)
+        selection = entrainer(creation, validation_seule=True).autoencodeur
     apprentissage.assert_not_called()
     assert selection == racine / "pong-1"
     attendus = torch.load(selection / "poids.pt", weights_only=True)
@@ -117,12 +127,13 @@ def test_reconstruction_identique(creation):
     predictions = []
 
     def enregistrer(modele, dossier, bilan):
-        """Conserver la sortie exacte du modèle avant sérialisation."""
-        predictions.append(modele(images).detach().clone())
+        """Conserver la sortie exacte de l'AE avant sérialisation."""
+        if isinstance(modele, AutoencodeurConvolutif):
+            predictions.append(modele(images).detach().clone())
         sauvegarder_poids(modele, dossier, bilan)
 
     with patch("scripts.entrainer.sauvegarder_poids", side_effect=enregistrer):
-        dossier = entrainer(creation)
+        dossier = entrainer(creation).autoencodeur
     assert torch.equal(lire(dossier)(images), predictions[0])
 
 
@@ -178,7 +189,7 @@ def test_autre_dataset(archive, creation):
     avant = contenu(archive.parent)
     datasets = creation.parent / "data/demo/datasets"
     autre = datasets / "autre"
-    autre.mkdir()
+    shutil.copytree(datasets / "mon_dataset/commandes", autre / "commandes")
     fichier = datasets / "mon_dataset/partitions.json"
     meta = json.loads(fichier.read_text(encoding="utf-8"))
     meta["partitions"]["validation"] = meta["partitions"]["entrainement"]
@@ -226,7 +237,7 @@ def test_patience(experience_ae, pertes, plafond, arret, meilleure):
         return mesures
 
     with espionner_evaluation(validation):
-        dossier = entrainer(chemin)
+        dossier = entrainer(chemin).autoencodeur
     with (dossier / "metriques.csv").open(encoding="utf-8", newline="") as fichier:
         epochs = [int(ligne["epoch"]) for ligne in csv.DictReader(fichier)]
     assert epochs == list(range(arret + 1))
@@ -260,7 +271,7 @@ def test_selection_mse_et_test_final(experience_ae):
         return mesures
 
     with espionner_evaluation(evaluation):
-        dossier = entrainer(chemin, test_final=True)
+        dossier = entrainer(chemin, test_final=True).autoencodeur
     assert len(sur_test) == 1
     assert len(poids) == 4
     torch.testing.assert_close(lire(dossier).state_dict(), poids[2], atol=0, rtol=0)

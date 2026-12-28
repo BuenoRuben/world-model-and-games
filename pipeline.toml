@@ -76,8 +76,9 @@ padding = [1, 1, 1]
 activation = ["relu", "relu", "sigmoid"]
 
 [dynamique]
+# En chargement, nom exact. La dynamique chargée exige l'AE avec lequel elle a appris.
 nom = "_defaut"
-mode = "creation"
+mode = "creation"  # creation ou chargement
 architecture = "mlp"
 patience = 5
 optimizer = "adam"

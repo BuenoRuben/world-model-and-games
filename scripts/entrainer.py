@@ -1,4 +1,4 @@
-"""Entraîner puis évaluer un autoencodeur sur un dataset préparé."""
+"""Entraîner ou charger un AE puis une dynamique sur un dataset préparé."""
 
 import argparse
 import csv
@@ -6,18 +6,32 @@ import json
 import math
 from pathlib import Path
 from time import perf_counter
+from typing import NamedTuple
 
 import torch
 
 from models.autoencoders import AutoencodeurConvolutif, charger_autoencodeur
 from models.autoencoders.chargement import dossier_autoencodeur
-from models.sauvegarde import restaurer_poids, sauvegarder_poids
+from models.chargement import charger_dynamique, ecrire_world_model
+from models.dynamiques import MLP
+from models.sauvegarde import sauvegarder_poids
+from models.world_model import WorldModel
 from utils.config import (
     CONFIG_DEFAUT, charger_config, dossier_dataset, dossier_entrainement,
 )
 from utils.dataset import DatasetEpisodes
 from utils.device import choisir_device
 from utils.experience import demarrer_experience
+
+SECTIONS = ("autoencodeur", "dynamique")
+
+
+class Sorties(NamedTuple):
+    """Dossiers des réseaux créés ou chargés, et du world model qui les nomme."""
+
+    autoencodeur: Path
+    dynamique: Path
+    world_model: Path | None
 
 
 def _partition(dossier: Path, jeu: str, split: str) -> DatasetEpisodes:
@@ -36,16 +50,37 @@ def _valeur(valeur: float | None) -> str:
 
 
 def _afficher_mesures(nom: str, mesures: dict) -> None:
-    """Présenter les trois métriques d'une reconstruction sur une partition."""
+    """Présenter les trois métriques d'une comparaison sur une partition."""
     valeurs = " | ".join(f"{k.upper()} {_valeur(v)}" for k, v in mesures.items())
     print(f"{nom} | {valeurs}", flush=True)
 
 
+def _meta(dossier: Path) -> dict:
+    """Lire les métadonnées d'une expérience."""
+    return json.loads((dossier / "metadonnees.json").read_text(encoding="utf-8"))
+
+
+def _verifier_donnees(meta: dict, donnees: DatasetEpisodes, composant: str) -> None:
+    """Exiger des images compatibles et signaler des données différentes."""
+    if (donnees.forme_image != tuple(meta["forme_image"])
+            or donnees.longueur_historique != meta["longueur_historique"]
+            or donnees.pixel_min != meta["pixel_min"]
+            or donnees.pixel_max != meta["pixel_max"]):
+        raise ValueError("Dataset incompatible avec les dimensions ou les pixels")
+    if "vocabulaire" in meta and donnees.vocabulaire != meta["vocabulaire"]:
+        raise ValueError("Dataset incompatible avec les touches de la dynamique")
+    actuel = (donnees.dossier.name, donnees.collecte.resolve().name)
+    if (meta["dataset"], meta["collecte"]) != actuel:
+        print(f"ATTENTION : {composant} appris sur le dataset {meta['dataset']} "
+              f"(collecte {meta['collecte']}). Des exemples évalués ici ont pu "
+              "servir à son entraînement.", flush=True)
+
+
 def _archiver_contexte(sortie: Path, train: DatasetEpisodes, modele: torch.nn.Module,
-                       device: torch.device, graine: int, test_final: bool) -> None:
+                       device: torch.device, graine: int, test_final: bool,
+                       **details) -> None:
     """Compléter la trace de l'expérience avec les paramètres réellement utilisés."""
-    chemin = sortie / "metadonnees.json"
-    contexte = json.loads(chemin.read_text(encoding="utf-8"))
+    contexte = _meta(sortie)
     contexte.update(
         version_modele=1, jeu=train.jeu, pixel_min=train.pixel_min,
         pixel_max=train.pixel_max,
@@ -53,8 +88,9 @@ def _archiver_contexte(sortie: Path, train: DatasetEpisodes, modele: torch.nn.Mo
         longueur_historique=train.longueur_historique, forme_image=train.forme_image,
         graine_entrainement=graine, device=str(device), torch=torch.__version__,
         parametres=sum(p.numel() for p in modele.parameters() if p.requires_grad),
-        test_final=test_final,
+        test_final=test_final, **details,
     )
+    chemin = sortie / "metadonnees.json"
     chemin.write_text(json.dumps(contexte, indent=2) + "\n", encoding="utf-8")
 
 
@@ -71,70 +107,16 @@ def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
                              mesures["mse"], mesures["mae"], bilan["secondes"]])
 
 
-def _charger(config: dict, chemin: Path, split: str | None) -> Path:
-    """Charger sans créer de dossier et évaluer uniquement sur demande."""
-    exp = config["experience"]
-    jeu = exp["jeu"]
-    racine = chemin.resolve().parent / exp["dossier_resultats"]
-    ae = config["autoencodeur"]
-    dossier = dossier_autoencodeur(jeu, ae["nom"], racine)
-    device = choisir_device(config["entrainement"]["device"])
-    modele = charger_autoencodeur(jeu, ae["nom"], device, racine=racine)
-    print(f"Autoencodeur chargé depuis {dossier} sur {device}")
-    if split is not None:
-        taille = ae["batch_size"]
-        if type(taille) is not int or taille < 1:
-            raise ValueError("autoencodeur.batch_size doit être un entier positif")
-        donnees = _partition(dossier_dataset(config, chemin), jeu, split)
-        meta = json.loads((dossier / "metadonnees.json").read_text(encoding="utf-8"))
-        if (donnees.forme_image != tuple(meta["forme_image"])
-                or donnees.longueur_historique != meta["longueur_historique"]
-                or donnees.pixel_min != meta["pixel_min"]
-                or donnees.pixel_max != meta["pixel_max"]):
-            raise ValueError("Dataset incompatible avec les dimensions ou les pixels")
-        scores = modele.evaluer(donnees, taille, references=True)
-        for nom, mesures in scores.items():
-            _afficher_mesures(f"{split} {nom}", mesures)
-    return dossier
+def _ecrire_json(chemin: Path, contenu: dict) -> None:
+    """Enregistrer des mesures lisibles."""
+    chemin.write_text(json.dumps(contenu, indent=2) + "\n", encoding="utf-8")
 
 
-def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
-              validation_seule: bool = False) -> Path:
-    """Lancer l'AE et réserver le test à une demande explicite en fin de parcours."""
-    config = charger_config(chemin)
-    ae = config["autoencodeur"]
-    if test_final and validation_seule:
-        raise ValueError("Choisir une seule partition à évaluer")
-    if ae["mode"] == "chargement":
-        split = "validation" if validation_seule else "test" if test_final else None
-        return _charger(config, chemin, split)
-    if ae["mode"] != "creation":
-        raise ValueError("autoencodeur.mode doit être creation ou chargement")
-    if validation_seule:
-        raise ValueError("--validation exige le mode chargement")
-    dossier = dossier_entrainement(config, chemin)
-    jeu = config["experience"]["jeu"]
-    train = _partition(dossier, jeu, "entrainement")
-    validation = _partition(dossier, jeu, "validation")
-    test = _partition(dossier, jeu, "test") if test_final else None
-    reglage = config["entrainement"]
-    _, sortie = demarrer_experience(
-        chemin, nom=ae["nom"], sous_dossier=Path(jeu) / "autoencodeurs",
-    )
-    device = choisir_device(reglage["device"])
-    torch.manual_seed(reglage["graine"])
-    modele = AutoencodeurConvolutif(
-        train.forme_image, ae, longueur_historique=train.longueur_historique,
-    ).to(device)
-    _archiver_contexte(sortie, train, modele, device, reglage["graine"], test_final)
-    total = math.ceil(len(train) / ae["batch_size"])
-    epochs = ae["epochs"]
-    print(f"Dataset {dossier.name} | historique {train.longueur_historique} | {device}")
-    print(f"Entraînement {len(train)} | validation {len(validation)} transitions")
-    print(f"AE {ae['architecture']} {ae['encodage']} | latent {ae['dimension_latente']}"
-          f" | {ae['optimizer']} | {reglage['loss']} | lr {ae['learning_rate']}"
-          f" | batch {ae['batch_size']} | epochs {epochs}")
-    print(f"Résultats dans {sortie}", flush=True)
+def _entrainer(modele: WorldModel, train, validation, config: dict,
+               sorties: dict, world_model: Path | None) -> None:
+    """Afficher et archiver les bilans de chaque composant entraîné."""
+    debut = dernier = perf_counter()
+    courant, epoch, total = None, 0, 0
 
     def progression(numero: int) -> None:
         """Estimer le temps restant de l'époque à partir des batchs terminés."""
@@ -142,46 +124,177 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
         maintenant = perf_counter()
         if maintenant - dernier >= 2 or numero == total:
             restant = (maintenant - debut) * (total - numero) / numero
-            print(f"Époque {epoch}/{epochs} | batch {numero}/{total} | "
-                  f"reste environ {restant:.0f} s avant validation", flush=True)
+            print(f"Époque {epoch}/{config[courant]['epochs']} | "
+                  f"batch {numero}/{total} | reste environ {restant:.0f} s "
+                  "avant validation", flush=True)
             dernier = maintenant
 
-    epoch = 0
-    debut = dernier = perf_counter()
-    for bilan in modele.entrainer(train, validation, ae, reglage, progression):
-        epoch = bilan["epoch"]
+    def terminer(composant: str, dernier_bilan: dict) -> None:
+        """Signaler l'arrêt anticipé et l'époque retenue."""
+        if dernier_bilan["epoch"] < config[composant]["epochs"]:
+            print(f"Arrêt anticipé après {dernier_bilan['epoch']} époques")
+        print(f"Meilleurs poids à l'époque {dernier_bilan['meilleure_epoque']}")
+
+    precedent = None
+    for composant, bilan in modele.entrainer(train, validation, config, progression):
+        sortie = sorties[composant]
+        reglages = config[composant]
+        if composant != courant:
+            if courant is not None:
+                terminer(courant, precedent)
+            courant = composant
+            total = math.ceil(len(train) / reglages["batch_size"])
+            print(f"--- {composant} | {reglages['optimizer']} | "
+                  f"{config['entrainement']['loss']} | lr {reglages['learning_rate']}"
+                  f" | batch {reglages['batch_size']} | epochs {reglages['epochs']}")
+            print(f"Résultats dans {sortie}", flush=True)
         _ecrire_bilan(sortie, bilan)
+        epoch = bilan["epoch"]
         if epoch and epoch == bilan["meilleure_epoque"]:
-            sauvegarder_poids(modele, sortie, bilan)
+            sauvegarder_poids(getattr(modele, composant), sortie, bilan)
+            if composant == "dynamique":
+                ecrire_world_model(world_model, sorties["autoencodeur"].name,
+                                   sortie.name)
         if epoch == 0:
-            references = {nom: bilan[nom] for nom in ("noir", "copie")}
-            (sortie / "references_validation.json").write_text(
-                json.dumps(references, indent=2) + "\n", encoding="utf-8"
-            )
-            _afficher_mesures("Noir", bilan["noir"])
-            _afficher_mesures("Copie", bilan["copie"])
-        print(f"Époque {epoch}/{epochs} | {bilan['secondes']:.1f} s | "
+            references = {nom: mesures for nom, mesures in bilan.items()
+                          if isinstance(mesures, dict) and nom != "modele"}
+            _ecrire_json(sortie / "references_validation.json", references)
+            for nom, mesures in references.items():
+                _afficher_mesures(nom.capitalize(), mesures)
+        print(f"Époque {epoch}/{reglages['epochs']} | {bilan['secondes']:.1f} s | "
               f"train loss {_valeur(bilan['train_loss'])}")
         _afficher_mesures("Validation", bilan["modele"])
+        precedent = bilan
         epoch += 1
         debut = dernier = perf_counter()
+    if courant is not None:
+        terminer(courant, precedent)
 
-    if epoch - 1 < epochs:
-        print(f"Arrêt anticipé après {epoch - 1} époques")
-    print(f"Meilleurs poids à l'époque {bilan['meilleure_epoque']}")
-    if test is not None:
-        restaurer_poids(modele, sortie)
-        resultats = modele.evaluer(test, ae["batch_size"], references=True)
-        (sortie / "test.json").write_text(
-            json.dumps(resultats, indent=2) + "\n", encoding="utf-8"
+
+def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
+              validation_seule: bool = False) -> Sorties:
+    """Créer ou charger les deux réseaux, le test restant une demande explicite.
+
+    Un réseau en creation est entraîné. Un réseau chargé reste figé. Une
+    dynamique chargée exige l'AE avec lequel elle a appris.
+    """
+    config = charger_config(chemin)
+    ae = config["autoencodeur"]
+    dynamique = config["dynamique"]
+    if test_final and validation_seule:
+        raise ValueError("Choisir une seule partition à évaluer")
+    for section in SECTIONS:
+        if config[section]["mode"] not in ("creation", "chargement"):
+            raise ValueError(f"{section}.mode doit être creation ou chargement")
+    creer_ae = ae["mode"] == "creation"
+    creer_dynamique = dynamique["mode"] == "creation"
+    if creer_ae and not creer_dynamique:
+        raise ValueError("Une dynamique chargée ne correspond pas à un nouvel AE")
+    creation = creer_ae or creer_dynamique
+    if validation_seule and creation:
+        raise ValueError("--validation exige les deux modèles en mode chargement")
+    split = "validation" if validation_seule else "test" if test_final else None
+
+    jeu = config["experience"]["jeu"]
+    racine = Path(chemin).resolve().parent / config["experience"]["dossier_resultats"]
+    reglage = config["entrainement"]
+    device = choisir_device(reglage["device"])
+
+    # Charger et vérifier avant de réserver le moindre dossier de résultats.
+    sorties = {}
+    reseaux = {}
+    if not creer_ae:
+        sorties["autoencodeur"] = dossier_autoencodeur(jeu, ae["nom"], racine)
+        reseaux["autoencodeur"] = charger_autoencodeur(
+            jeu, ae["nom"], device, racine=racine
         )
-        for nom, mesures in resultats.items():
-            _afficher_mesures(f"Test {nom}", mesures)
+        print(f"Autoencodeur chargé depuis {sorties['autoencodeur']} sur {device}")
+    if not creer_dynamique:
+        reseaux["dynamique"], meta = charger_dynamique(
+            jeu, dynamique["nom"], device, racine=racine
+        )
+        if meta["autoencodeur"] != ae["nom"]:
+            raise ValueError(f"Cette dynamique attend l'AE {meta['autoencodeur']}")
+        sorties["dynamique"] = racine / jeu / "dynamiques" / dynamique["nom"]
+        print(f"Dynamique chargée depuis {sorties['dynamique']} sur {device}")
 
-    print("=" * 72)
-    print("ATTENTION : entraînement du modèle de dynamique non implémenté (#6).")
-    print("=" * 72)
-    return sortie
+    train = validation = evaluation = None
+    if creation:
+        dossier = dossier_entrainement(config, chemin)
+        train = _partition(dossier, jeu, "entrainement")
+        validation = _partition(dossier, jeu, "validation")
+        if test_final:
+            evaluation = _partition(dossier, jeu, "test")
+    elif split is not None:
+        evaluation = _partition(dossier_dataset(config, chemin), jeu, split)
+        for section in SECTIONS:
+            taille = config[section]["batch_size"]
+            if type(taille) is not int or taille < 1:
+                raise ValueError(f"{section}.batch_size doit être un entier positif")
+    donnees = train or evaluation
+    if donnees is not None:
+        for composant, sortie in sorties.items():
+            _verifier_donnees(_meta(sortie), donnees, composant)
+
+    world_model = None
+    if creation:
+        torch.manual_seed(reglage["graine"])
+        if creer_ae:
+            _, sorties["autoencodeur"] = demarrer_experience(
+                chemin, nom=ae["nom"], sous_dossier=Path(jeu) / "autoencodeurs",
+            )
+            reseaux["autoencodeur"] = AutoencodeurConvolutif(
+                train.forme_image, ae,
+                longueur_historique=train.longueur_historique,
+            ).to(device)
+            _archiver_contexte(
+                sorties["autoencodeur"], train, reseaux["autoencodeur"], device,
+                reglage["graine"], test_final,
+            )
+        if creer_dynamique:
+            _, sorties["dynamique"] = demarrer_experience(
+                chemin, nom=dynamique["nom"], sous_dossier=Path(jeu) / "dynamiques",
+                racine_associee=racine / jeu / "world_models",
+            )
+            world_model = racine / jeu / "world_models" / sorties["dynamique"].name
+            # Même initialisation, que l'AE soit créé ou chargé.
+            torch.manual_seed(reglage["graine"])
+            encodeur = reseaux["autoencodeur"]
+            reseaux["dynamique"] = MLP(
+                encodeur.dimension_latente, train.longueur_historique,
+                len(train.vocabulaire), encodeur.encodage, dynamique,
+            ).to(device)
+            _archiver_contexte(
+                sorties["dynamique"], train, reseaux["dynamique"], device,
+                reglage["graine"], test_final,
+                vocabulaire=train.vocabulaire, encodage=encodeur.encodage,
+                dimension_latente=encodeur.dimension_latente,
+                autoencodeur=sorties["autoencodeur"].name,
+            )
+
+    modele = WorldModel(reseaux["autoencodeur"], reseaux["dynamique"])
+    if creation:
+        print(f"Dataset {train.dossier.name} | historique {train.longueur_historique}"
+              f" | {device}")
+        print(f"Entraînement {len(train)} | validation {len(validation)} transitions",
+              flush=True)
+        _entrainer(modele, train, validation, config, sorties, world_model)
+
+    if evaluation is not None:
+        nom_split = "test" if creation else split
+        evaluateurs = {"autoencodeur": modele.autoencodeur, "dynamique": modele}
+        for composant, evaluateur in evaluateurs.items():
+            resultats = evaluateur.evaluer(
+                evaluation, config[composant]["batch_size"], references=True
+            )
+            # Une évaluation de modèles chargés ne modifie pas leurs archives.
+            if config[composant]["mode"] == "creation":
+                _ecrire_json(sorties[composant] / "test.json", resultats)
+            print(f"--- {composant}")
+            for nom, mesures in resultats.items():
+                _afficher_mesures(f"{nom_split.capitalize()} {nom}", mesures)
+
+    return Sorties(sorties["autoencodeur"], sorties["dynamique"], world_model)
 
 
 if __name__ == "__main__":
@@ -191,7 +304,7 @@ if __name__ == "__main__":
     partition.add_argument("--test-final", action="store_true",
                            help="Tester les meilleurs poids une seule fois")
     partition.add_argument("--validation", action="store_true",
-                           help="Évaluer un AE chargé sur la validation")
+                           help="Évaluer des modèles chargés sur la validation")
     arguments = analyseur.parse_args()
     entrainer(arguments.config, test_final=arguments.test_final,
               validation_seule=arguments.validation)

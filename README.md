@@ -206,7 +206,7 @@ Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques dé
 
 Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Voir les [six activations disponibles](models/README.md#choisir-les-activations). Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
 
-## Entraîner et évaluer l'autoencodeur
+## Entraîner et évaluer les modèles
 
 Dans `pipeline.toml`, donner à `entrainement.dataset` le nom d'un dossier préparé sous `data/<jeu>/datasets/`. Pour le dataset créé avec `--nom essai`, choisir `dataset = "essai"`. Les partitions d'entraînement et de validation doivent contenir des transitions. Lancer depuis la racine du dépôt.
 
@@ -218,19 +218,32 @@ Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats 
 
 Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch peut se terminer sur un autre épisode, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
 
+La dynamique apprend ensuite à travers l'AE figé : seuls ses poids changent. La loss `entrainement.loss` compare la nouvelle image décodée à l'image réelle.
+
+`autoencodeur.mode` et `dynamique.mode` choisissent ce qui est entraîné.
+
+| AE | Dynamique | Effet |
+|---|---|---|
+| `creation` | `creation` | Entraîner l'AE, puis la dynamique avec ses meilleurs poids |
+| `chargement` | `creation` | Entraîner seulement la dynamique |
+| `chargement` | `chargement` | Charger les deux, et les évaluer avec `--validation` ou `--test-final` |
+| `creation` | `chargement` | Refusé, la dynamique a appris avec un autre AE |
+
 La validation a lieu avant la première mise à jour et après chaque époque. Pour évaluer une configuration retenue, ajouter `--test-final` au lancement. Seul ce mode consulte la partition de test, une fois avec les meilleurs poids de validation.
 
-Pour réutiliser un modèle, choisir `mode = "chargement"` et son nom exact sous `[autoencodeur]`. La même commande charge le modèle sans entraînement ni création de dossier. Ajouter `--validation` ou `--test-final` pour afficher les métriques sur la partition choisie sans modifier les résultats archivés. Le dataset courant doit alors partager le jeu, les dimensions, la longueur d’historique et la plage de pixels de l’original. Le device et la taille de batch peuvent changer. Voir aussi le [chargement Python](models/README.md#recharger-un-modèle-nommé).
+Pour réutiliser un réseau, choisir `mode = "chargement"` et son nom exact dans sa section. Une dynamique se recharge avec l'AE de son entraînement. `--validation` et `--test-final` affichent alors les métriques sans modifier les archives. Le dataset courant doit partager le jeu, les dimensions, la longueur d'historique, la plage de pixels et, pour la dynamique, les touches. Un avertissement signale un dataset ou une collecte différents, car des exemples évalués ont pu servir à l'entraînement. Voir aussi le [chargement Python](models/README.md#recharger-un-modèle-nommé).
 
 En création, `autoencodeur.nom` réserve un dossier dans `results/<jeu>/autoencodeurs/`. La valeur `_defaut` utilise la date et l’heure. Les collisions donnent les suffixes `-1`, `-2`, etc. Le dossier contient les résultats et un seul fichier `poids.pt`.
 
-L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès l’époque 1, chaque baisse stricte de la BCE ou MSE de validation selon `entrainement.loss` remplace les poids et remet le compteur à zéro. L’entraînement s’arrête après `patience` époques consécutives sans amélioration (5 par défaut), au plus tard à `epochs`. Avec une patience de 2 et les pertes 0,4 puis 0,3 puis 0,3 puis 0,35, l’entraînement s’arrête à l’époque 4 et conserve l’époque 2.
+La dynamique suit la même règle dans `results/<jeu>/dynamiques/`, avec ses seuls poids. Le dossier de même nom dans `results/<jeu>/world_models/` contient `modele.json`, qui désigne l'AE et la dynamique à assembler.
+
+L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès l’époque 1, chaque baisse stricte de la BCE ou MSE de validation selon `entrainement.loss` remplace les poids du modèle en cours d'entraînement et remet le compteur à zéro. L’entraînement s’arrête après `patience` époques consécutives sans amélioration (5 par défaut), au plus tard à `epochs`. Avec une patience de 2 et les pertes 0,4 puis 0,3 puis 0,3 puis 0,35, l’entraînement s’arrête à l’époque 4 et conserve l’époque 2.
 
 ### Lire les résultats
 
 Chaque lancement archive le TOML, le commit et les paramètres effectifs dans le dossier indiqué au démarrage. `metriques.csv` contient une ligne par époque. L'époque 0 décrit les poids initiaux, sans loss d'entraînement. Les autres lignes donnent la loss pendant les mises à jour, les trois erreurs de validation et la durée en secondes, validation comprise. Les moyennes portent sur toutes les valeurs des images, canaux compris, même si le dernier batch est incomplet.
 
-Les valeurs faibles sont préférables pour la BCE, la MSE et la MAE (erreur absolue moyenne). `references_validation.json` donne les scores d'un écran noir et d'une copie exacte sur les mêmes historiques. Avec `--test-final`, `test.json` contient les trois comparaisons sur le test. La BCE utilise la convention de PyTorch aux bornes, avec un logarithme limité à −100. Pour un pixel blanc prédit noir, la contribution est donc 100. Une copie exacte d'un pixel à 0,5 donne une BCE de 0,693 environ.
+Les valeurs faibles sont préférables pour la BCE, la MSE et la MAE (erreur absolue moyenne). Pour l'AE, `references_validation.json` donne les scores d'un écran noir et d'une copie exacte sur les mêmes historiques. Pour la dynamique, il donne ceux de la copie de la dernière image (`copie`) et de la reconstruction par l'AE de la vraie image suivante (`autoencodeur`), qui montre l'erreur due à l'AE seul. Avec `--test-final`, `test.json` contient ces comparaisons sur le test. La BCE utilise la convention de PyTorch aux bornes, avec un logarithme limité à −100. Pour un pixel blanc prédit noir, la contribution est donc 100. Une copie exacte d'un pixel à 0,5 donne une BCE de 0,693 environ.
 
 Pour entraîner avec `binary_cross_entropy`, fournir des sorties dans [0, 1] à `BCELoss`. Avec `mse`, si une sortie sort de cet intervalle, la BCE d'évaluation est indisponible (case vide du CSV, `null` en JSON). Les autres mesures conservent les valeurs prédites.
 
@@ -293,10 +306,10 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `pyproject.toml` | Dépendances et outils de développement |
 | `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. |
 | [environments/](environments/README.md) | Interface commune et [fonctionnement du jeu de raquettes](environments/pong/README.md). |
-| `models/autoencoders/` | Interface commune et autoencodeur convolutif |
-| `utils/` | Configuration, données, entraînement et métriques partagés |
+| [models/](models/README.md) | Autoencodeur, dynamique, boucles d'entraînement et world model |
+| `utils/` | Configuration, données et visionneuse |
 | `data/` | Enregistrements et partitions |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |
 
-L'entraînement de la dynamique est prévu dans l'issue #6. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.
+La simulation autonome et le jeu au clavier sont prévus dans l'issue #6. Le [plan de travail](ISSUES.md) est découpé en tâches à cocher. Chaque PR cible `main`, référence son issue et met à jour la documentation si nécessaire.

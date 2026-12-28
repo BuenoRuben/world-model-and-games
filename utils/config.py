@@ -33,6 +33,10 @@ def analyser_config(contenu: bytes) -> dict:
         ae.setdefault("mode", "creation")
         ae.setdefault("nom", "_defaut")
         ae.setdefault("patience", 5)
+    if "dynamique" in config:
+        config["dynamique"].setdefault("mode", "creation")
+        config["dynamique"].setdefault("nom", "_defaut")
+        config["dynamique"].setdefault("patience", 5)
 
     jeu = config["experience"]["jeu"]
     if not isinstance(jeu, str) or jeu not in jeux_disponibles():
@@ -69,7 +73,6 @@ def analyser_config(contenu: bytes) -> dict:
 def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     """Vérifier les réglages propres à l'apprentissage et localiser le dataset."""
     reglage = config.get("entrainement", {})
-    ae = config.get("autoencodeur", {})
     graine = reglage.get("graine")
     if type(graine) is not int or not 0 <= graine < 2**64:
         raise ValueError("entrainement.graine doit être un entier non signé de 64 bits")
@@ -77,14 +80,19 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
         raise ValueError("entrainement.device doit être auto, cpu ou cuda")
     if reglage.get("loss") not in ("binary_cross_entropy", "mse"):
         raise ValueError("entrainement.loss doit être binary_cross_entropy ou mse")
-    if ae.get("optimizer") not in ("adam", "adamw", "sgd"):
-        raise ValueError("autoencodeur.optimizer doit être adam, adamw ou sgd")
-    for cle in ("batch_size", "epochs", "patience"):
-        if type(ae.get(cle)) is not int or ae[cle] < 1:
-            raise ValueError(f"autoencodeur.{cle} doit être un entier positif")
-    taux = ae.get("learning_rate")
-    if type(taux) not in (int, float) or not math.isfinite(taux) or taux <= 0:
-        raise ValueError("autoencodeur.learning_rate doit être fini et positif")
+    # Les réglages d'optimisation ne concernent que les modèles à entraîner.
+    for section in ("autoencodeur", "dynamique"):
+        modele = config.get(section, {})
+        if modele.get("mode", "creation") != "creation":
+            continue
+        if modele.get("optimizer") not in ("adam", "adamw", "sgd"):
+            raise ValueError(f"{section}.optimizer doit être adam, adamw ou sgd")
+        for cle in ("batch_size", "epochs", "patience"):
+            if type(modele.get(cle)) is not int or modele[cle] < 1:
+                raise ValueError(f"{section}.{cle} doit être un entier positif")
+        taux = modele.get("learning_rate")
+        if type(taux) not in (int, float) or not math.isfinite(taux) or taux <= 0:
+            raise ValueError(f"{section}.learning_rate doit être fini et positif")
 
     return dossier_dataset(config, chemin)
 

@@ -19,7 +19,7 @@ def espionner_evaluation(effet=Modele.evaluer):
 
 def test_partition_test_vide_ignoree_par_defaut(experience_ae):
     """Une ouverture du test vide ferait échouer le lanceur."""
-    sortie = entrainer(experience_ae())
+    sortie = entrainer(experience_ae()).autoencodeur
     assert not (sortie / "test.json").exists()
 
 
@@ -27,7 +27,7 @@ def test_evaluation_finale_unique_apres_validation(experience_ae, capsys):
     """Réserver les mesures sur le test aux meilleurs poids."""
     chemin = experience_ae(test_final=True)
     with espionner_evaluation() as mesure:
-        sortie = entrainer(chemin, test_final=True)
+        sortie = entrainer(chemin, test_final=True).autoencodeur
     tests = [a for a in mesure.call_args_list if a.args[1].episodes[0]["graine"] == 3]
     assert len(tests) == 1
     journal = capsys.readouterr().out
@@ -38,10 +38,10 @@ def test_evaluation_finale_unique_apres_validation(experience_ae, capsys):
         assert set(valeurs) == {"bce", "mae", "mse"}
 
 
-def test_archivage_deux_epochs_et_avertissement_dynamique(experience_ae, capsys):
+def test_archivage_deux_epochs_puis_dynamique(experience_ae, capsys):
     """Conserver la configuration et le bilan initial avant les deux epochs."""
     chemin = experience_ae(epochs=2)
-    sortie = entrainer(chemin)
+    sortie = entrainer(chemin).autoencodeur
     assert (sortie / "pipeline.toml").read_bytes() == chemin.read_bytes()
     meta = json.loads((sortie / "metadonnees.json").read_text(encoding="utf-8"))
     assert meta["dataset"] == "mon_dataset"
@@ -54,7 +54,7 @@ def test_archivage_deux_epochs_et_avertissement_dynamique(experience_ae, capsys)
     assert all(float(ligne["train_loss"]) >= 0 for ligne in lignes[1:])
     references = sortie / "references_validation.json"
     assert set(json.loads(references.read_text(encoding="utf-8"))) == {"noir", "copie"}
-    assert "modèle de dynamique non implémenté (#6)" in capsys.readouterr().out
+    assert "--- dynamique" in capsys.readouterr().out
 
 
 def test_conjoint_longueur_du_dataset(experience_ae):
@@ -65,7 +65,7 @@ def test_conjoint_longueur_du_dataset(experience_ae):
         texte.replace("[dataset]", "[dataset]\nlongueur_historique = 2"),
         encoding="utf-8",
     )
-    sortie = entrainer(chemin)
+    sortie = entrainer(chemin).autoencodeur
     meta = json.loads((sortie / "metadonnees.json").read_text(encoding="utf-8"))
     assert meta["longueur_historique"] == 4
     assert meta["device"] == "cpu"

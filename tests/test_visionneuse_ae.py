@@ -162,7 +162,7 @@ def test_cadence_et_progression(vue, ecran):
 
 def test_lancement_par_defaut(configuration, ecran):
     """8.10. Lire en pause le test avec le TOML de création sans nouveau modèle."""
-    dossier = entrainer(configuration)
+    dossier = entrainer(configuration).autoencodeur
     vues = []
     dessiner = Visionneuse.dessiner
 
