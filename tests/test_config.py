@@ -13,7 +13,7 @@ from utils.config import CONFIG_DEFAUT, charger_config, dossier_entrainement
     ("autoencodeur", "learning_rate", 0),
     ("autoencodeur", "learning_rate", float("nan")),
     ("autoencodeur", "optimizer", "inconnu"),
-    ("autoencodeur", "loss", "inconnue"),
+    ("entrainement", "loss", "inconnue"),
     ("entrainement", "device", "inconnu"),
     ("entrainement", "graine", -1),
 ])

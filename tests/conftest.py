@@ -43,13 +43,13 @@ def config_ae(chemin_config):
 dataset = "mon_dataset"
 graine = 42
 device = "cpu"
+loss = "binary_cross_entropy"
 
 [autoencodeur]
 architecture = "conv"
 encodage = "separe"
 dimension_latente = 16
 optimizer = "adam"
-loss = "binary_cross_entropy"
 learning_rate = 0.01
 batch_size = 3
 epochs = 2

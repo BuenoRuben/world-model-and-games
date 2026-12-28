@@ -75,8 +75,8 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
         raise ValueError("entrainement.graine doit être un entier non signé de 64 bits")
     if reglage.get("device") not in ("auto", "cpu", "cuda"):
         raise ValueError("entrainement.device doit être auto, cpu ou cuda")
-    if ae.get("loss") not in ("binary_cross_entropy", "mse"):
-        raise ValueError("autoencodeur.loss doit être binary_cross_entropy ou mse")
+    if reglage.get("loss") not in ("binary_cross_entropy", "mse"):
+        raise ValueError("entrainement.loss doit être binary_cross_entropy ou mse")
     if ae.get("optimizer") not in ("adam", "adamw", "sgd"):
         raise ValueError("autoencodeur.optimizer doit être adam, adamw ou sgd")
     for cle in ("batch_size", "epochs", "patience"):

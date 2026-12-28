@@ -70,7 +70,8 @@ def test_cuda_indisponible():
 @pytest.mark.parametrize("loss", ["binary_cross_entropy", "mse"])
 def test_mise_a_jour(config_ae, donnees, optimizer, loss):
     """Chaque combinaison doit modifier les poids des deux blocs."""
-    config_ae["autoencodeur"].update(optimizer=optimizer, loss=loss, epochs=1)
+    config_ae["autoencodeur"].update(optimizer=optimizer, epochs=1)
+    config_ae["entrainement"]["loss"] = loss
     modele = creer_modele(config_ae)
     avant = {nom: p.detach().clone() for nom, p in modele.named_parameters()}
     _, bilan = entrainer_autoencodeur(modele, donnees, donnees, config_ae)
@@ -105,7 +106,7 @@ def test_rythme_des_mises_a_jour(config_ae, donnees):
 
 def test_loss_non_finie(config_ae, donnees):
     """Détecter NaN pendant l'entraînement avant la première mise à jour."""
-    config_ae["autoencodeur"]["loss"] = "mse"
+    config_ae["entrainement"]["loss"] = "mse"
     modele = creer_modele(config_ae)
     invalides = Images(torch.full((8, 8), float("nan")))
     with patch.object(torch.optim.Adam, "step") as mise_a_jour:

@@ -36,6 +36,8 @@ fraction_test = 0.1
 dataset = "verification-c"
 graine = 42
 device = "auto"  # auto, cpu ou cuda
+# Commune à l'AE et à la dynamique : binary_cross_entropy ou mse.
+loss = "binary_cross_entropy"
 
 [autoencodeur]
 nom = "_defaut"  # horodatage en création, nom exact en chargement
@@ -44,7 +46,6 @@ patience = 5  # époques consécutives sans baisse de la loss de validation
 architecture = "conv"
 encodage = "conjoint"  # conjoint ou separe
 dimension_latente = 64
-loss = "binary_cross_entropy"
 optimizer = "adam"  # adam, adamw ou sgd
 learning_rate = 0.001
 # Un point correspond à X = (historique, commande), y = image suivante.

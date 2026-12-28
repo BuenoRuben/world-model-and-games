@@ -133,7 +133,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
     print(f"Dataset {dossier.name} | historique {train.longueur_historique} | {device}")
     print(f"Entraînement {len(train)} | validation {len(validation)} transitions")
     print(f"AE {ae['architecture']} {ae['encodage']} | latent {ae['dimension_latente']}"
-          f" | {ae['optimizer']} | {ae['loss']} | lr {ae['learning_rate']}"
+          f" | {ae['optimizer']} | {reglage['loss']} | lr {ae['learning_rate']}"
           f" | batch {ae['batch_size']} | epochs {epochs}")
     print(f"Résultats dans {sortie}", flush=True)
 

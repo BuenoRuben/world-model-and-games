@@ -60,12 +60,12 @@ def entrainer_autoencodeur(
     criteres = {"binary_cross_entropy": nn.BCELoss, "mse": nn.MSELoss}
     optimiseurs = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW,
                    "sgd": torch.optim.SGD}
-    critere = criteres[ae["loss"]]()
+    critere = criteres[config["entrainement"]["loss"]]()
     optimizer = optimiseurs[ae["optimizer"]](
         modele.parameters(), lr=ae["learning_rate"]
     )
 
-    metrique = "bce" if ae["loss"] == "binary_cross_entropy" else "mse"
+    metrique = "bce" if config["entrainement"]["loss"] == "binary_cross_entropy" else "mse"
     meilleur = math.inf
     meilleure_epoque = 0
     for epoch in range(ae["epochs"] + 1):
