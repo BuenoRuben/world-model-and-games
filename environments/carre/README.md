@@ -13,3 +13,7 @@ Le [contrôleur](controleur.py) choisit une direction ou aucune sur chaque axe e
 Sans correction, le carré passe la moitié du temps contre un bord, car il y reste tant que sa direction y mène. `attraction_centre` (0,7 dans `[collecte.carre]`) le ramène : à chaque tirage, la probabilité d'aller vers le centre augmente avec la distance, de 0 au milieu à 0,7 contre un bord. Sinon, la direction reste tirée au hasard et les bords restent visités.
 
 Les flèches opposées sont pressées ensemble avec une probabilité de 5 % par axe à chaque tirage. Chaque touche sans effet a 0,2 % de chance par pas. Le carré part toujours du centre et la graine ne change que les touches. La validation contient donc les mêmes positions que l'entraînement.
+
+## Modèle testé
+
+Avec les réglages de [pipeline.toml](pipeline.toml), le modèle `carre-1px-centre` prédit exactement 96,6 % des déplacements depuis les 400 positions. En simulation, les erreurs s'accumulent : 51 % des images sont exactes sur des promenades de 200 pas. Ses 2 latents forment une nappe presque continue, avec des replis.
