@@ -8,7 +8,7 @@ import torch
 from models.autoencoders import charger_autoencodeur
 from utils.config import charger_config, dossier_dataset
 from utils.dataset import DatasetEpisodes
-from utils.entrainer_autoencodeur import choisir_device
+from utils.device import choisir_device
 
 
 PARTITIONS = ("test", "validation", "entrainement")

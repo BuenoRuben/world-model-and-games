@@ -8,10 +8,16 @@ from unittest.mock import patch
 import pytest
 import torch
 
-from models.autoencoders import charger_autoencodeur
+from models.autoencoders import AutoencodeurConvolutif, charger_autoencodeur
+from models.base import Modele
 from models.sauvegarde import sauvegarder_poids
 from scripts.entrainer import entrainer
-from utils.evaluer_autoencodeur import evaluer_autoencodeur
+
+
+def espionner_evaluation(effet=Modele.evaluer):
+    """Observer les évaluations de l'AE en exécutant le vrai calcul."""
+    return patch.object(AutoencodeurConvolutif, "evaluer", autospec=True,
+                        side_effect=effet)
 
 
 def modifier(chemin, *remplacements):
@@ -72,9 +78,8 @@ def test_nom_exact(creation):
     avant = contenu(racine)
     modifier(creation, ('nom = "pong"', 'nom = "pong-1"\nmode = "chargement"'))
     with (
-        patch("scripts.entrainer.entrainer_autoencodeur") as apprentissage,
-        patch("scripts.entrainer.evaluer_autoencodeur",
-              wraps=evaluer_autoencodeur) as mesure,
+        patch.object(AutoencodeurConvolutif, "entrainer") as apprentissage,
+        espionner_evaluation() as mesure,
     ):
         selection = entrainer(creation, validation_seule=True)
     apprentissage.assert_not_called()
@@ -97,8 +102,7 @@ def test_architecture_archivee(archive, creation):
     """6.4. Ignorer les nouveaux réglages du lanceur à la restauration."""
     modifier(creation, ("dimension_latente = 16", "dimension_latente = 64"),
              ("longueur_historique = 4", "longueur_historique = 2"))
-    with patch("scripts.entrainer.evaluer_autoencodeur",
-               wraps=evaluer_autoencodeur) as mesure:
+    with espionner_evaluation() as mesure:
         entrainer(creation, validation_seule=True)
     modele = mesure.call_args.args[0]
     assert modele.dimension_latente == 16
@@ -180,8 +184,7 @@ def test_autre_dataset(archive, creation):
     meta["partitions"]["validation"] = meta["partitions"]["entrainement"]
     (autre / "partitions.json").write_text(json.dumps(meta), encoding="utf-8")
     modifier(creation, ("mon_dataset", "autre"), ("batch_size = 3", "batch_size = 2"))
-    with patch("scripts.entrainer.evaluer_autoencodeur",
-               wraps=evaluer_autoencodeur) as mesure:
+    with espionner_evaluation() as mesure:
         entrainer(creation, validation_seule=True)
     mesure.assert_called_once()
     _, donnees, taille = mesure.call_args.args
@@ -197,7 +200,7 @@ def test_historique_incompatible(archive, creation):
     meta = json.loads(fichier.read_text(encoding="utf-8"))
     meta["longueur_historique"] = 2
     fichier.write_text(json.dumps(meta), encoding="utf-8")
-    with patch("scripts.entrainer.evaluer_autoencodeur") as mesure:
+    with patch.object(AutoencodeurConvolutif, "evaluer") as mesure:
         with pytest.raises(ValueError, match="Dataset incompatible"):
             entrainer(creation, validation_seule=True)
     mesure.assert_not_called()
@@ -217,13 +220,12 @@ def test_patience(experience_ae, pertes, plafond, arret, meilleure):
 
     def validation(modele, *args, **kwargs):
         """Conserver les états de l’époque zéro et des époques entraînées."""
-        mesures = evaluer_autoencodeur(modele, *args, **kwargs)
+        mesures = Modele.evaluer(modele, *args, **kwargs)
         mesures["modele"]["bce"] = scores[len(poids)]
         poids.append(deepcopy(modele.state_dict()))
         return mesures
 
-    with patch("utils.entrainer_autoencodeur.evaluer_autoencodeur",
-               side_effect=validation):
+    with espionner_evaluation(validation):
         dossier = entrainer(chemin)
     with (dossier / "metriques.csv").open(encoding="utf-8", newline="") as fichier:
         epochs = [int(ligne["epoch"]) for ligne in csv.DictReader(fichier)]
@@ -240,29 +242,25 @@ def test_selection_mse_et_test_final(experience_ae):
     chemin = experience_ae(epochs=3, test_final=True)
     modifier(chemin, ("binary_cross_entropy", "mse"))
     poids = []
+    sur_test = []
     scores = [(0.8, 0.6), (0.3, 0.5), (0.1, 0.4), (0.2, 0.3)]
 
-    def validation(modele, *args, **kwargs):
-        """Décorréler les deux métriques sur les validations successives."""
-        mesures = evaluer_autoencodeur(modele, *args, **kwargs)
+    def evaluation(modele, dataset, *args, **kwargs):
+        """Imposer les scores de validation et contrôler les poids testés."""
+        if dataset.episodes[0]["graine"] == 3:
+            sur_test.append(1)
+            torch.testing.assert_close(
+                modele.state_dict(), poids[2], atol=0, rtol=0
+            )
+            return Modele.evaluer(modele, dataset, *args, **kwargs)
+        mesures = Modele.evaluer(modele, dataset, *args, **kwargs)
         mse, bce = scores[len(poids)]
         mesures["modele"].update(mse=mse, bce=bce)
         poids.append(deepcopy(modele.state_dict()))
         return mesures
 
-    def verifier_test(modele, dataset, *args, **kwargs):
-        """Examiner les poids au moment précis du passage sur le test."""
-        assert dataset.episodes[0]["graine"] == 3
-        torch.testing.assert_close(modele.state_dict(), poids[2], atol=0, rtol=0)
-        return evaluer_autoencodeur(modele, dataset, *args, **kwargs)
-
-    with (
-        patch("utils.entrainer_autoencodeur.evaluer_autoencodeur",
-              side_effect=validation),
-        patch("scripts.entrainer.evaluer_autoencodeur",
-              side_effect=verifier_test) as test,
-    ):
+    with espionner_evaluation(evaluation):
         dossier = entrainer(chemin, test_final=True)
-    test.assert_called_once()
+    assert len(sur_test) == 1
     assert len(poids) == 4
     torch.testing.assert_close(lire(dossier).state_dict(), poids[2], atol=0, rtol=0)

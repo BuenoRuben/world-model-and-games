@@ -6,8 +6,15 @@ from unittest.mock import patch
 
 import numpy as np
 
+from models.autoencoders import AutoencodeurConvolutif
+from models.base import Modele
 from scripts.entrainer import entrainer
-from utils.evaluer_autoencodeur import evaluer_autoencodeur
+
+
+def espionner_evaluation(effet=Modele.evaluer):
+    """Observer les évaluations de l'AE en exécutant le vrai calcul."""
+    return patch.object(AutoencodeurConvolutif, "evaluer", autospec=True,
+                        side_effect=effet)
 
 
 def test_partition_test_vide_ignoree_par_defaut(experience_ae):
@@ -19,11 +26,10 @@ def test_partition_test_vide_ignoree_par_defaut(experience_ae):
 def test_evaluation_finale_unique_apres_validation(experience_ae, capsys):
     """Réserver les mesures sur le test aux meilleurs poids."""
     chemin = experience_ae(test_final=True)
-    cible = "scripts.entrainer.evaluer_autoencodeur"
-    with patch(cible, wraps=evaluer_autoencodeur) as mesure:
+    with espionner_evaluation() as mesure:
         sortie = entrainer(chemin, test_final=True)
-    mesure.assert_called_once()
-    assert mesure.call_args.args[1].episodes[0]["graine"] == 3
+    tests = [a for a in mesure.call_args_list if a.args[1].episodes[0]["graine"] == 3]
+    assert len(tests) == 1
     journal = capsys.readouterr().out
     assert journal.rindex("Validation") < journal.index("Test modele")
     bilan = json.loads((sortie / "test.json").read_text(encoding="utf-8"))

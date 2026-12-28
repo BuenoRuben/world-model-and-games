@@ -1,10 +1,38 @@
-"""Comportements communs aux modèles du projet."""
+"""Comportements communs aux modèles du projet : gel, entraînement, évaluation."""
 
-from torch import nn
+import math
+from collections.abc import Callable, Iterator
+from time import perf_counter
+
+import numpy as np
+import torch
+from torch import Tensor, nn
+
+from .mesures import Mesures
+
+CRITERES = {"binary_cross_entropy": nn.BCELoss, "mse": nn.MSELoss}
+OPTIMISEURS = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW,
+               "sgd": torch.optim.SGD}
 
 
 class Modele(nn.Module):
-    """Permettre de figer les paramètres et le mode de fonctionnement."""
+    """Partager le gel des paramètres et les boucles d'apprentissage.
+
+    Chaque modèle décrit seulement ses batchs (`_batchs`) et les images qu'il
+    compare (`_comparaisons`).
+    """
+
+    def _batchs(
+        self, dataset, batch_size: int, rng: np.random.Generator | None = None,
+    ) -> Iterator[tuple[Tensor, ...]]:
+        """Lire les tenseurs utiles au modèle, mélangés si rng est fourni."""
+        raise NotImplementedError
+
+    def _comparaisons(
+        self, batch: tuple[Tensor, ...], references: bool,
+    ) -> dict[str, tuple[Tensor, Tensor]]:
+        """Associer à chaque nom une prédiction et sa cible, dont « modele »."""
+        raise NotImplementedError
 
     @property
     def fige(self) -> bool:
@@ -21,3 +49,107 @@ class Modele(nn.Module):
             self.zero_grad(set_to_none=True)
         self.requires_grad_(not valeur)
         self.train(not valeur)
+
+    def _vers_device(self, batch: tuple[Tensor, ...]) -> tuple[Tensor, ...]:
+        """Placer un batch sur le périphérique des paramètres."""
+        device = next(self.parameters()).device
+        return tuple(tenseur.to(device) for tenseur in batch)
+
+    @torch.inference_mode()
+    def evaluer(
+        self, dataset, batch_size: int, *, references: bool = False,
+    ) -> dict[str, dict[str, float | None]]:
+        """Mesurer le modèle et ses références sur les mêmes données."""
+        device = next(self.parameters()).device
+        mesures = {}
+        mode = self.training
+        self.eval()
+        try:
+            for batch in self._batchs(dataset, batch_size):
+                comparaisons = self._comparaisons(self._vers_device(batch), references)
+                for nom, (prediction, cible) in comparaisons.items():
+                    mesures.setdefault(nom, Mesures(device)).ajouter(prediction, cible)
+        finally:
+            self.train(mode)
+        if not mesures:
+            raise ValueError("Impossible d'évaluer une partition vide")
+        return {nom: mesure.moyennes() for nom, mesure in mesures.items()}
+
+    def _entrainer_epoque(
+        self, dataset, batch_size: int, optimizer: torch.optim.Optimizer,
+        critere: nn.Module, rng: np.random.Generator,
+        progression: Callable[[int], None] | None,
+    ) -> float:
+        """Mettre à jour les poids et pondérer la loss par les pixels traités."""
+        self.train()
+        somme, nombre = 0.0, 0
+        for numero, batch in enumerate(self._batchs(dataset, batch_size, rng), 1):
+            optimizer.zero_grad(set_to_none=True)
+            comparaisons = self._comparaisons(self._vers_device(batch), False)
+            prediction, cible = comparaisons["modele"]
+            loss = critere(prediction, cible)
+            if not torch.isfinite(loss):
+                raise FloatingPointError(f"Loss non finie au batch {numero}")
+            loss.backward()
+            optimizer.step()
+            somme += loss.detach().double() * cible.numel()
+            nombre += cible.numel()
+            if progression is not None:
+                progression(numero)
+        if not nombre:
+            raise ValueError("La partition d'entraînement est vide")
+        return somme.item() / nombre
+
+    def entrainer(
+        self, entrainement, validation, reglages: dict, communs: dict,
+        progression: Callable[[int], None] | None = None,
+    ) -> Iterator[dict]:
+        """Produire un bilan initial puis un bilan par époque, sans consulter le test.
+
+        `reglages` est la section du modèle dans le TOML, `communs` la section
+        `[entrainement]`. À la fin, le modèle retrouve ses meilleurs poids.
+        """
+        critere = CRITERES[communs["loss"]]()
+        optimizer = OPTIMISEURS[reglages["optimizer"]](
+            [p for p in self.parameters() if p.requires_grad],
+            lr=reglages["learning_rate"],
+        )
+        rng = np.random.default_rng(communs["graine"])
+        metrique = "bce" if communs["loss"] == "binary_cross_entropy" else "mse"
+        meilleur = math.inf
+        meilleure_epoque = 0
+        meilleurs_poids = None
+        for epoch in range(reglages["epochs"] + 1):
+            debut = perf_counter()
+            loss = None
+            if epoch:
+                loss = self._entrainer_epoque(
+                    entrainement, reglages["batch_size"], optimizer, critere, rng,
+                    progression,
+                )
+            mesures = self.evaluer(
+                validation, reglages["batch_size"], references=epoch == 0
+            )
+            # Le bilan initial décrit les poids aléatoires, jamais candidats.
+            if epoch:
+                score = mesures["modele"][metrique]
+                if score is None or not math.isfinite(score):
+                    raise FloatingPointError(f"Validation {metrique} indisponible")
+                if score < meilleur:
+                    meilleur, meilleure_epoque = score, epoch
+                    meilleurs_poids = {
+                        cle: valeur.detach().clone()
+                        for cle, valeur in self.state_dict().items()
+                    }
+            yield {
+                "meilleure_epoque": meilleure_epoque,
+                "meilleure_validation": meilleur if epoch else None,
+                "epoch": epoch,
+                "train_loss": loss,
+                "secondes": perf_counter() - debut,
+                **mesures,
+            }
+            if epoch - meilleure_epoque >= reglages["patience"]:
+                break
+        if meilleurs_poids is not None:
+            self.load_state_dict(meilleurs_poids)

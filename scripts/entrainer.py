@@ -16,8 +16,7 @@ from utils.config import (
     CONFIG_DEFAUT, charger_config, dossier_dataset, dossier_entrainement,
 )
 from utils.dataset import DatasetEpisodes
-from utils.entrainer_autoencodeur import choisir_device, entrainer_autoencodeur
-from utils.evaluer_autoencodeur import evaluer_autoencodeur
+from utils.device import choisir_device
 from utils.experience import demarrer_experience
 
 
@@ -93,7 +92,7 @@ def _charger(config: dict, chemin: Path, split: str | None) -> Path:
                 or donnees.pixel_min != meta["pixel_min"]
                 or donnees.pixel_max != meta["pixel_max"]):
             raise ValueError("Dataset incompatible avec les dimensions ou les pixels")
-        scores = evaluer_autoencodeur(modele, donnees, taille, references=True)
+        scores = modele.evaluer(donnees, taille, references=True)
         for nom, mesures in scores.items():
             _afficher_mesures(f"{split} {nom}", mesures)
     return dossier
@@ -149,7 +148,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
 
     epoch = 0
     debut = dernier = perf_counter()
-    for bilan in entrainer_autoencodeur(modele, train, validation, config, progression):
+    for bilan in modele.entrainer(train, validation, ae, reglage, progression):
         epoch = bilan["epoch"]
         _ecrire_bilan(sortie, bilan)
         if epoch and epoch == bilan["meilleure_epoque"]:
@@ -172,9 +171,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
     print(f"Meilleurs poids à l'époque {bilan['meilleure_epoque']}")
     if test is not None:
         restaurer_poids(modele, sortie)
-        resultats = evaluer_autoencodeur(
-            modele, test, ae["batch_size"], references=True
-        )
+        resultats = modele.evaluer(test, ae["batch_size"], references=True)
         (sortie / "test.json").write_text(
             json.dumps(resultats, indent=2) + "\n", encoding="utf-8"
         )

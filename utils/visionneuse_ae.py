@@ -5,7 +5,7 @@ from pathlib import Path
 import pygame
 
 from utils.affichage import surface_image
-from utils.evaluer_autoencodeur import mesurer_reconstruction
+from models.mesures import mesurer_reconstruction
 from utils.navigation import Navigation
 from utils.visualisation_ae import (
     PARTITIONS, SourceAE, colorer_erreurs, reconstruire,
