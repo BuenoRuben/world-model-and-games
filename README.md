@@ -127,9 +127,14 @@ Un jeu est reconnu quand son nom correspond à un sous-dossier direct de `enviro
 
 La commande `uv run pytest` utilise le mode compact par défaut. Chaque point représente un succès et chaque `F` un échec. Les détails des échecs restent visibles. GitHub Actions lance Flake8 et pytest sur les PR vers `main` et les envois sur cette branche.
 
-## Regarder le pendule
+## Essayer les jeux simples
 
-Avec `jeu = "pendule"` dans `[experience]`, `uv run python -m scripts.jouer` ouvre un pendule qui bascule de gauche à droite sans ralentir. Espace le ramène à gauche. Voir [son fonctionnement](environments/pendule/README.md).
+`uv run python -m scripts.jouer` ouvre le jeu choisi par `jeu` dans `[experience]`.
+
+- `carre` : un [carré](environments/carre/README.md) à déplacer avec les flèches dans une image de 20 × 20.
+- `pendule` : un [pendule](environments/pendule/README.md) qui bascule sans ralentir. Espace le ramène à gauche.
+
+Changer de jeu demande aussi sa section `[jeux.<jeu>]`. Copier `environments/<jeu>/pipeline.toml` à la place de `pipeline.toml` pour reprendre des réglages testés.
 
 ## Jouer à Traverse
 
@@ -349,7 +354,7 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `pipeline.toml` | Paramètres des expériences, regroupés par étape |
 | `pyproject.toml` | Dépendances et outils de développement |
 | `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. `simuler.py` permet de jouer dans les prédictions d'un modèle. |
-| [environments/](environments/README.md) | Interface commune et fonctionnement du [jeu de raquettes](environments/pong/README.md) et du [pendule](environments/pendule/README.md). Chaque jeu testé garde ses réglages dans son `pipeline.toml`. |
+| [environments/](environments/README.md) | Interface commune et fonctionnement du [jeu de raquettes](environments/pong/README.md), du [pendule](environments/pendule/README.md) et du [carré](environments/carre/README.md). Chaque jeu testé garde ses réglages dans son `pipeline.toml`. |
 | [models/](models/README.md) | Autoencodeur, dynamique, boucles d'entraînement et world model |
 | `utils/` | Configuration, données, visionneuse et simulation autonome |
 | `data/` | Enregistrements et partitions |
