@@ -13,3 +13,9 @@ L'image est en noir et blanc. Près des extrémités, un pendule trop lent donne
 Le [contrôleur](controleur.py) presse espace avec une probabilité de 2 % par pas, pendant 1 à 3 pas. Chaque autre touche a 0,2 % de chance par pas, pour que le modèle apprenne à les ignorer. Une partie dure `max_pas_episode` pas.
 
 Tous les départs sont identiques et la graine ne change que les touches. La validation contient donc les mêmes images que l'entraînement : elle vérifie que le mouvement est appris, pas que le modèle généralise.
+
+## Modèle testé
+
+Avec les réglages de [pipeline.toml](pipeline.toml), 2 latents suffisent. L'AE et la dynamique apprennent ensemble (`gel_autoencodeur = 0`). Sur 1 000 pas sans touche, le modèle `pendule-2d-ensemble-42` donne exactement les images du vrai pendule. Espace redonne l'image de départ depuis les 40 positions. Un appui d'un seul pas aux positions 2 ou 38 laisse une image de retard.
+
+Ce modèle a été entraîné par un script d'essai, avant l'ajout du gel au lanceur.

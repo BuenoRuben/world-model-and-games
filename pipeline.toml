@@ -94,7 +94,7 @@ patience = 10
 optimizer = "adam"
 learning_rate = 0.001
 batch_size = 64
-epochs = 60
+epochs = 20
 
 [dynamique.mlp]
 # Entrée automatique : toutes les touches du dataset + D (conjoint) ou H × D (séparé).
