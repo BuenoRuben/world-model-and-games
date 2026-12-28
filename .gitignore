@@ -14,3 +14,6 @@ __pycache__/
 *.pth
 *.ckpt
 *.safetensors
+
+# Configurations d'essais locaux, archivées avec chaque modèle dans results/
+/pipeline-*.toml
