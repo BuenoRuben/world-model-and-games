@@ -1,0 +1,14 @@
+# Partie de référence indépendante de pipeline.toml.
+[experience]
+graine = 42
+
+[dynamique]
+longueur_historique = 1
+
+[jeux.carre]
+largeur = 20
+hauteur = 20
+cote = 1
+fps = 10
+echelle = 25
+max_pas_episode = 200

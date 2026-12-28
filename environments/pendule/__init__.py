@@ -1,1 +1,1 @@
-"""Environnement de raquettes en noir et blanc."""
+"""Pendule simple remis à zéro par espace."""

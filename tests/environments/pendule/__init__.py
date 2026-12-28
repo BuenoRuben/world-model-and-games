@@ -1,1 +1,1 @@
-"""Scénarios propres au jeu de raquettes."""
+"""Scénarios propres au pendule."""

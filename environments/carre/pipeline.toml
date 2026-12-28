@@ -1,0 +1,118 @@
+# Réglages testés pour le carré, ceux du modèle carre-1px-centre.
+# Pour les reprendre, copier ce fichier à la place de pipeline.toml à la racine.
+[experience]
+jeu = "carre"
+graine = 42
+dossier_donnees = "data"
+dossier_resultats = "results"
+
+[jeux.carre]
+largeur = 20
+hauteur = 20
+# Côté du carré en pixels, plus petit que l'image pour pouvoir se déplacer.
+cote = 1
+fps = 10
+echelle = 25
+max_pas_episode = 200
+
+[enregistrement]
+sauvegarder_images = true
+
+[collecte]
+episodes = 500
+
+[collecte.carre]
+# Durée maximale d'un déplacement dans la même direction, en pas.
+max_pas_maintien = 10
+# 0 : directions au hasard, le carré reste souvent collé aux bords.
+# 1 : contre un bord, il repart toujours vers le centre au tirage suivant,
+# sauf si les deux flèches opposées sont tirées.
+attraction_centre = 0.7
+
+[dataset]
+longueur_historique = 1
+graine_split = 42
+fraction_entrainement = 0.8
+fraction_validation = 0.1
+fraction_test = 0.1
+
+[entrainement]
+# Nom du dossier sous data/<jeu>/datasets/.
+dataset = "carre-centre"
+graine = 42
+device = "auto"  # auto, cpu ou cuda
+# Commune à l'AE et à la dynamique : binary_cross_entropy ou mse.
+loss = "binary_cross_entropy"
+# 1 : l'AE apprend seul, puis il est figé pendant l'entraînement de la dynamique.
+# 0 : l'AE et la dynamique apprennent ensemble depuis le début.
+# Entre les deux : l'AE appris seul (ou chargé) s'adapte avec la dynamique, avec un
+# learning rate multiplié par 1 - gel. Exemple : 0.9 le fait changer 10 fois moins vite.
+gel_autoencodeur = 0
+
+[autoencodeur]
+nom = "_defaut"  # horodatage en création, nom exact en chargement
+mode = "creation"  # creation ou chargement
+patience = 10  # époques consécutives sans baisse de la loss de validation
+architecture = "conv"
+encodage = "conjoint"  # conjoint ou separe
+dimension_latente = 2
+optimizer = "adam"  # adam, adamw ou sgd
+learning_rate = 0.001
+# Un point correspond à X = (historique, commande), y = image suivante.
+# Le batch compte des points. L'AE utilise uniquement leur historique.
+batch_size = 64
+epochs = 60
+
+# Une valeur par couche. Cinq listes vides par bloc retirent les convolutions.
+[autoencodeur.encodeur]
+# Attention, relu interdit les valeurs négatives et sigmoid limite le latent à [0, 1].
+# Garder identity pour laisser les coordonnées du latent libres.
+activation_linear = "identity"
+canaux = [64, 128]
+kernel_size = [4, 4]
+stride = [2, 2]
+padding = [1, 1]
+activation = ["relu", "relu"]
+
+# Pour la symétrie, inverser les paramètres spatiaux et les canaux intermédiaires.
+# "auto" reprend les canaux en entrée du réseau. BCELoss attend une sortie entre 0 et 1.
+[autoencodeur.decodeur]
+# Sans convolution, choisir "sigmoid" ici pour la BCE.
+activation_linear = "identity"
+canaux = [64, "auto"]
+kernel_size = [4, 4]
+stride = [2, 2]
+padding = [1, 1]
+activation = ["relu", "sigmoid"]
+
+[dynamique]
+# En chargement, nom exact, avec l'AE qui a servi à l'entraîner.
+# Avec un AE en creation, un avertissement signale des latents incompatibles.
+nom = "_defaut"
+mode = "creation"  # creation ou chargement
+architecture = "mlp"
+patience = 15
+optimizer = "adam"
+learning_rate = 0.001
+batch_size = 64
+epochs = 60
+
+[dynamique.mlp]
+# Entrée automatique : toutes les touches du dataset + D (conjoint) ou H × D (séparé).
+# H = longueur d'historique, D = dimension latente. Une activation par couche cachée.
+# Deux listes vides donnent une projection directe vers les D coordonnées de sortie.
+dimensions_cachees = [256, 256]
+activation = ["relu", "relu"]
+# Garder identity : une activation bornée peut rendre certains latents impossibles
+# à prédire. Par exemple, relu exclut toutes les coordonnées négatives.
+activation_sortie = "identity"
+
+[dynamique.transformer]
+dimension_embedding = 128
+couches = 2
+tetes = 4
+
+[evaluation]
+horizons = [1, 5, 15, 30]
+longueurs_historiques = [1, 2, 4]
+fractions_entrainement = [0.1, 0.3, 1.0]

@@ -1,21 +1,18 @@
 # Expérience en cours. Les réglages testés de chaque jeu sont dans
 # environments/<jeu>/pipeline.toml.
 [experience]
-jeu = "pendule"
+jeu = "carre"
 graine = 42
 dossier_donnees = "data"
 dossier_resultats = "results"
 
-[jeux.pendule]
-largeur = 64
-hauteur = 48
+[jeux.carre]
+largeur = 20
+hauteur = 20
+# Côté du carré en pixels, plus petit que l'image pour pouvoir se déplacer.
+cote = 1
 fps = 10
-echelle = 10
-longueur_tige = 36
-rayon_boule = 4
-amplitude_degres = 45
-# Nombre d'images d'un aller-retour. Deux images de suite sont toujours différentes.
-periode = 40
+echelle = 25
 max_pas_episode = 200
 
 [enregistrement]
@@ -24,12 +21,16 @@ sauvegarder_images = true
 [collecte]
 episodes = 500
 
-[collecte.pendule]
-# Chance d'appuyer sur espace à chaque pas.
-probabilite_reset = 0.02
+[collecte.carre]
+# Durée maximale d'un déplacement dans la même direction, en pas.
+max_pas_maintien = 10
+# 0 : directions au hasard, le carré reste souvent collé aux bords.
+# 1 : contre un bord, il repart toujours vers le centre au tirage suivant,
+# sauf si les deux flèches opposées sont tirées.
+attraction_centre = 0.7
 
 [dataset]
-longueur_historique = 2
+longueur_historique = 1
 graine_split = 42
 fraction_entrainement = 0.8
 fraction_validation = 0.1
@@ -37,7 +38,7 @@ fraction_test = 0.1
 
 [entrainement]
 # Nom du dossier sous data/<jeu>/datasets/.
-dataset = "pendule"
+dataset = "carre-centre"
 graine = 42
 device = "auto"  # auto, cpu ou cuda
 # Commune à l'AE et à la dynamique : binary_cross_entropy ou mse.
@@ -67,22 +68,22 @@ epochs = 60
 # Attention, relu interdit les valeurs négatives et sigmoid limite le latent à [0, 1].
 # Garder identity pour laisser les coordonnées du latent libres.
 activation_linear = "identity"
-canaux = [16, 32, 64]
-kernel_size = [4, 4, 4]
-stride = [2, 2, 2]
-padding = [1, 1, 1]
-activation = ["relu", "relu", "relu"]
+canaux = [64, 128]
+kernel_size = [4, 4]
+stride = [2, 2]
+padding = [1, 1]
+activation = ["relu", "relu"]
 
 # Pour la symétrie, inverser les paramètres spatiaux et les canaux intermédiaires.
 # "auto" reprend les canaux en entrée du réseau. BCELoss attend une sortie entre 0 et 1.
 [autoencodeur.decodeur]
 # Sans convolution, choisir "sigmoid" ici pour la BCE.
 activation_linear = "identity"
-canaux = [32, 16, "auto"]
-kernel_size = [4, 4, 4]
-stride = [2, 2, 2]
-padding = [1, 1, 1]
-activation = ["relu", "relu", "sigmoid"]
+canaux = [64, "auto"]
+kernel_size = [4, 4]
+stride = [2, 2]
+padding = [1, 1]
+activation = ["relu", "sigmoid"]
 
 [dynamique]
 # En chargement, nom exact, avec l'AE qui a servi à l'entraîner.
@@ -90,17 +91,17 @@ activation = ["relu", "relu", "sigmoid"]
 nom = "_defaut"
 mode = "creation"  # creation ou chargement
 architecture = "mlp"
-patience = 10
+patience = 15
 optimizer = "adam"
 learning_rate = 0.001
 batch_size = 64
-epochs = 20
+epochs = 60
 
 [dynamique.mlp]
 # Entrée automatique : toutes les touches du dataset + D (conjoint) ou H × D (séparé).
 # H = longueur d'historique, D = dimension latente. Une activation par couche cachée.
 # Deux listes vides donnent une projection directe vers les D coordonnées de sortie.
-dimensions_cachees = [64, 64]
+dimensions_cachees = [256, 256]
 activation = ["relu", "relu"]
 # Garder identity : une activation bornée peut rendre certains latents impossibles
 # à prédire. Par exemple, relu exclut toutes les coordonnées négatives.
