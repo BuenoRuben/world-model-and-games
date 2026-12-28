@@ -21,7 +21,7 @@ from utils.config import (
 )
 from utils.dataset import DatasetEpisodes
 from utils.device import choisir_device
-from utils.experience import demarrer_experience
+from utils.experience import demarrer_experience, dossier_nomme
 
 SECTIONS = ("autoencodeur", "dynamique")
 
@@ -53,6 +53,19 @@ def _afficher_mesures(nom: str, mesures: dict) -> None:
     """Présenter les trois métriques d'une comparaison sur une partition."""
     valeurs = " | ".join(f"{k.upper()} {_valeur(v)}" for k, v in mesures.items())
     print(f"{nom} | {valeurs}", flush=True)
+
+
+def _avertir_nouvel_ae(dynamique: str, autoencodeur: str) -> None:
+    """Rendre visible un assemblage permis mais privé de sens a priori."""
+    print("\n".join((
+        "=" * 72,
+        "ATTENTION : NOUVEL AE AVEC UNE ANCIENNE DYNAMIQUE",
+        f"La dynamique {dynamique} a appris avec les latents de l'AE {autoencodeur}.",
+        "Un nouvel AE organise ses latents autrement : les images prédites",
+        "n'auront probablement aucun sens. La dynamique n'est pas réentraînée.",
+        "Pour l'entraîner avec ce nouvel AE, choisir dynamique.mode = creation.",
+        "=" * 72,
+    )), flush=True)
 
 
 def _meta(dossier: Path) -> dict:
@@ -135,6 +148,8 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
             print(f"Arrêt anticipé après {dernier_bilan['epoch']} époques")
         print(f"Meilleurs poids à l'époque {dernier_bilan['meilleure_epoque']}")
 
+    # Le world model n'est utilisable qu'avec les poids du dernier réseau entraîné.
+    final = "autoencodeur" if modele.dynamique.fige else "dynamique"
     precedent = None
     for composant, bilan in modele.entrainer(train, validation, config, progression):
         sortie = sorties[composant]
@@ -152,9 +167,9 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
         epoch = bilan["epoch"]
         if epoch and epoch == bilan["meilleure_epoque"]:
             sauvegarder_poids(getattr(modele, composant), sortie, bilan)
-            if composant == "dynamique":
+            if composant == final:
                 ecrire_world_model(world_model, sorties["autoencodeur"].name,
-                                   sortie.name)
+                                   sorties["dynamique"].name)
         if epoch == 0:
             references = {nom: mesures for nom, mesures in bilan.items()
                           if isinstance(mesures, dict) and nom != "modele"}
@@ -176,7 +191,8 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
     """Créer ou charger les deux réseaux, le test restant une demande explicite.
 
     Un réseau en creation est entraîné. Un réseau chargé reste figé. Une
-    dynamique chargée exige l'AE avec lequel elle a appris.
+    dynamique chargée exige l'AE avec lequel elle a appris, sauf si l'AE est
+    créé : cet assemblage est permis avec un avertissement.
     """
     config = charger_config(chemin)
     ae = config["autoencodeur"]
@@ -188,8 +204,6 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
             raise ValueError(f"{section}.mode doit être creation ou chargement")
     creer_ae = ae["mode"] == "creation"
     creer_dynamique = dynamique["mode"] == "creation"
-    if creer_ae and not creer_dynamique:
-        raise ValueError("Une dynamique chargée ne correspond pas à un nouvel AE")
     creation = creer_ae or creer_dynamique
     if validation_seule and creation:
         raise ValueError("--validation exige les deux modèles en mode chargement")
@@ -213,7 +227,9 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
         reseaux["dynamique"], meta = charger_dynamique(
             jeu, dynamique["nom"], device, racine=racine
         )
-        if meta["autoencodeur"] != ae["nom"]:
+        if creer_ae:
+            _avertir_nouvel_ae(dynamique["nom"], meta["autoencodeur"])
+        elif meta["autoencodeur"] != ae["nom"]:
             raise ValueError(f"Cette dynamique attend l'AE {meta['autoencodeur']}")
         sorties["dynamique"] = racine / jeu / "dynamiques" / dynamique["nom"]
         print(f"Dynamique chargée depuis {sorties['dynamique']} sur {device}")
@@ -240,13 +256,16 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
     if creation:
         torch.manual_seed(reglage["graine"])
         if creer_ae:
-            _, sorties["autoencodeur"] = demarrer_experience(
-                chemin, nom=ae["nom"], sous_dossier=Path(jeu) / "autoencodeurs",
-            )
             reseaux["autoencodeur"] = AutoencodeurConvolutif(
                 train.forme_image, ae,
                 longueur_historique=train.longueur_historique,
             ).to(device)
+            if not creer_dynamique:
+                # Refuser des dimensions incompatibles avant de créer un dossier.
+                WorldModel(reseaux["autoencodeur"], reseaux["dynamique"])
+            _, sorties["autoencodeur"] = demarrer_experience(
+                chemin, nom=ae["nom"], sous_dossier=Path(jeu) / "autoencodeurs",
+            )
             _archiver_contexte(
                 sorties["autoencodeur"], train, reseaux["autoencodeur"], device,
                 reglage["graine"], test_final,
@@ -271,6 +290,10 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
                 dimension_latente=encodeur.dimension_latente,
                 autoencodeur=sorties["autoencodeur"].name,
             )
+        else:
+            world_model = dossier_nomme(
+                racine / jeu / "world_models", sorties["autoencodeur"].name
+            )
 
     modele = WorldModel(reseaux["autoencodeur"], reseaux["dynamique"])
     if creation:
@@ -294,6 +317,9 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
             for nom, mesures in resultats.items():
                 _afficher_mesures(f"{nom_split.capitalize()} {nom}", mesures)
 
+    if creer_ae and not creer_dynamique:
+        # Le premier message est loin après un entraînement complet.
+        _avertir_nouvel_ae(dynamique["nom"], meta["autoencodeur"])
     return Sorties(sorties["autoencodeur"], sorties["dynamique"], world_model)
 
 

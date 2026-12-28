@@ -76,7 +76,8 @@ padding = [1, 1, 1]
 activation = ["relu", "relu", "sigmoid"]
 
 [dynamique]
-# En chargement, nom exact. La dynamique chargée exige l'AE avec lequel elle a appris.
+# En chargement, nom exact, avec l'AE qui a servi à l'entraîner.
+# Avec un AE en creation, un avertissement signale des latents incompatibles.
 nom = "_defaut"
 mode = "creation"  # creation ou chargement
 architecture = "mlp"

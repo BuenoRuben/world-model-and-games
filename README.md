@@ -227,15 +227,15 @@ La dynamique apprend ensuite à travers l'AE figé : seuls ses poids changent. L
 | `creation` | `creation` | Entraîner l'AE, puis la dynamique avec ses meilleurs poids |
 | `chargement` | `creation` | Entraîner seulement la dynamique |
 | `chargement` | `chargement` | Charger les deux, et les évaluer avec `--validation` ou `--test-final` |
-| `creation` | `chargement` | Refusé, la dynamique a appris avec un autre AE |
+| `creation` | `chargement` | Permis avec un gros avertissement. Seul l'AE est entraîné, et la dynamique ne connaît pas ses latents : les prédictions n'auront probablement aucun sens |
 
 La validation a lieu avant la première mise à jour et après chaque époque. Pour évaluer une configuration retenue, ajouter `--test-final` au lancement. Seul ce mode consulte la partition de test, une fois avec les meilleurs poids de validation.
 
-Pour réutiliser un réseau, choisir `mode = "chargement"` et son nom exact dans sa section. Une dynamique se recharge avec l'AE de son entraînement. `--validation` et `--test-final` affichent alors les métriques sans modifier les archives. Le dataset courant doit partager le jeu, les dimensions, la longueur d'historique, la plage de pixels et, pour la dynamique, les touches. Un avertissement signale un dataset ou une collecte différents, car des exemples évalués ont pu servir à l'entraînement. Voir aussi le [chargement Python](models/README.md#recharger-un-modèle-nommé).
+Pour réutiliser un réseau, choisir `mode = "chargement"` et son nom exact dans sa section. Si les deux réseaux sont chargés, la dynamique exige l'AE de son entraînement. `--validation` et `--test-final` affichent alors les métriques sans modifier les archives. Le dataset courant doit partager le jeu, les dimensions, la longueur d'historique, la plage de pixels et, pour la dynamique, les touches. Un avertissement signale un dataset ou une collecte différents, car des exemples évalués ont pu servir à l'entraînement. Voir aussi le [chargement Python](models/README.md#recharger-un-modèle-nommé).
 
 En création, `autoencodeur.nom` réserve un dossier dans `results/<jeu>/autoencodeurs/`. La valeur `_defaut` utilise la date et l’heure. Les collisions donnent les suffixes `-1`, `-2`, etc. Le dossier contient les résultats et un seul fichier `poids.pt`.
 
-La dynamique suit la même règle dans `results/<jeu>/dynamiques/`, avec ses seuls poids. Le dossier de même nom dans `results/<jeu>/world_models/` contient `modele.json`, qui désigne l'AE et la dynamique à assembler.
+La dynamique suit la même règle dans `results/<jeu>/dynamiques/`, avec ses seuls poids. Le dossier de même nom dans `results/<jeu>/world_models/` contient `modele.json`, qui désigne l'AE et la dynamique à assembler. Pour un nouvel AE avec une ancienne dynamique, ce dossier prend le nom de l'AE.
 
 L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès l’époque 1, chaque baisse stricte de la BCE ou MSE de validation selon `entrainement.loss` remplace les poids du modèle en cours d'entraînement et remet le compteur à zéro. L’entraînement s’arrête après `patience` époques consécutives sans amélioration (5 par défaut), au plus tard à `epochs`. Avec une patience de 2 et les pertes 0,4 puis 0,3 puis 0,3 puis 0,35, l’entraînement s’arrête à l’époque 4 et conserve l’époque 2.
 

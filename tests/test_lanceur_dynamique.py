@@ -61,6 +61,22 @@ def test_nouvelle_dynamique(entraines):
     assert json.loads(references) == {"autoencodeur": "ae", "dynamique": "seconde"}
 
 
+def test_nouvel_ae_ancienne_dynamique(entraines, capsys):
+    """7. Permettre cet assemblage, sans réentraîner la dynamique ni le taire."""
+    dossier_dynamiques = entraines.parent / "runs/demo/dynamiques"
+    avant = contenu(dossier_dynamiques)
+    regler(entraines, "autoencodeur", mode="creation", nom="nouveau")
+    capsys.readouterr()
+    sorties = entrainer(entraines)
+    # Un message avant l'entraînement et un rappel à la fin.
+    journal = capsys.readouterr().out
+    assert journal.count("ATTENTION : NOUVEL AE AVEC UNE ANCIENNE DYNAMIQUE") == 2
+    assert (sorties.autoencodeur / "poids.pt").is_file()
+    assert contenu(dossier_dynamiques) == avant
+    references = (sorties.world_model / "modele.json").read_text(encoding="utf-8")
+    assert json.loads(references) == {"autoencodeur": "nouveau", "dynamique": "dyn"}
+
+
 def test_evaluation_sans_ecriture(entraines, capsys):
     """8. Mesurer les deux modèles chargés en laissant tous les résultats intacts."""
     resultats = entraines.parent / "runs"
