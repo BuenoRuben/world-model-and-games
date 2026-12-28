@@ -33,7 +33,7 @@ fraction_test = 0.1
 
 [entrainement]
 # Nom du dossier sous data/<jeu>/datasets/.
-dataset = "verification-c"
+dataset = "service-gauche"
 graine = 42
 device = "auto"  # auto, cpu ou cuda
 # Commune à l'AE et à la dynamique : binary_cross_entropy ou mse.
