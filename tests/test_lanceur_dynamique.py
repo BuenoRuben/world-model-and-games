@@ -157,3 +157,43 @@ def test_batch_nul(chemin):
     with pytest.raises(ValueError, match="dynamique.batch_size"):
         entrainer(chemin)
     assert not (chemin.parent / "runs").exists()
+
+
+def test_ae_charge_adapte(entraines):
+    """8. Adapter une copie de l'AE, et recharger les deux réseaux ensemble."""
+    runs = entraines.parent / "runs"
+    original = runs / "demo/autoencodeurs/ae"
+    avant = contenu(original)
+    regler(entraines, "dynamique", mode="creation", nom="adaptee")
+    regler(entraines, "entrainement", gel_autoencodeur=0.9)
+    en_memoire = []
+
+    def conserver(*reseaux):
+        """Garder accès au modèle entraîné par le lanceur."""
+        en_memoire.append(WorldModel(*reseaux))
+        return en_memoire[-1]
+
+    with patch("scripts.entrainer.WorldModel", side_effect=conserver):
+        sorties = entrainer(entraines)
+    assert contenu(original) == avant
+    assert sorties.autoencodeur.name == "adaptee"
+    meta = json.loads((sorties.autoencodeur / "metadonnees.json").read_text("utf-8"))
+    assert meta["autoencodeur_origine"] == "ae"
+    poids = [torch.load(dossier / "poids.pt", weights_only=True)
+             for dossier in (original, sorties.autoencodeur)]
+    assert any(not torch.equal(poids[0][nom], poids[1][nom]) for nom in poids[0])
+    recharge, _ = charger_world_model("demo", "adaptee", racine=runs)
+    images = torch.linspace(0, 1, 512).reshape(2, 4, 1, 8, 8)
+    touches = torch.tensor([[0.], [1.]])
+    with torch.no_grad():
+        attendu = en_memoire[0].eval()(images, touches)
+        assert torch.equal(recharge(images, touches), attendu)
+
+
+@pytest.mark.parametrize("gel", [1.5, -0.1])
+def test_gel_impossible(chemin, gel):
+    """9. Refuser un gel hors de [0, 1] avant de créer un dossier."""
+    regler(chemin, "entrainement", gel_autoencodeur=gel)
+    with pytest.raises(ValueError, match="gel_autoencodeur"):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()
