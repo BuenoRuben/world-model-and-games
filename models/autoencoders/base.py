@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 
+import torch
 from torch import Tensor
 
 from ..base import Modele
@@ -22,6 +23,20 @@ class Auto_Encoder(Modele, ABC):
         self.forme_image = tuple(forme_image)
         self.dimension_latente = dimension_latente
         self.forme_entree = self.forme_image
+
+    def _batchs(self, dataset, batch_size, rng=None):
+        """L'AE apprend sur les historiques, sans commande ni image future."""
+        for historique in dataset.batchs_historiques(batch_size, rng):
+            yield (historique,)
+
+    def _comparaisons(self, batch, references):
+        """Comparer la reconstruction, l'écran noir et la copie à l'historique."""
+        historique, = batch
+        comparaisons = {"modele": (self(historique), historique)}
+        if references:
+            comparaisons["noir"] = (torch.zeros_like(historique), historique)
+            comparaisons["copie"] = (historique, historique)
+        return comparaisons
 
     @property
     def encodage(self) -> str:

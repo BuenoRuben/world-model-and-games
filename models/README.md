@@ -125,8 +125,28 @@ La lecture de `ae.fige` indique si tous les paramètres sont gelés. Pour évalu
 
 ## Entraîner sur un dataset
 
-Choisir `autoencodeur.encodage` dans le TOML puis suivre les [instructions d'entraînement](../README.md#entraîner-et-évaluer-lautoencodeur). Le lanceur lit T dans le dataset préparé. Pour modifier T, changer `dataset.longueur_historique` puis préparer un nouveau dataset. Changer uniquement le mode d'encodage permet de réutiliser les mêmes données.
+Choisir `autoencodeur.encodage` dans le TOML puis suivre les [instructions d'entraînement](../README.md#entraîner-et-évaluer-les-modèles). Le lanceur lit T dans le dataset préparé. Pour modifier T, changer `dataset.longueur_historique` puis préparer un nouveau dataset. Changer uniquement le mode d'encodage permet de réutiliser les mêmes données.
 
 Les deux modes reconstruisent tout l'historique normalisé entre 0 et 1. La commande et l'image suivante restent réservées à la dynamique. La perte couvre tous les pixels de l'historique. Une faible erreur moyenne peut donc masquer la disparition d'une petite balle.
 
 Le [contrat commun](autoencoders/base.py) enchaîne `encoder` et `decoder`. Le [modèle convolutif](autoencoders/convolutif.py) gère l'empilement et la restitution des images.
+
+## Partager les boucles d'apprentissage
+
+`Modele` ([base.py](base.py)) porte `entrainer()` et `evaluer()` : époques,
+patience, choix des meilleurs poids et métriques. Un modèle décrit seulement
+`_batchs` (les tenseurs qu'il lit) et `_comparaisons` (prédiction et cible).
+L'AE compare sa reconstruction à l'historique. `WorldModel` compare l'image
+prédite à l'image suivante, et `WorldModel.entrainer()` enchaîne les composants
+non figés.
+
+## Recharger un world model
+
+```python
+from models.chargement import charger_world_model
+
+modele = charger_world_model(jeu="pong", nom="essai")  # figé
+```
+
+Le dossier `results/pong/world_models/essai/` ne contient que des références.
+Il faut conserver les dossiers de l'AE et de la dynamique qu'il nomme.

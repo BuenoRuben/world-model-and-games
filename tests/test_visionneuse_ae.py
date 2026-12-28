@@ -15,7 +15,7 @@ from utils.bandeau_relecture import BandeauRelecture
 from utils.config import charger_config
 from utils.dataset import DatasetEpisodes
 from utils.enregistrement import Enregistrement
-from utils.evaluer_autoencodeur import mesurer_reconstruction
+from models.mesures import mesurer_reconstruction
 from utils.visionneuse_ae import Visionneuse
 from utils.visualisation_ae import SourceAE, colorer_erreurs, reconstruire
 
@@ -162,7 +162,7 @@ def test_cadence_et_progression(vue, ecran):
 
 def test_lancement_par_defaut(configuration, ecran):
     """8.10. Lire en pause le test avec le TOML de création sans nouveau modèle."""
-    dossier = entrainer(configuration)
+    dossier = entrainer(configuration).autoencodeur
     vues = []
     dessiner = Visionneuse.dessiner
 

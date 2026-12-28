@@ -1,0 +1,159 @@
+"""Vérifier les modes du lanceur et le rechargement d'un world model sur disque."""
+
+import json
+import re
+import shutil
+from unittest.mock import patch
+
+import pytest
+import torch
+
+from models.chargement import charger_world_model
+from models.world_model import WorldModel
+from scripts.entrainer import entrainer
+
+
+def regler(chemin, section, **valeurs):
+    """Ajouter ou remplacer des clés d'une section du TOML temporaire."""
+    avant, titre, reste = chemin.read_text(encoding="utf-8").partition(f"[{section}]\n")
+    assert titre
+    corps, crochet, suite = reste.partition("\n[")
+    for cle, valeur in valeurs.items():
+        corps = re.sub(rf"(?m)^{cle} = .*\n?", "", corps)
+        if valeur is not None:
+            corps = f"{cle} = {json.dumps(valeur)}\n{corps}"
+    chemin.write_text(avant + titre + corps + crochet + suite, encoding="utf-8")
+
+
+def contenu(dossier):
+    """Relever chaque fichier et dossier pour détecter toute écriture."""
+    return {p: p.read_bytes() if p.is_file() else None for p in dossier.rglob("*")}
+
+
+@pytest.fixture
+def chemin(experience_ae):
+    """Nommer les deux réseaux à créer."""
+    chemin = experience_ae()
+    regler(chemin, "autoencodeur", nom="ae")
+    regler(chemin, "dynamique", nom="dyn")
+    return chemin
+
+
+@pytest.fixture
+def entraines(chemin):
+    """Entraîner les deux réseaux, puis demander leur chargement."""
+    entrainer(chemin)
+    regler(chemin, "autoencodeur", mode="chargement")
+    regler(chemin, "dynamique", mode="chargement")
+    return chemin
+
+
+def test_nouvelle_dynamique(entraines):
+    """6. Réutiliser l'AE pour une seconde dynamique sans toucher à ses fichiers."""
+    dossier_ae = entraines.parent / "runs/demo/autoencodeurs"
+    avant = contenu(dossier_ae)
+    regler(entraines, "dynamique", mode="creation", nom="seconde")
+    sorties = entrainer(entraines)
+    assert contenu(dossier_ae) == avant
+    assert (sorties.dynamique / "poids.pt").is_file()
+    assert sorties.world_model.name == "seconde"
+    references = (sorties.world_model / "modele.json").read_text(encoding="utf-8")
+    assert json.loads(references) == {"autoencodeur": "ae", "dynamique": "seconde"}
+
+
+def test_nouvel_ae_ancienne_dynamique(entraines, capsys):
+    """7. Permettre cet assemblage, sans réentraîner la dynamique ni le taire."""
+    dossier_dynamiques = entraines.parent / "runs/demo/dynamiques"
+    avant = contenu(dossier_dynamiques)
+    regler(entraines, "autoencodeur", mode="creation", nom="nouveau")
+    capsys.readouterr()
+    sorties = entrainer(entraines)
+    # Un message avant l'entraînement et un rappel à la fin.
+    journal = capsys.readouterr().out
+    assert journal.count("ATTENTION : NOUVEL AE AVEC UNE ANCIENNE DYNAMIQUE") == 2
+    assert (sorties.autoencodeur / "poids.pt").is_file()
+    assert contenu(dossier_dynamiques) == avant
+    references = (sorties.world_model / "modele.json").read_text(encoding="utf-8")
+    assert json.loads(references) == {"autoencodeur": "nouveau", "dynamique": "dyn"}
+
+
+def test_evaluation_sans_ecriture(entraines, capsys):
+    """8. Mesurer les deux modèles chargés en laissant tous les résultats intacts."""
+    resultats = entraines.parent / "runs"
+    avant = contenu(resultats)
+    capsys.readouterr()
+    entrainer(entraines, validation_seule=True)
+    assert capsys.readouterr().out.count("Validation modele") == 2
+    assert contenu(resultats) == avant
+
+
+def test_world_model_recharge(chemin):
+    """9. Comparer le modèle en mémoire à celui relu depuis son seul nom."""
+    en_memoire = []
+
+    def conserver(*reseaux):
+        """Garder accès au modèle entraîné par le lanceur."""
+        en_memoire.append(WorldModel(*reseaux))
+        return en_memoire[-1]
+
+    with patch("scripts.entrainer.WorldModel", side_effect=conserver):
+        entrainer(chemin)
+    recharge = charger_world_model("demo", "dyn", racine=chemin.parent / "runs")
+    # Deux fenêtres de quatre images 8 x 8, sans touche puis avec la touche z.
+    images = torch.linspace(0, 1, 512).reshape(2, 4, 1, 8, 8)
+    touches = torch.tensor([[0.], [1.]])
+    assert recharge.fige
+    with torch.no_grad():
+        attendu = en_memoire[0].eval()(images, touches)
+        assert torch.equal(recharge(images, touches), attendu)
+
+
+def test_autre_autoencodeur(chemin):
+    """10. Deux AE de mêmes dimensions ne sont pas interchangeables."""
+    entrainer(chemin)
+    assert entrainer(chemin).autoencodeur.name == "ae-1"
+    regler(chemin, "autoencodeur", nom="ae-1", mode="chargement")
+    regler(chemin, "dynamique", mode="chargement")
+    with pytest.raises(ValueError, match="attend l'AE ae$"):
+        entrainer(chemin, validation_seule=True)
+
+
+def test_touches_differentes(entraines):
+    """11. Une touche x au lieu de z garde la même taille mais change de sens."""
+    fichier = entraines.parent / "data/demo/datasets/mon_dataset/partitions.json"
+    meta = json.loads(fichier.read_text(encoding="utf-8"))
+    assert meta["touches"] == ["z"]
+    fichier.write_text(json.dumps(dict(meta, touches=["x"])), encoding="utf-8")
+    with pytest.raises(ValueError, match="touches"):
+        entrainer(entraines, validation_seule=True)
+
+
+def test_autre_dataset_signale(entraines, capsys):
+    """12. Avertir pour chaque réseau, uniquement si le dataset a changé de nom."""
+    capsys.readouterr()
+    entrainer(entraines, validation_seule=True)
+    assert "ATTENTION" not in capsys.readouterr().out
+    datasets = entraines.parent / "data/demo/datasets"
+    shutil.copytree(datasets / "mon_dataset", datasets / "copie")
+    regler(entraines, "entrainement", dataset="copie")
+    entrainer(entraines, validation_seule=True)
+    journal = capsys.readouterr().out
+    for composant in ("autoencodeur", "dynamique"):
+        assert f"ATTENTION : {composant} appris sur le dataset mon_dataset" in journal
+    assert journal.count("Validation modele") == 2
+
+
+def test_ancien_emplacement_loss(chemin):
+    """13. La loss sous l'AE n'est plus lue."""
+    regler(chemin, "entrainement", loss=None)
+    regler(chemin, "autoencodeur", loss="binary_cross_entropy")
+    with pytest.raises(ValueError, match="entrainement.loss"):
+        entrainer(chemin)
+
+
+def test_batch_nul(chemin):
+    """14. Refuser le réglage de la dynamique avant même d'entraîner l'AE."""
+    regler(chemin, "dynamique", batch_size=0)
+    with pytest.raises(ValueError, match="dynamique.batch_size"):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()

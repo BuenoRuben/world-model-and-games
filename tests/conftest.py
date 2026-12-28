@@ -43,13 +43,13 @@ def config_ae(chemin_config):
 dataset = "mon_dataset"
 graine = 42
 device = "cpu"
+loss = "binary_cross_entropy"
 
 [autoencodeur]
 architecture = "conv"
 encodage = "separe"
 dimension_latente = 16
 optimizer = "adam"
-loss = "binary_cross_entropy"
 learning_rate = 0.01
 batch_size = 3
 epochs = 2
@@ -68,6 +68,19 @@ stride = [2]
 padding = [0]
 activation = ["sigmoid"]
 """)
+    texte = chemin_config.read_text(encoding="utf-8")
+    texte = texte.replace("[dynamique]\n", """[dynamique]
+architecture = "mlp"
+optimizer = "adam"
+learning_rate = 0.01
+batch_size = 3
+epochs = 1
+""")
+    chemin_config.write_text(texte + """
+[dynamique.mlp]
+dimensions_cachees = [4]
+activation = ["relu"]
+""", encoding="utf-8")
     return config.charger_config(chemin_config)
 
 
@@ -88,10 +101,13 @@ def experience_ae(config_ae, chemin_config, tmp_path):
             images[1, 0, graine] = 1
             match = Enregistrement("demo", {}, graine, [[]], images)
             fichier = match.sauvegarder(tmp_path / "data/collecte")
+            (dossier / "commandes").mkdir(exist_ok=True)
+            np.savez_compressed(dossier / "commandes" / fichier.name,
+                                commandes=np.zeros((1, 1), dtype=np.bool_))
             episode = dict(fichier=fichier.name, graine=graine, transitions=1)
             partitions[nom].append(episode)
         meta = dict(version=2, collecte="../../../collecte", jeu="demo",
-                    longueur_historique=4, touches=[], forme_image=[1, 8, 8],
+                    longueur_historique=4, touches=["z"], forme_image=[1, 8, 8],
                     pixel_min=0, pixel_max=1, partitions=partitions)
         (dossier / "partitions.json").write_text(json.dumps(meta), encoding="utf-8")
         return chemin_config

@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from models.autoencoders import AutoencodeurConvolutif
-from utils.entrainer_autoencodeur import choisir_device, entrainer_autoencodeur
+from utils.device import choisir_device
 
 
 @pytest.fixture(autouse=True)
@@ -43,6 +43,13 @@ def donnees():
     return Images(torch.eye(8).unsqueeze(1).expand(8, 8, 8))
 
 
+def entrainer_ae(modele, entrainement, validation, config):
+    """Lancer la boucle commune avec les sections de la configuration de test."""
+    return modele.entrainer(
+        entrainement, validation, config["autoencodeur"], config["entrainement"]
+    )
+
+
 def creer_modele(config):
     """Initialiser l'AE de référence pour une image monochrome de 8 × 8."""
     return AutoencodeurConvolutif((1, 8, 8), config["autoencodeur"])
@@ -70,10 +77,11 @@ def test_cuda_indisponible():
 @pytest.mark.parametrize("loss", ["binary_cross_entropy", "mse"])
 def test_mise_a_jour(config_ae, donnees, optimizer, loss):
     """Chaque combinaison doit modifier les poids des deux blocs."""
-    config_ae["autoencodeur"].update(optimizer=optimizer, loss=loss, epochs=1)
+    config_ae["autoencodeur"].update(optimizer=optimizer, epochs=1)
+    config_ae["entrainement"]["loss"] = loss
     modele = creer_modele(config_ae)
     avant = {nom: p.detach().clone() for nom, p in modele.named_parameters()}
-    _, bilan = entrainer_autoencodeur(modele, donnees, donnees, config_ae)
+    _, bilan = entrainer_ae(modele, donnees, donnees, config_ae)
     assert torch.isfinite(torch.tensor(bilan["train_loss"]))
     modifies = {nom.split(".")[0] for nom, p in modele.named_parameters()
                 if not torch.equal(avant[nom], p)}
@@ -93,7 +101,7 @@ def test_rythme_des_mises_a_jour(config_ae, donnees):
         return original(optimizer, *args, **kwargs)
 
     with patch.object(torch.optim.Adam, "step", compter):
-        parcours = entrainer_autoencodeur(modele, donnees, donnees, config_ae)
+        parcours = entrainer_ae(modele, donnees, donnees, config_ae)
         for epoch, bilan in zip(range(4), parcours, strict=True):
             assert bilan["epoch"] == epoch
             assert len(mises_a_jour) == 3 * epoch
@@ -105,12 +113,12 @@ def test_rythme_des_mises_a_jour(config_ae, donnees):
 
 def test_loss_non_finie(config_ae, donnees):
     """Détecter NaN pendant l'entraînement avant la première mise à jour."""
-    config_ae["autoencodeur"]["loss"] = "mse"
+    config_ae["entrainement"]["loss"] = "mse"
     modele = creer_modele(config_ae)
     invalides = Images(torch.full((8, 8), float("nan")))
     with patch.object(torch.optim.Adam, "step") as mise_a_jour:
         with pytest.raises(FloatingPointError, match="Loss non finie"):
-            list(entrainer_autoencodeur(modele, invalides, donnees, config_ae))
+            list(entrainer_ae(modele, invalides, donnees, config_ae))
         mise_a_jour.assert_not_called()
 
 
@@ -120,7 +128,7 @@ def test_reproductibilite(config_ae, donnees):
         """Réinitialiser les poids et le mélange à chaque lancement."""
         torch.random.default_generator.manual_seed(config_ae["entrainement"]["graine"])
         modele = creer_modele(config_ae)
-        bilans = list(entrainer_autoencodeur(modele, donnees, donnees, config_ae))
+        bilans = list(entrainer_ae(modele, donnees, donnees, config_ae))
         for bilan in bilans:
             del bilan["secondes"]
         return modele.state_dict(), bilans
@@ -141,7 +149,7 @@ def test_memorisation(config_ae, motif):
     exemple = Images(image)
     config_ae["autoencodeur"].update(batch_size=1, epochs=100)
     modele = creer_modele(config_ae)
-    for _ in entrainer_autoencodeur(modele, exemple, exemple, config_ae):
+    for _ in entrainer_ae(modele, exemple, exemple, config_ae):
         pass
     with torch.no_grad():
         prediction = modele(exemple.images)

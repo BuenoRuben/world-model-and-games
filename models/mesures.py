@@ -1,4 +1,4 @@
-"""Mesurer la reconstruction des historiques indépendamment de l'architecture."""
+"""Cumuler les erreurs de prédiction communes à tous les modèles."""
 
 import math
 
@@ -6,11 +6,8 @@ import torch
 from torch import Tensor
 from torch.nn import functional as F
 
-from models.autoencoders import Auto_Encoder
-from utils.dataset import DatasetEpisodes
 
-
-class _Mesures:
+class Mesures:
     """Cumuler les erreurs avant division par le nombre total de valeurs."""
 
     def __init__(self, device: torch.device):
@@ -21,7 +18,7 @@ class _Mesures:
     def ajouter(self, prediction: Tensor, cible: Tensor) -> None:
         """Calculer une MAE par canal et signaler la BCE hors domaine."""
         if prediction.shape != cible.shape:
-            raise ValueError("Formes incompatibles entre reconstruction et historique")
+            raise ValueError("Formes incompatibles entre prédiction et cible")
         erreur = prediction - cible
         # BCELoss refuse les valeurs hors [0, 1]. Un seul pixel invalide
         # rend la BCE indisponible pour toute la partition, sans altérer MAE et MSE.
@@ -39,35 +36,12 @@ class _Mesures:
             raise ValueError("Impossible d'évaluer une partition vide")
         bce, mse, mae = (self.sommes / self.nombre).tolist()
         if not math.isfinite(mse) or not math.isfinite(mae):
-            raise FloatingPointError("Reconstruction non finie")
+            raise FloatingPointError("Prédiction non finie")
         return {"bce": None if math.isnan(bce) else bce, "mse": mse, "mae": mae}
 
 
 def mesurer_reconstruction(prediction: Tensor, cible: Tensor) -> dict:
     """Mesurer une image ou une fenêtre avec les conventions de la validation."""
-    mesures = _Mesures(prediction.device)
+    mesures = Mesures(prediction.device)
     mesures.ajouter(prediction, cible)
     return mesures.moyennes()
-
-
-@torch.inference_mode()
-def evaluer_autoencodeur(
-    modele: Auto_Encoder, dataset: DatasetEpisodes, batch_size: int,
-    *, references: bool = False,
-) -> dict[str, dict[str, float | None]]:
-    """Comparer le modèle, l'écran noir et la copie sur les mêmes historiques."""
-    device = next(modele.parameters()).device
-    noms = ("modele", "noir", "copie") if references else ("modele",)
-    mesures = {nom: _Mesures(device) for nom in noms}
-    entrainement = modele.training
-    modele.eval()
-    try:
-        for batch in dataset.batchs_historiques(batch_size):
-            cible = batch.to(device)
-            mesures["modele"].ajouter(modele(cible), cible)
-            if references:
-                mesures["noir"].ajouter(torch.zeros_like(cible), cible)
-                mesures["copie"].ajouter(cible, cible)
-    finally:
-        modele.train(entrainement)
-    return {nom: mesure.moyennes() for nom, mesure in mesures.items()}

@@ -139,20 +139,24 @@ class DatasetEpisodes(Dataset):
             raise ValueError(f"Dimensions ou types inattendus : {chemin}")
         return images
 
-    def _charger_episode(self, episode: int) -> None:
-        """Remplacer le seul épisode en mémoire et vérifier ses dimensions."""
-        if self.episode_en_cache == episode:
-            return
+    def _lire_commandes(self, episode: int) -> np.ndarray:
+        """Lire les commandes d'un match et vérifier leurs dimensions."""
         ligne = self.episodes[episode]
-        self.episode_en_cache = self.images = self.commandes = None
-        images = self._lire_images(episode)
         with np.load(self.dossier / self.dossier_commandes / ligne["fichier"],
                      allow_pickle=False) as archive:
             commandes = archive[self.cle_commandes]
         if (commandes.shape != (ligne["transitions"], len(self.vocabulaire))
                 or commandes.dtype != np.bool_):
             raise ValueError(f"Dimensions ou types inattendus : {ligne['fichier']}")
-        self.images, self.commandes = images, commandes
+        return commandes
+
+    def _charger_episode(self, episode: int) -> None:
+        """Remplacer le seul épisode en mémoire."""
+        if self.episode_en_cache == episode:
+            return
+        self.episode_en_cache = self.images = self.commandes = None
+        images = self._lire_images(episode)
+        self.images, self.commandes = images, self._lire_commandes(episode)
         self.episode_en_cache = episode
 
     def _normaliser(self, images: np.ndarray) -> torch.Tensor:
@@ -176,6 +180,19 @@ class DatasetEpisodes(Dataset):
     def batchs_historiques(
         self, batch_size: int, rng: np.random.Generator | None = None,
     ) -> Iterator[torch.Tensor]:
+        """Fournir les historiques seuls, sans lire les commandes."""
+        for historique, in self._parcourir(batch_size, rng, transitions=False):
+            yield historique
+
+    def batchs_transitions(
+        self, batch_size: int, rng: np.random.Generator | None = None,
+    ) -> Iterator[tuple[torch.Tensor, ...]]:
+        """Fournir les historiques, commandes courantes et images suivantes."""
+        yield from self._parcourir(batch_size, rng, transitions=True)
+
+    def _parcourir(
+        self, batch_size: int, rng: np.random.Generator | None, *, transitions: bool,
+    ) -> Iterator[tuple[torch.Tensor, ...]]:
         """Mélanger épisodes puis transitions si un générateur est fourni."""
         if type(batch_size) is not int or batch_size < 1:
             raise ValueError("batch_size doit être un entier positif")
@@ -184,27 +201,45 @@ class DatasetEpisodes(Dataset):
             rng.shuffle(episodes)
         # Seul le batch incomplet passe d'un épisode au suivant. Les indices
         # d'un historique sont toujours calculés dans son épisode d'origine.
-        batch = np.empty((batch_size, self.longueur_historique, *self.forme_image),
-                         dtype=np.uint8)
+        historiques = np.empty(
+            (batch_size, self.longueur_historique, *self.forme_image), dtype=np.uint8
+        )
+        if transitions:
+            commandes = np.empty((batch_size, len(self.vocabulaire)), dtype=np.bool_)
+            cibles = np.empty((batch_size, *self.forme_image), dtype=np.uint8)
+
+        def lot(taille: int) -> tuple[torch.Tensor, ...]:
+            """Convertir les exemples remplis pour le modèle."""
+            historique = self._normaliser(historiques[:taille])
+            if not transitions:
+                return (historique,)
+            # Copier les commandes, le tampon étant réutilisé au batch suivant.
+            commande = torch.from_numpy(commandes[:taille].astype(np.float32))
+            return historique, commande, self._normaliser(cibles[:taille])
+
         remplis = 0
         for episode in episodes:
             images = self._lire_images(episode)
+            touches = self._lire_commandes(episode) if transitions else None
             pas = np.arange(len(images) - 1)
             if rng is not None:
                 rng.shuffle(pas)
             debut = 0
             while debut < len(pas):
                 taille = min(batch_size - remplis, len(pas) - debut)
-                indices = self._indices(pas[debut:debut + taille])
-                batch[remplis:remplis + taille] = images[indices]
+                choisis = pas[debut:debut + taille]
+                historiques[remplis:remplis + taille] = images[self._indices(choisis)]
+                if transitions:
+                    commandes[remplis:remplis + taille] = touches[choisis]
+                    cibles[remplis:remplis + taille] = images[choisis + 1]
                 remplis += taille
                 debut += taille
                 if remplis == batch_size:
-                    yield self._normaliser(batch)
+                    yield lot(remplis)
                     remplis = 0
             del images
         if remplis:
-            yield self._normaliser(batch[:remplis])
+            yield lot(remplis)
 
     def __getitem__(self, indice: int) -> tuple[torch.Tensor, ...]:
         """Produire F[t-H+1:t+1], A[t] et F[t+1] dans le même épisode."""
