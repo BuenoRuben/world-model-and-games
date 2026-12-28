@@ -1,5 +1,8 @@
 """Prédiction d'une image à partir d'un historique et de la commande courante."""
 
+from collections.abc import Callable, Iterator
+
+import torch
 from torch import Tensor
 
 from .autoencoders import Auto_Encoder, AutoencodeurConvolutif
@@ -48,6 +51,45 @@ class WorldModel(Modele):
                 if composant.fige:
                     composant.eval()
         return self
+
+    def entrainer(
+        self, entrainement, validation, config: dict,
+        progression: Callable[[int], None] | None = None,
+    ) -> Iterator[tuple[str, dict]]:
+        """Entraîner chaque composant non figé, l'AE puis la dynamique.
+
+        Chaque bilan est accompagné du nom du composant, pour que l'appelant
+        sauvegarde ses poids au moment où ils sont les meilleurs.
+        """
+        communs = config["entrainement"]
+        if not self.autoencodeur.fige:
+            for bilan in self.autoencodeur.entrainer(
+                entrainement, validation, config["autoencodeur"], communs, progression
+            ):
+                yield "autoencodeur", bilan
+            self.autoencodeur.fige = True
+        if not self.dynamique.fige:
+            # L'AE figé est traversé par le gradient, seule la dynamique change.
+            for bilan in super().entrainer(
+                entrainement, validation, config["dynamique"], communs, progression
+            ):
+                yield "dynamique", bilan
+
+    def _batchs(self, dataset, batch_size, rng=None):
+        """Lire les transitions complètes."""
+        return dataset.batchs_transitions(batch_size, rng)
+
+    def _comparaisons(self, batch, references):
+        """Comparer la prédiction à la nouvelle image réelle et à deux repères."""
+        historique, commandes, cible = batch
+        comparaisons = {"modele": (self(historique, commandes), cible)}
+        if references:
+            comparaisons["copie"] = (historique[:, -1], cible)
+            # La fenêtre décalée d'un pas convient aux deux modes d'encodage.
+            fenetre = torch.cat((historique[:, 1:], cible[:, None]), dim=1)
+            reconstruction = self.autoencodeur(fenetre)[:, -1]
+            comparaisons["autoencodeur"] = (reconstruction, cible)
+        return comparaisons
 
     def forward(self, historique: Tensor, commandes: Tensor) -> Tensor:
         """Décoder la nouvelle image sans arrondi et sans couper le gradient."""
