@@ -12,6 +12,14 @@ from utils.config import CONFIG_DEFAUT
 from utils.dataset import DatasetEpisodes, encoder_commandes
 
 
+def arrondir_pixels(sortie: Tensor, pixel_min: int, pixel_max: int) -> Tensor:
+    """Ramener une sortie du modèle aux niveaux de pixels du jeu, en uint8."""
+    # Arrondir au niveau de pixel le plus proche, 0,5 devenant 1 en binaire.
+    # torch.round arrondirait 0,5 à 0.
+    pixels = (sortie.clamp(0, 1) * (pixel_max - pixel_min) + 0.5).floor() + pixel_min
+    return pixels.to(torch.uint8)
+
+
 class Simulation:
     """S'utiliser comme un jeu, chaque image prédite servant à prédire la suivante.
 
@@ -64,10 +72,7 @@ class Simulation:
         historique = (self.historique.to(device).float() - self.pixel_min) / etendue
         commande = torch.from_numpy(encoder_commandes([touches], self.vocabulaire))
         sortie = self.modele(historique[None], commande.float().to(device))[0]
-        # Arrondir au niveau de pixel le plus proche, 0,5 devenant 1 en binaire.
-        # torch.round arrondirait 0,5 à 0.
-        pixels = (sortie.clamp(0, 1) * etendue + 0.5).floor() + self.pixel_min
-        image = pixels.to(torch.uint8).cpu()
+        image = arrondir_pixels(sortie, self.pixel_min, self.pixel_max).cpu()
         self.historique = torch.cat((self.historique[1:], image[None]))
         return image.clone()
 
