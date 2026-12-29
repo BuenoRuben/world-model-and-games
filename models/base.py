@@ -8,11 +8,11 @@ import numpy as np
 import torch
 from torch import Tensor, nn
 
+from utils.optimisation import creer_optimiseur, creer_scheduler
+
 from .mesures import Mesures
 
 CRITERES = {"binary_cross_entropy": nn.BCELoss, "mse": nn.MSELoss}
-OPTIMISEURS = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW,
-               "sgd": torch.optim.SGD}
 
 # Reçoit le modèle et la partition de validation. Plus grand = meilleur.
 Metrique = Callable[["Modele", object], float]
@@ -177,7 +177,8 @@ class Modele(nn.Module):
         la plus petite loss de validation décide.
         """
         critere = CRITERES[communs["loss"]]()
-        optimizer = OPTIMISEURS[reglages["optimizer"]](self._groupes(reglages))
+        optimizer = creer_optimiseur(reglages, self._groupes(reglages))
+        scheduler = creer_scheduler(reglages, optimizer)
         rng = np.random.default_rng(communs["graine"])
         self._preparer_bruit(communs)
         cle_loss = "bce" if communs["loss"] == "binary_cross_entropy" else "mse"
@@ -187,12 +188,15 @@ class Modele(nn.Module):
         meilleurs_poids = None
         for epoch in range(reglages["epochs"] + 1):
             debut = perf_counter()
-            loss = None
+            loss = taux = None
             if epoch:
+                taux = optimizer.param_groups[0]["lr"]
                 loss = self._entrainer_epoque(
                     entrainement, reglages["batch_size"], optimizer, critere, rng,
                     progression,
                 )
+                if scheduler is not None:
+                    scheduler.step()
             mesures = self.evaluer(
                 validation, reglages["batch_size"], references=epoch == 0
             )
@@ -214,6 +218,7 @@ class Modele(nn.Module):
                 "meilleure_epoque": meilleure_epoque,
                 "meilleure_validation": meilleure_validation,
                 "score": score,
+                "learning_rate": taux,
                 "epoch": epoch,
                 "train_loss": loss,
                 "secondes": perf_counter() - debut,

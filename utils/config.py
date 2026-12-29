@@ -5,6 +5,7 @@ import tomllib
 from pathlib import Path
 
 from utils.formats import config_ancienne
+from utils.optimisation import verifier_optimisation
 
 CONFIG_DEFAUT = Path(__file__).resolve().parents[1] / "pipeline.toml"
 ENVIRONNEMENTS = CONFIG_DEFAUT.parent / "environments"
@@ -94,14 +95,16 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
                   and config.get("dynamique", {}).get("mode") == "creation")
         if modele.get("mode", "creation") != "creation" and not adapte:
             continue
-        if modele.get("optimizer") not in ("adam", "adamw", "sgd"):
-            raise ValueError(f"{section}.optimizer doit être adam, adamw ou sgd")
         for cle in ("batch_size", "epochs", "patience"):
             if type(modele.get(cle)) is not int or modele[cle] < 1:
                 raise ValueError(f"{section}.{cle} doit être un entier positif")
         taux = modele.get("learning_rate")
         if type(taux) not in (int, float) or not math.isfinite(taux) or taux <= 0:
             raise ValueError(f"{section}.learning_rate doit être fini et positif")
+        try:
+            verifier_optimisation(modele)
+        except (KeyError, ValueError) as erreur:
+            raise ValueError(f"{section}.optimizer : {erreur}") from erreur
         limite = modele.get("pas_simulation", 200)
         if type(limite) is not int or limite < 1:
             raise ValueError(f"{section}.pas_simulation doit être un entier positif")

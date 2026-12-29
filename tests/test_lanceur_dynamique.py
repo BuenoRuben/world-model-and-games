@@ -22,7 +22,11 @@ def regler(chemin, section, **valeurs):
     for cle, valeur in valeurs.items():
         corps = re.sub(rf"(?m)^{cle} = .*\n?", "", corps)
         if valeur is not None:
-            corps = f"{cle} = {json.dumps(valeur)}\n{corps}"
+            texte = json.dumps(valeur)
+            if isinstance(valeur, dict):
+                # Une table TOML en ligne : { cle = valeur }.
+                texte = f"{{ {', '.join(f'{c} = {v}' for c, v in valeur.items())} }}"
+            corps = f"{cle} = {texte}\n{corps}"
     chemin.write_text(avant + titre + corps + crochet + suite, encoding="utf-8")
 
 
@@ -240,3 +244,20 @@ def test_metrique_du_toml_au_resultat(chemin, tmp_path, monkeypatch):
     _, meta = charger_world_model("demo", "dyn", racine=chemin.parent / "runs")
     assert meta["metrique_early_stopping"] == "ma_metrique.noter"
     assert meta["meilleure_validation"] == 42
+
+
+@pytest.mark.parametrize("cle, valeur, erreur", [
+    ("optimizer_params", {"inconnu": 1}, "inconnu"),
+    ("optimizer_params", {"lr": 1}, "learning_rate au lieu de lr"),
+    ("optimizer_params", {"weight_decay": -1}, "weight_decay"),
+    ("optimizer", "torch.optim.Absent", "torch.optim.Absent"),
+    ("lr_scheduler", "torch.optim.lr_scheduler.Absent", "lr_scheduler.Absent"),
+    ("lr_scheduler", "torch.optim.lr_scheduler.CosineAnnealingLR", "T_max"),
+    ("lr_scheduler", "torch.optim.lr_scheduler.ReduceLROnPlateau", "pris en charge"),
+], ids=["parametre", "lr", "negatif", "optimiseur", "scheduler", "T_max", "plateau"])
+def test_optimisation_refusee(chemin, cle, valeur, erreur):
+    """18. Nommer le réglage fautif de la dynamique avant de créer un dossier."""
+    regler(chemin, "dynamique", **{cle: valeur})
+    with pytest.raises(ValueError, match=f"dynamique.*{re.escape(erreur)}"):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()

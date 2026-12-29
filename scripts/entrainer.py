@@ -125,11 +125,12 @@ def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
         csv_sortie = csv.writer(fichier)
         if bilan["epoch"] == 0:
             csv_sortie.writerow(["epoch", "train_loss", "val_bce", "val_mse",
-                                 "val_mae", "secondes",
+                                 "val_mae", "secondes", "learning_rate",
                                  *([] if bilan["score"] is None else ["score"])])
         mesures = bilan["modele"]
         csv_sortie.writerow([bilan["epoch"], bilan["train_loss"], mesures["bce"],
                              mesures["mse"], mesures["mae"], bilan["secondes"],
+                             bilan["learning_rate"],
                              *([] if bilan["score"] is None else [bilan["score"]])])
 
 
