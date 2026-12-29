@@ -4,7 +4,7 @@ from math import prod
 
 from torch import Tensor, nn
 
-from ..activations import creer_activation
+from ..activations import couches_dropout, creer_activation, lire_dropout
 from .base import Auto_Encoder
 
 
@@ -21,6 +21,10 @@ def _bloc(
     nombre = len(listes[0])
     if any(len(liste) != nombre for liste in listes):
         raise ValueError(f"{nom} attend des listes de même longueur")
+    dropout = lire_dropout(config, nombre, f"autoencodeur.{nom}")
+    if inverse and nombre and dropout[-1]:
+        raise ValueError("La dernière valeur de autoencodeur.decodeur.dropout doit "
+                         "être 0 : cette couche produit l'image")
 
     couches = []
     entree, hauteur, largeur = forme
@@ -44,6 +48,8 @@ def _bloc(
             raise ValueError(f"{contexte} : dimensions spatiales impossibles")
         couches.append(convolution(entree, canaux, k, stride, padding))
         couches.append(creer_activation(activation, contexte))
+        # Des pixels voisins se ressemblent : couper des canaux entiers.
+        couches.extend(couches_dropout(dropout[i - 1], nn.Dropout2d))
         entree = canaux
     return nn.Sequential(*couches), (entree, hauteur, largeur)
 

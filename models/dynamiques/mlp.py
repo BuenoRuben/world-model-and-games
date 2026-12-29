@@ -3,7 +3,7 @@
 import torch
 from torch import Tensor, nn
 
-from ..activations import creer_activation
+from ..activations import couches_dropout, creer_activation, lire_dropout
 from .base import Dynamique
 
 
@@ -30,16 +30,20 @@ class MLP(Dynamique):
         if len(dimensions) != len(activations):
             raise ValueError("dynamique.mlp attend deux listes de même longueur")
 
+        dropout = lire_dropout(mlp, len(dimensions), "dynamique.mlp")
         self.forme_latents = (dimension_latente,)
         if encodage == "separe":
             self.forme_latents = (longueur_historique, dimension_latente)
         entree = nombre_commandes + torch.Size(self.forme_latents).numel()
         couches = []
-        for i, (taille, nom) in enumerate(zip(dimensions, activations), 1):
+        for i, (taille, nom, p) in enumerate(
+            zip(dimensions, activations, dropout), 1
+        ):
             contexte = f"dynamique.mlp, couche {i}"
             if type(taille) is not int or taille < 1:
                 raise ValueError(f"{contexte} : entier positif attendu")
             couches.extend([nn.Linear(entree, taille), creer_activation(nom, contexte)])
+            couches.extend(couches_dropout(p, nn.Dropout))
             entree = taille
         couches.append(nn.Linear(entree, dimension_latente))
         couches.append(creer_activation(
