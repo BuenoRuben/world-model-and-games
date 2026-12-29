@@ -70,8 +70,9 @@ epochs = 60
 # Une valeur par couche. Six listes vides par bloc retirent les convolutions.
 [autoencodeur.encodeur]
 # Attention, relu interdit les valeurs négatives et sigmoid limite le latent à [0, 1].
-# Garder identity pour laisser les coordonnées du latent libres.
-activation_linear = "identity"
+# tanh borne le latent entre -1 et 1, identity le laisse libre. Choisir la même
+# activation pour dynamique.mlp.activation_sortie.
+activation_linear = "tanh"
 canaux = [64, 128]
 kernel_size = [4, 4]
 stride = [2, 2]
@@ -114,9 +115,9 @@ dimensions_cachees = [256, 256]
 activation = ["relu", "relu"]
 # Probabilité de couper chaque neurone, une valeur par couche cachée.
 dropout = [0, 0]
-# Garder identity : une activation bornée peut rendre certains latents impossibles
-# à prédire. Par exemple, relu exclut toutes les coordonnées négatives.
-activation_sortie = "identity"
+# La même que autoencodeur.encodeur.activation_linear, sinon certains latents peuvent
+# être impossibles à prédire. Par exemple, relu exclut les coordonnées négatives.
+activation_sortie = "tanh"
 
 [dynamique.transformer]
 dimension_embedding = 128
