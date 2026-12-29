@@ -126,7 +126,9 @@ class WorldModel(Modele):
         propres = self.autoencodeur.encoder(historique)
         latents = self._bruiter(propres)
         prochain = self.dynamique(latents, commandes)
-        prediction = critere(self._decoder_prochain(prochain, propres), cible)
+        prediction = critere(
+            self._decoder_prochain(prochain, propres)[:, -1], cible
+        )
         suivies = {"train_loss": prediction}
         loss = losses.lambda_prediction * prediction
         if losses.lambda_reconstruction and not self.autoencodeur.fige:
@@ -182,25 +184,28 @@ class WorldModel(Modele):
         forme = (self.dynamique.longueur_historique, *self.autoencodeur.forme_image)
         if historique.shape[1:] != forme:
             raise ValueError(f"Historique attendu par exemple : {forme}")
-        return self.predire(self.autoencodeur.encoder(historique), commandes)[1]
+        _, images = self.predire(self.autoencodeur.encoder(historique), commandes)
+        return images[:, -1]
 
     def predire(self, latents: Tensor, commandes: Tensor) -> tuple[Tensor, Tensor]:
-        """Renvoyer les latents d'où partir au pas suivant et la nouvelle image.
+        """Renvoyer les latents d'où partir au pas suivant et les images décodées.
 
-        En conjoint, le latent prédit décrit déjà la fenêtre décalée. En séparé,
-        il remplace celui de la plus ancienne image.
+        La nouvelle image est la dernière. En conjoint, le latent prédit décrit
+        déjà la fenêtre décalée, décodée en entier. En séparé, il remplace celui
+        de la plus ancienne image et ne donne qu'une image.
         """
         prochain = self.dynamique(self._bruiter(latents), commandes)
-        image = self._decoder_prochain(prochain, latents)
+        images = self._decoder_prochain(prochain, latents)
         if self.dynamique.encodage == "separe":
             prochain = torch.cat((latents[:, 1:], prochain[:, None]), dim=1)
-        return prochain, image
+        return prochain, images
 
     def _decoder_prochain(self, prochain: Tensor, propres: Tensor) -> Tensor:
-        """Bruiter le latent prédit en entraînement, puis décoder la nouvelle image.
+        """Bruiter le latent prédit en entraînement, puis décoder ses images.
 
-        Le bruit garde l'échelle des latents encodés `propres`, car le latent
-        prédit appartient au même espace.
+        Le résultat garde un axe des images : toute la fenêtre en conjoint, une
+        seule en séparé. Le bruit garde l'échelle des latents encodés `propres`,
+        car le latent prédit appartient au même espace.
         """
         images = self.autoencodeur.decoder(self._bruiter(prochain, propres))
-        return images[:, -1] if self.dynamique.encodage == "conjoint" else images
+        return images if self.dynamique.encodage == "conjoint" else images[:, None]

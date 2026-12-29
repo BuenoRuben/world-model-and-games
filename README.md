@@ -113,7 +113,11 @@ L'amorce répète l'image de départ pour remplir l'historique : aucun mouvement
 | L > 0 | L pas partent du latent prédit, puis une image est réencodée |
 | -1 | Seule l'image de départ est encodée. Les erreurs du latent s'accumulent |
 
-Le réglage sert à `scripts.simuler`, à la [carte du latent](#voir-un-latent-de-2-dimensions) et à la [métrique d'early stopping](utils/custom/README.md). `--pas-latents` le remplace dans les deux commandes, et `simuler_episode` l'accepte en argument. Il fonctionne avec tout modèle déjà entraîné. Mais un modèle entraîné sur un seul pas supporte mal d'enchaîner ses latents : sur le carré en 10 × 10, un seul pas dans le latent suffit à faire passer un modèle de 99,9 à 64 % d'images exactes. Toutes les images restent décodées pour être affichées, donc le gain de vitesse est limité.
+Le réglage sert à `scripts.simuler`, à la [carte du latent](#voir-un-latent-de-2-dimensions) et à la [métrique d'early stopping](utils/custom/README.md). `--pas-latents` le remplace dans les deux commandes, et `simuler_episode` l'accepte en argument.
+
+**Quelles images réencoder ?** Avec plusieurs images d'historique et un encodage conjoint, chaque latent redonne toute la fenêtre, y compris les images anciennes. Par défaut, `simulation.fenetre_decodee = false` garde la nouvelle image prédite à chacun des derniers pas. Avec `true` (`--fenetre-decodee`), on réencode la fenêtre entière redonnée par le dernier latent. Les images anciennes ne sont justes que si le modèle a appris à les reconstruire, avec `losses.reconstruction`. Ce choix ne change rien avec une seule image d'historique ou en encodage séparé.
+
+`pas_latents` fonctionne avec tout modèle déjà entraîné. Mais un modèle entraîné sur un seul pas supporte mal d'enchaîner ses latents : sur le carré en 10 × 10, un seul pas dans le latent suffit à faire passer un modèle de 99,9 à 64 % d'images exactes. Toutes les images restent décodées pour être affichées, donc le gain de vitesse est limité.
 
 ### Jouer dans la simulation
 

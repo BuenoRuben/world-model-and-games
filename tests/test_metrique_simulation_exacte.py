@@ -28,7 +28,8 @@ class Avance(nn.Module):
         if self.bloquee is not None:
             reste = image[..., self.bloquee].flatten(1).any(1)
             suivante[reste] = image[reste]
-        return torch.cat((historique[:, 1:], suivante[:, None]), dim=1), suivante
+        suivante = suivante[:, None]
+        return torch.cat((historique[:, 1:], suivante), dim=1), suivante
 
 
 def dataset(*longueurs):

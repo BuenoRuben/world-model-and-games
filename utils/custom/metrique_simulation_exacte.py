@@ -12,7 +12,7 @@ def simulation_exacte(modele, dataset, reglages: dict) -> float:
     Chaque partie part de sa première image et reprend ses touches. Le modèle ne
     revoit ensuite que ses propres prédictions, comme en simulation. Un seul pixel
     faux rend l'image fausse. `pas_simulation` (200 par défaut) limite chaque partie
-    et `pas_latents` (0 par défaut) choisit quand repasser par une image.
+    `pas_latents` et `fenetre_decodee` se règlent comme pour la simulation.
     """
     limite = reglages.get("pas_simulation", 200)
     device = next(modele.parameters()).device
@@ -34,6 +34,7 @@ def simulation_exacte(modele, dataset, reglages: dict) -> float:
         modele,
         images[0].unsqueeze(1).repeat_interleave(dataset.longueur_historique, dim=1),
         dataset.pixel_min, dataset.pixel_max, reglages.get("pas_latents", 0),
+        reglages.get("fenetre_decodee", False),
     )
     justes = torch.zeros((), dtype=torch.long, device=device)
     for pas in range(longueurs[0]):

@@ -26,16 +26,21 @@ class Deroulement:
     `pas_latents` fixe combien de pas partent du latent prédit avant de repasser
     par les images prédites, arrondies puis réencodées. 0 : à chaque pas.
     -1 : jamais après le départ.
+
+    En encodage conjoint, le décodeur redonne toute la fenêtre. Par défaut, on ne
+    garde que sa dernière image, à la suite des images déjà prédites. Avec
+    `fenetre_decodee`, on réencode la fenêtre redonnée par le dernier latent.
     """
 
     def __init__(self, modele: WorldModel, historique: Tensor, pixel_min: int,
-                 pixel_max: int, pas_latents: int = 0):
+                 pixel_max: int, pas_latents: int = 0, fenetre_decodee: bool = False):
         """Partir d'historiques uint8 (parties, images, canaux, hauteur, largeur)."""
         self.modele = modele
         self.historique = historique
         self.pixel_min = pixel_min
         self.pixel_max = pixel_max
         self.pas_latents = verifier_pas_latents(pas_latents)
+        self.fenetre_decodee = fenetre_decodee
         self._latents = None
         self._enchaines = 0
 
@@ -58,24 +63,28 @@ class Deroulement:
         """Prédire l'image suivante de chaque partie, arrondie aux pixels du jeu."""
         latents, sortie = self.modele.predire(self.latents, commandes)
         images = arrondir_pixels(sortie, self.pixel_min, self.pixel_max)
-        self.historique = torch.cat((self.historique[:, 1:], images[:, None]), dim=1)
+        if self.fenetre_decodee and images.shape == self.historique.shape:
+            self.historique = images
+        else:
+            self.historique = torch.cat((self.historique[:, 1:], images[:, -1:]), dim=1)
         if self._enchaines == self.pas_latents:
             self._latents, self._enchaines = None, 0
         else:
             self._latents, self._enchaines = latents, self._enchaines + 1
-        return images
+        return images[:, -1]
 
 
 class Simulation:
     """S'utiliser comme un jeu, chaque prédiction servant à la suivante.
 
-    `pas_latents` choisit quand repasser par une image, voir `Deroulement`. La
-    simulation ne prédit pas la fin du match. L'appelant décide quand arrêter
-    d'appeler `step`.
+    `pas_latents` et `fenetre_decodee` choisissent quand et avec quelles images
+    repasser par l'encodeur, voir `Deroulement`. La simulation ne prédit pas la fin
+    du match. L'appelant décide quand arrêter d'appeler `step`.
     """
 
     def __init__(self, modele: WorldModel, vocabulaire: list[str],
-                 pixel_min: int = 0, pixel_max: int = 1, pas_latents: int = 0):
+                 pixel_min: int = 0, pixel_max: int = 1, pas_latents: int = 0,
+                 fenetre_decodee: bool = False):
         """Recevoir les touches dans l'ordre appris et la plage de pixels du jeu."""
         if len(vocabulaire) != modele.dynamique.nombre_commandes:
             raise ValueError("Le vocabulaire ne correspond pas à la dynamique")
@@ -84,16 +93,17 @@ class Simulation:
         self.pixel_min = pixel_min
         self.pixel_max = pixel_max
         self.pas_latents = verifier_pas_latents(pas_latents)
+        self.fenetre_decodee = fenetre_decodee
         self._deroulement = None
 
     @classmethod
     def charger(cls, jeu: str, nom: str, device: str | torch.device = "cpu", *,
                 racine: Path = CONFIG_DEFAUT.parent / "results",
-                pas_latents: int = 0) -> "Simulation":
+                pas_latents: int = 0, fenetre_decodee: bool = False) -> "Simulation":
         """Recharger un world model avec les touches et les pixels de sa dynamique."""
         modele, meta = charger_world_model(jeu, nom, device, racine=racine)
         return cls(modele, meta["vocabulaire"], meta["pixel_min"], meta["pixel_max"],
-                   pas_latents)
+                   pas_latents, fenetre_decodee)
 
     @property
     def historique(self) -> Tensor | None:
@@ -121,7 +131,8 @@ class Simulation:
         device = next(self.modele.parameters()).device
         historique = image.to(device).repeat(1, longueur, 1, 1, 1)
         self._deroulement = Deroulement(
-            self.modele, historique, self.pixel_min, self.pixel_max, self.pas_latents
+            self.modele, historique, self.pixel_min, self.pixel_max, self.pas_latents,
+            self.fenetre_decodee,
         )
         return self.historique.clone()
 
@@ -141,6 +152,7 @@ class Simulation:
 def simuler_episode(
     jeu: str, modele: str, device: str | torch.device = "cpu", *,
     split: str = "test", episode: int = 0, pas_latents: int = 0,
+    fenetre_decodee: bool = False,
     donnees: Path = CONFIG_DEFAUT.parent / "data",
     racine: Path = CONFIG_DEFAUT.parent / "results",
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -153,7 +165,7 @@ def simuler_episode(
     reseaux, meta = charger_world_model(jeu, modele, device, racine=racine)
     simulation = Simulation(
         reseaux, meta["vocabulaire"], meta["pixel_min"], meta["pixel_max"],
-        pas_latents,
+        pas_latents, fenetre_decodee,
     )
     dataset = DatasetEpisodes(donnees / jeu / "datasets" / meta["dataset"], split)
     if not 0 <= episode < len(dataset.episodes):

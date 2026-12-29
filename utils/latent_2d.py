@@ -19,7 +19,9 @@ from models.chargement import charger_world_model
 from models.world_model import WorldModel
 from utils.affichage import rendre
 from utils.clavier import Clavier
-from utils.config import CONFIG_DEFAUT, charger_config
+from utils.config import (
+    CONFIG_DEFAUT, ajouter_options_simulation, charger_config, choisir_simulation,
+)
 from utils.dataset import DatasetEpisodes
 from utils.enregistrement import charger
 from utils.simulation import Simulation
@@ -90,7 +92,8 @@ class Carte:
 
 
 def visualiser(jeu: str, nom: str, *, episodes: int = 100,
-               racine: Path = CONFIG_DEFAUT.parent, pas_latents: int = 0) -> None:
+               racine: Path = CONFIG_DEFAUT.parent, pas_latents: int = 0,
+               fenetre_decodee: bool = False) -> None:
     """Afficher la simulation à gauche et le latent qu'elle utilise à droite."""
     modele, meta = charger_world_model(jeu, nom, racine=racine / "results")
     dimension = modele.dynamique.dimension_latente
@@ -107,7 +110,8 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
         match.reglages, match.graine
     ).rendre()
     simulation = Simulation(
-        modele, meta["vocabulaire"], meta["pixel_min"], meta["pixel_max"], pas_latents
+        modele, meta["vocabulaire"], meta["pixel_min"], meta["pixel_max"], pas_latents,
+        fenetre_decodee,
     )
     etendue = simulation.pixel_max - simulation.pixel_min
     _, hauteur, largeur = depart.shape
@@ -161,16 +165,14 @@ if __name__ == "__main__":
     analyseur.add_argument("--modele", required=True,
                            help="World model dont dimension_latente vaut 2")
     analyseur.add_argument("--jeu", help="Par défaut, celui de pipeline.toml")
-    analyseur.add_argument("--pas-latents", type=int,
-                           help="Remplacer simulation.pas_latents, -1 pour ne jamais "
-                                "repasser par une image")
+    ajouter_options_simulation(analyseur)
     arguments = analyseur.parse_args()
     config = charger_config()
-    pas_latents = arguments.pas_latents
-    if pas_latents is None:
-        pas_latents = config.get("simulation", {}).get("pas_latents", 0)
+    pas_latents, fenetre_decodee = choisir_simulation(
+        config, arguments.pas_latents, arguments.fenetre_decodee
+    )
     try:
         visualiser(arguments.jeu or config["experience"]["jeu"], arguments.modele,
-                   pas_latents=pas_latents)
+                   pas_latents=pas_latents, fenetre_decodee=fenetre_decodee)
     except ValueError as erreur:
         analyseur.error(str(erreur))

@@ -180,6 +180,11 @@ tetes = 4
 # Pas enchaînés dans le latent avant de repasser par une image arrondie et réencodée.
 # 0 : une image à chaque pas. -1 : jamais. Voir Schemas/pas_latents.svg.
 pas_latents = 0
+# Images à réencoder si le dataset en garde plusieurs en historique, en encodage conjoint.
+# false : la nouvelle image prédite à chacun des derniers pas. true : toute la fenêtre
+# redonnée par le dernier latent. Ses images anciennes ne sont justes que si le modèle a
+# appris à les reconstruire (losses.reconstruction).
+fenetre_decodee = false
 pas_simulation = 200  # longueur maximale des parties rejouées par la métrique
 
 [evaluation]
