@@ -88,3 +88,15 @@ Périmètre provisoire, à revoir avant de commencer.
 - [ ] 8.2 Importer ses parties via un adaptateur et une section dans pipeline.toml.
 - [ ] 8.3 Réentraîner les deux étapes sans dépendance aux règles de Pong.
 - [ ] 8.4 Documenter les modifications nécessaires et les limites observées.
+
+## 9. Simuler directement dans l'espace latent
+
+Périmètre provisoire, à revoir avant de commencer.
+
+Aujourd'hui, chaque image prédite est arrondie puis réencodée avant le pas suivant. Ici, on encode seulement l'image de départ. La dynamique reçoit ensuite ses propres latents, et le décodeur ne sert qu'à afficher.
+
+- [ ] 9.1 Ajouter ce mode à la simulation, sans changer le mode actuel.
+- [ ] 9.2 Préciser l'historique de latents en encodage séparé. En conjoint, un seul latent décrit déjà toute la fenêtre.
+- [ ] 9.3 Mesurer les images exactes dans les deux modes sur les mêmes parties. L'arrondi en pixels efface aujourd'hui les petites erreurs, qui s'accumuleraient dans le latent.
+- [ ] 9.4 Voir l'effet du poids de la loss de cohérence, qui demande au latent prédit d'être celui de la vraie image suivante.
+- [ ] 9.5 Comparer la vitesse des deux modes.

@@ -20,7 +20,7 @@ class Impose(Modele):
         """Remplacer l'apprentissage par un compteur visible dans les poids."""
         with torch.no_grad():
             self.epoque += 1
-        return 0.0
+        return {"train_loss": 0.0}
 
     def evaluer(self, dataset, batch_size, *, references=False):
         """Donner la BCE de l'époque courante. Le bilan initial n'est pas candidat."""

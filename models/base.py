@@ -8,11 +8,11 @@ import numpy as np
 import torch
 from torch import Tensor, nn
 
+from utils.losses import PIXELS
 from utils.optimisation import creer_optimiseur, creer_scheduler
 
 from .mesures import Mesures
 
-CRITERES = {"binary_cross_entropy": nn.BCELoss, "mse": nn.MSELoss}
 
 # Reçoit le modèle et la partition de validation. Plus grand = meilleur.
 Metrique = Callable[["Modele", object], float]
@@ -47,11 +47,11 @@ class Modele(nn.Module):
 
     def _perte(
         self, batch: tuple[Tensor, ...], critere: nn.Module,
-    ) -> tuple[Tensor, Tensor, int]:
-        """Renvoyer la loss à minimiser, celle à suivre et son nombre de pixels."""
+    ) -> tuple[Tensor, dict[str, Tensor], int]:
+        """Renvoyer la loss à minimiser, celles à suivre et le nombre de pixels."""
         prediction, cible = self._comparaisons(batch, False)["modele"]
         loss = critere(prediction, cible)
-        return loss, loss, cible.numel()
+        return loss, {"train_loss": loss}, cible.numel()
 
     def _preparer_bruit(self, communs: dict) -> None:
         """Réserver un générateur au bruit, initialisé par la graine d'entraînement.
@@ -145,24 +145,25 @@ class Modele(nn.Module):
         self, dataset, batch_size: int, optimizer: torch.optim.Optimizer,
         critere: nn.Module, rng: np.random.Generator,
         progression: Callable[[int], None] | None,
-    ) -> float:
-        """Mettre à jour les poids et pondérer la loss par les pixels traités."""
+    ) -> dict[str, float]:
+        """Mettre à jour les poids et pondérer les losses par les pixels traités."""
         self.train()
-        somme, nombre = 0.0, 0
+        sommes, nombre = {}, 0
         for numero, batch in enumerate(self._batchs(dataset, batch_size, rng), 1):
             optimizer.zero_grad(set_to_none=True)
-            loss, suivie, pixels = self._perte(self._vers_device(batch), critere)
+            loss, suivies, pixels = self._perte(self._vers_device(batch), critere)
             if not torch.isfinite(loss):
                 raise FloatingPointError(f"Loss non finie au batch {numero}")
             loss.backward()
             optimizer.step()
-            somme += suivie.detach().double() * pixels
+            for nom, valeur in suivies.items():
+                sommes[nom] = sommes.get(nom, 0) + valeur.detach().double() * pixels
             nombre += pixels
             if progression is not None:
                 progression(numero)
         if not nombre:
             raise ValueError("La partition d'entraînement est vide")
-        return somme.item() / nombre
+        return {nom: somme.item() / nombre for nom, somme in sommes.items()}
 
     def entrainer(
         self, entrainement, validation, reglages: dict, communs: dict,
@@ -176,7 +177,7 @@ class Modele(nn.Module):
         `metrique` les choisit et guide la patience. Sans elle, ou à score égal,
         la plus petite loss de validation décide.
         """
-        critere = CRITERES[communs["loss"]]()
+        critere = PIXELS[communs["loss"]]()
         optimizer = creer_optimiseur(reglages, self._groupes(reglages))
         scheduler = creer_scheduler(reglages, optimizer)
         rng = np.random.default_rng(communs["graine"])
@@ -188,10 +189,10 @@ class Modele(nn.Module):
         meilleurs_poids = None
         for epoch in range(reglages["epochs"] + 1):
             debut = perf_counter()
-            loss = taux = None
+            taux, suivies = None, {"train_loss": None}
             if epoch:
                 taux = optimizer.param_groups[0]["lr"]
-                loss = self._entrainer_epoque(
+                suivies = self._entrainer_epoque(
                     entrainement, reglages["batch_size"], optimizer, critere, rng,
                     progression,
                 )
@@ -220,7 +221,7 @@ class Modele(nn.Module):
                 "score": score,
                 "learning_rate": taux,
                 "epoch": epoch,
-                "train_loss": loss,
+                **suivies,
                 "secondes": perf_counter() - debut,
                 **mesures,
             }

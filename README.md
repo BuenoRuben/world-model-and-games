@@ -263,7 +263,7 @@ Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats 
 
 Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch vient donc presque toujours d'un seul épisode. `entrainement.episodes_melanges = K` charge K épisodes ensemble et mélange toutes leurs transitions : les batchs sont plus variés, mais K épisodes occupent la mémoire. Ils viennent toujours de la partition d'entraînement. Un batch peut se terminer sur un autre groupe, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
 
-La dynamique apprend ensuite à travers l'AE. Avec un gel de 1, seuls ses poids changent. La loss `entrainement.loss` compare la nouvelle image décodée à l'image réelle.
+La dynamique apprend ensuite à travers l'AE. Avec un gel de 1, seuls ses poids changent. Voir [Équilibrer les losses](#équilibrer-les-losses).
 
 `autoencodeur.mode` et `dynamique.mode` choisissent ce qui est entraîné.
 
@@ -282,9 +282,9 @@ En création, `autoencodeur.nom` réserve un dossier dans `results/<jeu>/autoenc
 
 La dynamique suit la même règle dans `results/<jeu>/dynamiques/`, avec ses seuls poids. Le dossier de même nom dans `results/<jeu>/world_models/` contient `modele.json`, qui désigne l'AE et la dynamique à assembler. Pour un nouvel AE avec une ancienne dynamique, ce dossier prend le nom de l'AE.
 
-L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès l’époque 1, chaque baisse stricte de la BCE ou MSE de validation selon `entrainement.loss` remplace les poids du modèle en cours d'entraînement et remet le compteur à zéro. L’entraînement s’arrête après `patience` époques consécutives sans amélioration (5 par défaut), au plus tard à `epochs`. Avec une patience de 2 et les pertes 0,4 puis 0,3 puis 0,3 puis 0,35, l’entraînement s’arrête à l’époque 4 et conserve l’époque 2.
+L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès l’époque 1, chaque baisse stricte de la BCE ou MSE de validation selon la fonction choisie dans `[losses]` remplace les poids du modèle en cours d'entraînement et remet le compteur à zéro. L’entraînement s’arrête après `patience` époques consécutives sans amélioration (5 par défaut), au plus tard à `epochs`. Avec une patience de 2 et les pertes 0,4 puis 0,3 puis 0,3 puis 0,35, l’entraînement s’arrête à l’époque 4 et conserve l’époque 2.
 
-`dynamique.metrique_early_stopping` remplace la loss par une [métrique personnalisée](utils/custom/README.md) pour guider la patience et choisir l'époque gardée. Avec `utils.custom.metrique_simulation_exacte.simulation_exacte`, c'est la part d'images entièrement justes en rejouant les parties de validation. Son score s'ajoute à `metriques.csv`, et la loss départage les époques à égalité. Les gradients viennent toujours de `entrainement.loss`. L'AE appris seul garde la loss.
+`dynamique.metrique_early_stopping` remplace la loss par une [métrique personnalisée](utils/custom/README.md) pour guider la patience et choisir l'époque gardée. Avec `utils.custom.metrique_simulation_exacte.simulation_exacte`, c'est la part d'images entièrement justes en rejouant les parties de validation. Son score s'ajoute à `metriques.csv`, et la loss départage les époques à égalité. Les gradients viennent toujours de `[losses]`. L'AE appris seul garde la loss.
 
 ### Choisir si l'AE change avec la dynamique
 
@@ -296,9 +296,27 @@ Un AE entraîné seul apprend à redessiner les images, sans savoir que la dynam
 | 0,9 | Appris seul, puis adapté 10 fois plus lentement | Adapté 10 fois plus lentement |
 | 0 | Appris avec la dynamique dès le début | Adapté à pleine vitesse |
 
-En dessous de 1, on additionne deux loss : la reconstruction de l'historique et la prédiction de l'image suivante. Le learning rate de l'AE est `autoencodeur.learning_rate × (1 − gel)`. On ne réduit pas ses gradients, car Adam les normalise et l'effet serait presque nul. L'arrêt anticipé et les meilleurs poids suivent la prédiction, et `train_loss` ne compte qu'elle.
+En dessous de 1, la reconstruction de l'historique s'ajoute à la prédiction de l'image suivante, voir [Équilibrer les losses](#équilibrer-les-losses). Le learning rate de l'AE est `autoencodeur.learning_rate × (1 − gel)`. On ne réduit pas ses gradients, car Adam les normalise et l'effet serait presque nul. L'arrêt anticipé et les meilleurs poids suivent la prédiction, et `train_loss` ne compte qu'elle.
 
 Un AE chargé n'est jamais modifié. Sa version adaptée est enregistrée dans un nouveau dossier d'`autoencodeurs/`, au nom de la dynamique. Le gel ne change rien si la dynamique est chargée. Réutiliser un même AE pour comparer plusieurs dynamiques demande un gel de 1.
+
+### Équilibrer les losses
+
+![L'encodeur, la dynamique et le décodeur apprennent ensemble. La prédiction compare l'image prédite à la vraie image suivante. La reconstruction compare l'image de départ à sa version encodée puis décodée. La cohérence compare le latent prédit à celui de la vraie image suivante.](Schemas/losses.svg)
+
+Trois losses peuvent s'additionner, chacune avec son coefficient `lambda`. À 0, la loss n'est pas calculée.
+
+| Section | Compare | `lambda` par défaut |
+|---|---|---:|
+| `losses.prediction` | L'image prédite et la vraie image suivante | 1 |
+| `losses.reconstruction` | L'historique et sa version encodée puis décodée | 1 |
+| `losses.consistency` | Le latent prédit et celui de la vraie image suivante | 0 |
+
+- **Reconstruction.** Elle ne compte que si l'AE apprend avec la dynamique. Un AE appris seul n'a que cette loss. Sur le carré en 10 × 10, la retirer a donné des simulations parfaites sur trois graines, mais l'AE ne sait alors plus encoder puis décoder une image.
+- **Cohérence.** Elle rapproche le latent prédit de ceux que produit l'encodeur, une idée inspirée d'[Embed to Control](https://arxiv.org/abs/1506.07365). La cible est encodée sans bruit ni dropout, et sans gradient : c'est la prédiction qui se rapproche d'elle. Elle fonctionne aussi avec un AE figé. Elle ajoute un passage dans l'encodeur par batch.
+- **Échelle de la cohérence.** `mse_normalisee` divise l'écart par la variance de chaque coordonnée dans le batch. Sinon, rétrécir les latents suffirait à réduire la loss. On peut aussi donner le chemin d'une fonction `(predit, cible) -> loss` placée dans `utils/custom/`.
+
+`metriques.csv` contient chaque loss avant son `lambda`. `train_loss` reste la prédiction seule. Les anciens fichiers avec `entrainement.loss` fonctionnent toujours.
 
 ### Régler l'optimiseur
 

@@ -5,6 +5,7 @@ import tomllib
 from pathlib import Path
 
 from utils.formats import config_ancienne
+from utils.losses import lire_losses
 from utils.optimisation import verifier_optimisation
 
 CONFIG_DEFAUT = Path(__file__).resolve().parents[1] / "pipeline.toml"
@@ -79,8 +80,7 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
         raise ValueError("entrainement.graine doit être un entier non signé de 64 bits")
     if reglage.get("device") not in ("auto", "cpu", "cuda"):
         raise ValueError("entrainement.device doit être auto, cpu ou cuda")
-    if reglage.get("loss") not in ("binary_cross_entropy", "mse"):
-        raise ValueError("entrainement.loss doit être binary_cross_entropy ou mse")
+    lire_losses(config)
     gel = reglage.get("gel_autoencodeur", 1)
     if type(gel) not in (int, float) or not 0 <= gel <= 1:
         raise ValueError("entrainement.gel_autoencodeur doit être entre 0 et 1")

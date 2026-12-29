@@ -5,6 +5,8 @@ from collections.abc import Callable, Iterator
 import torch
 from torch import Tensor
 
+from utils.losses import PIXELS, lire_losses
+
 from .autoencoders import Auto_Encoder, AutoencodeurConvolutif
 from .base import Metrique, Modele
 from .dynamiques import MLP, Dynamique
@@ -30,6 +32,8 @@ class WorldModel(Modele):
         self.autoencodeur = autoencodeur
         self.dynamique = dynamique
         self._taux_autoencodeur = 0.0
+        # Remplacées par celles du TOML au début de l'entraînement.
+        self._losses = lire_losses({"entrainement": {"loss": "binary_cross_entropy"}})
 
     @classmethod
     def depuis_config(cls, config: dict, dataset) -> "WorldModel":
@@ -76,10 +80,12 @@ class WorldModel(Modele):
         sauvegarde ses poids au moment où ils sont les meilleurs.
         """
         communs = config["entrainement"]
+        self._losses = losses = lire_losses(config)
         gel = communs.get("gel_autoencodeur", 1)
         if not self.autoencodeur.fige and (gel > 0 or self.dynamique.fige):
             for bilan in self.autoencodeur.entrainer(
-                entrainement, validation, config["autoencodeur"], communs, progression
+                entrainement, validation, config["autoencodeur"],
+                {**communs, "loss": losses.reconstruction}, progression,
             ):
                 yield "autoencodeur", bilan
             self.autoencodeur.fige = True
@@ -90,8 +96,8 @@ class WorldModel(Modele):
                 taux = config["autoencodeur"]["learning_rate"]
                 self._taux_autoencodeur = taux * (1 - gel)
             for bilan in super().entrainer(
-                entrainement, validation, config["dynamique"], communs, progression,
-                metrique,
+                entrainement, validation, config["dynamique"],
+                {**communs, "loss": losses.prediction}, progression, metrique,
             ):
                 yield "dynamique", bilan
             self.autoencodeur.fige = True
@@ -110,15 +116,48 @@ class WorldModel(Modele):
         return groupes
 
     def _perte(self, batch, critere):
-        """Garder la reconstruction dans la loss quand l'AE change aussi."""
+        """Additionner les losses dont le lambda n'est pas nul.
+
+        La reconstruction ne compte que si l'AE apprend. La cohérence compare le
+        latent prédit, avant le bruit, à celui de la vraie image suivante.
+        """
+        losses = self._losses
         historique, commandes, cible = batch
         propres = self.autoencodeur.encoder(historique)
         latents = self._bruiter(propres)
-        prediction = critere(self._predire(latents, commandes, propres), cible)
-        loss = prediction
-        if not self.autoencodeur.fige:
-            loss = prediction + critere(self.autoencodeur.decoder(latents), historique)
-        return loss, prediction, cible.numel()
+        prochain = self.dynamique(latents, commandes)
+        prediction = critere(self._decoder_prochain(prochain, propres), cible)
+        suivies = {"train_loss": prediction}
+        loss = losses.lambda_prediction * prediction
+        if losses.lambda_reconstruction and not self.autoencodeur.fige:
+            reconstruction = PIXELS[losses.reconstruction]()(
+                self.autoencodeur.decoder(latents), historique
+            )
+            suivies["train_reconstruction"] = reconstruction
+            loss = loss + losses.lambda_reconstruction * reconstruction
+        if losses.lambda_consistency:
+            coherence = losses.consistency(
+                prochain, self._encoder_prochaine(historique, cible)
+            )
+            suivies["train_consistency"] = coherence
+            loss = loss + losses.lambda_consistency * coherence
+        return loss, suivies, cible.numel()
+
+    @torch.no_grad()
+    def _encoder_prochaine(self, historique: Tensor, cible: Tensor) -> Tensor:
+        """Encoder la vraie suite sans gradient, bruit ni dropout.
+
+        En conjoint, un latent décrit une fenêtre : on la décale d'un pas.
+        """
+        images = cible
+        if self.dynamique.encodage == "conjoint":
+            images = torch.cat((historique[:, 1:], cible[:, None]), dim=1)
+        mode = self.autoencodeur.training
+        self.autoencodeur.eval()
+        try:
+            return self.autoencodeur.encoder(images)
+        finally:
+            self.autoencodeur.train(mode)
 
     def _batchs(self, dataset, batch_size, rng=None):
         """Lire les transitions complètes."""
@@ -142,14 +181,14 @@ class WorldModel(Modele):
         if historique.shape[1:] != forme:
             raise ValueError(f"Historique attendu par exemple : {forme}")
         propres = self.autoencodeur.encoder(historique)
-        return self._predire(self._bruiter(propres), commandes, propres)
+        prochain = self.dynamique(self._bruiter(propres), commandes)
+        return self._decoder_prochain(prochain, propres)
 
-    def _predire(self, latents: Tensor, commandes: Tensor, propres: Tensor) -> Tensor:
-        """Prédire le prochain latent, le bruiter en entraînement, puis le décoder.
+    def _decoder_prochain(self, prochain: Tensor, propres: Tensor) -> Tensor:
+        """Bruiter le latent prédit en entraînement, puis décoder la nouvelle image.
 
         Le bruit garde l'échelle des latents encodés `propres`, car le latent
         prédit appartient au même espace.
         """
-        prochain = self._bruiter(self.dynamique(latents, commandes), propres)
-        images = self.autoencodeur.decoder(prochain)
+        images = self.autoencodeur.decoder(self._bruiter(prochain, propres))
         return images[:, -1] if self.dynamique.encodage == "conjoint" else images
