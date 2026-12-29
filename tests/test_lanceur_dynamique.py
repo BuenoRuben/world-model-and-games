@@ -270,3 +270,18 @@ def test_melange_impossible(chemin, melanges):
     with pytest.raises(ValueError, match="episodes_melanges"):
         entrainer(chemin)
     assert not (chemin.parent / "runs").exists()
+
+
+@pytest.mark.parametrize("sections, erreur", [
+    ("[losses.inconnue]", "inconnue"),
+    ("[losses.reconstruction]\nlambda = -1", "losses.reconstruction.lambda"),
+    ("[losses.consistency]\nfonction = 'utils.losses.absente'", "utils.losses.absente"),
+    ("[losses.prediction]\nlambda = 0", "lambda non nul"),
+], ids=["nom", "negatif", "fonction", "tout_a_zero"])
+def test_losses_refusees(chemin, sections, erreur):
+    """20. Refuser une section [losses] fausse avant de créer un dossier."""
+    with chemin.open("a", encoding="utf-8") as fichier:
+        fichier.write(f"\n{sections}\n")
+    with pytest.raises(ValueError, match=re.escape(erreur)):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()
