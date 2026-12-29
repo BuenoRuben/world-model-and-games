@@ -261,3 +261,12 @@ def test_optimisation_refusee(chemin, cle, valeur, erreur):
     with pytest.raises(ValueError, match=f"dynamique.*{re.escape(erreur)}"):
         entrainer(chemin)
     assert not (chemin.parent / "runs").exists()
+
+
+@pytest.mark.parametrize("melanges", [0, 1.5])
+def test_melange_impossible(chemin, melanges):
+    """19. Exiger un nombre entier de parties avant de créer un dossier."""
+    regler(chemin, "entrainement", episodes_melanges=melanges)
+    with pytest.raises(ValueError, match="episodes_melanges"):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()

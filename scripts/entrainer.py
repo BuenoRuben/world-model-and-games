@@ -265,6 +265,8 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
     if creation:
         dossier = dossier_entrainement(config, chemin)
         train = _partition(dossier, jeu, "entrainement")
+        # Réservé à l'entraînement : une évaluation lit tout, dans l'ordre.
+        train.episodes_melanges = reglage.get("episodes_melanges", 1)
         validation = _partition(dossier, jeu, "validation")
         if test_final:
             evaluation = _partition(dossier, jeu, "test")
