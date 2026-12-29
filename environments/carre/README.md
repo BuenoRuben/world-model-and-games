@@ -10,13 +10,15 @@ Le carré n'a pas d'élan. Sa colonne et sa ligne, visibles sur une seule image,
 
 `largeur` et `hauteur` se règlent dans `[jeux.carre]`. Pour des essais plus rapides, [pipeline-10x10.toml](pipeline-10x10.toml) contient une configuration complète en 10 × 10, soit 100 positions. Une nouvelle taille demande une nouvelle collecte et un nouveau dataset.
 
-Avec 125 parties, 60 époques prennent environ 3 minutes sur une RTX 5050 pour ordinateur portable. L'époque gardée est choisie en [rejouant les parties de validation](../../utils/custom/README.md).
+Avec 125 parties, 60 époques d'un entraînement sur un seul pas prennent environ 3 minutes sur une RTX 5050 pour ordinateur portable. L'époque gardée est choisie en [rejouant les parties de validation](../../utils/custom/README.md).
 
 | Losses, trois graines chacune | Images exactes, 1 000 promenades de 200 pas | Positions reconstruites par l'AE |
 |---|---:|---:|
 | Prédiction et cohérence à 0,01 (choisi) | 99,8 à 100 % | 96 à 100 sur 100 |
 | Prédiction seule | 100 % | 1 à 5 sur 100 |
 | Prédiction et reconstruction | 64,9 à 100 % | 100 sur 100 |
+
+Ces trois lignes concernent des modèles entraînés sur un seul pas, qui repassent par une image à chaque pas. La configuration enchaîne maintenant 6 prédictions (`entrainement.pas_latents = 5`) : sur trois graines, 100 % d'images exactes en repassant par l'image, et 92,8 à 96,2 % sans jamais y repasser. Sans aucune touche pressée, le latent dérive encore : 14 % après 200 pas.
 
 La prédiction pousse le modèle à ranger côte à côte les positions voisines, alors que la reconstruction demande seulement de les distinguer. La [cohérence](../../README.md#équilibrer-les-losses) permet en plus à l'AE de reconstruire ses images. Ces scores ne se comparent pas à ceux en 20 × 20, plus difficile.
 

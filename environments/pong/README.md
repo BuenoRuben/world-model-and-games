@@ -63,3 +63,15 @@ Un lancement local de `uv run python -m scripts.collecter` avec la graine 42, le
 - 135 360 pas (47,44 %) contiennent au moins une touche supplémentaire. Avec 129 touches possibles et 0,5 % par touche, la probabilité par tirage est de `1 − 0,995¹²⁹`, soit environ 47,62 %. Les durées de maintien pondèrent la fréquence observée par pas.
 
 Une nouvelle collecte des trois premiers épisodes avec la même graine et `sauvegarder_images = false` a donné les mêmes commandes et les mêmes pixels après relecture. La présence de toutes les commandes ne garantit pas la diversité des trajectoires ni la qualité du futur modèle.
+
+## Modèle testé
+
+[pipeline.toml](pipeline.toml) utilise 10 latents, 3 images d'historique et un AE appris avec la dynamique. Le dataset se prépare avec `--nom echanges-h3`. Mesures sur 200 pas, partition de test, moyenne des graines 42, 1 et 2 :
+
+| Losses | Images exactes | Balle à 2 pixels au plus | Score juste |
+|---|---:|---:|---:|
+| Prédiction et cohérence à 0,01 (choisi) | 73,3 % | 78,4 % | 83,3 % |
+| Prédiction seule | 66,7 % | 78,1 % | 85,0 % |
+| Prédiction et reconstruction | 59,4 % | 73,3 % | 79,8 % |
+
+L'ancien modèle à 256 latents et 4 images d'historique atteignait 42,4 % d'images exactes. Les résultats varient beaucoup d'une graine à l'autre : de 50,4 à 90,6 % pour la prédiction seule.

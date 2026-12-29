@@ -67,7 +67,7 @@ bruit_latent = 0.02
 # 4 : cinq prédictions, chacune partant du latent précédent, notées en moyenne. Le bruit
 # s'ajoute à chaque pas, donc le baisser si l'apprentissage marche mal.
 # -1 : parties entières, avec dynamique.batch_size = -1. Pour la simulation, voir [simulation].
-pas_latents = 0
+pas_latents = 5
 # Importance de chaque pas dans la prédiction et la cohérence. "uniforme", ou chemin d'une
 # fonction qui reçoit le nombre de pas et renvoie un poids par pas, comme
 # "utils.custom.poids_pas.croissant" (1, 2, 3, etc.). Seuls les rapports comptent.
@@ -191,8 +191,9 @@ tetes = 4
 # Pour jouer dans le modèle, voir son latent et choisir l'époque par une simulation.
 [simulation]
 # Pas enchaînés dans le latent avant de repasser par une image arrondie et réencodée.
-# 0 : une image à chaque pas. -1 : jamais. Voir Schemas/pas_latents.svg.
-pas_latents = 0
+# 0 : une image à chaque pas. -1 : jamais. Voir Schemas/pas_latents.svg. Ici -1, comme pour
+# choisir l'époque du modèle testé. Il est aussi exact avec 0.
+pas_latents = -1
 # Images à réencoder si le dataset en garde plusieurs en historique, en encodage conjoint.
 # false : la nouvelle image prédite à chacun des derniers pas. true : toute la fenêtre
 # redonnée par le dernier latent. Ses images anciennes ne sont justes que si le modèle a
