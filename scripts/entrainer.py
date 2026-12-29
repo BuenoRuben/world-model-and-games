@@ -20,6 +20,7 @@ from models.world_model import WorldModel
 from utils.config import (
     CONFIG_DEFAUT, charger_config, dossier_dataset, dossier_entrainement,
 )
+from utils.custom import charger_fonction
 from utils.dataset import DatasetEpisodes
 from utils.device import choisir_device
 from utils.experience import demarrer_experience, dossier_nomme
@@ -108,6 +109,15 @@ def _archiver_contexte(sortie: Path, train: DatasetEpisodes, modele: torch.nn.Mo
     chemin.write_text(json.dumps(contexte, indent=2) + "\n", encoding="utf-8")
 
 
+def _charger_metrique(reglages: dict):
+    """Lier la métrique choisie à la section [dynamique], ou None pour la loss."""
+    chemin = reglages.get("metrique_early_stopping", "loss")
+    if chemin == "loss":
+        return None
+    fonction = charger_fonction(chemin)
+    return lambda modele, dataset: fonction(modele, dataset, reglages)
+
+
 def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
     """Écrire une ligne par époque sans perdre les précédentes en cas d'arrêt."""
     chemin = sortie / "metriques.csv"
@@ -115,10 +125,12 @@ def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
         csv_sortie = csv.writer(fichier)
         if bilan["epoch"] == 0:
             csv_sortie.writerow(["epoch", "train_loss", "val_bce", "val_mse",
-                                 "val_mae", "secondes"])
+                                 "val_mae", "secondes",
+                                 *([] if bilan["score"] is None else ["score"])])
         mesures = bilan["modele"]
         csv_sortie.writerow([bilan["epoch"], bilan["train_loss"], mesures["bce"],
-                             mesures["mse"], mesures["mae"], bilan["secondes"]])
+                             mesures["mse"], mesures["mae"], bilan["secondes"],
+                             *([] if bilan["score"] is None else [bilan["score"]])])
 
 
 def _ecrire_json(chemin: Path, contenu: dict) -> None:
@@ -127,7 +139,7 @@ def _ecrire_json(chemin: Path, contenu: dict) -> None:
 
 
 def _entrainer(modele: WorldModel, train, validation, config: dict,
-               sorties: dict, world_model: Path | None) -> None:
+               sorties: dict, world_model: Path | None, metrique=None) -> None:
     """Afficher et archiver les bilans de chaque composant entraîné."""
     debut = dernier = perf_counter()
     courant, epoch, total = None, 0, 0
@@ -153,7 +165,9 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
     final = "autoencodeur" if modele.dynamique.fige else "dynamique"
     gel = config["entrainement"].get("gel_autoencodeur", 1)
     precedent = None
-    for composant, bilan in modele.entrainer(train, validation, config, progression):
+    for composant, bilan in modele.entrainer(
+        train, validation, config, progression, metrique
+    ):
         sortie = sorties[composant]
         reglages = config[composant]
         if composant != courant:
@@ -187,6 +201,8 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
         print(f"Époque {epoch}/{reglages['epochs']} | {bilan['secondes']:.1f} s | "
               f"train loss {_valeur(bilan['train_loss'])}")
         _afficher_mesures("Validation", bilan["modele"])
+        if bilan["score"] is not None:
+            print(f"Score d'early stopping | {bilan['score']:.4f}", flush=True)
         precedent = bilan
         epoch += 1
         debut = dernier = perf_counter()
@@ -223,6 +239,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
     reglage = config["entrainement"]
     device = choisir_device(reglage["device"])
 
+    metrique = _charger_metrique(dynamique) if creer_dynamique else None
     # Charger et vérifier avant de réserver le moindre dossier de résultats.
     sorties = {}
     reseaux = {}
@@ -314,6 +331,9 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
                 vocabulaire=train.vocabulaire, encodage=encodeur.encodage,
                 dimension_latente=encodeur.dimension_latente,
                 autoencodeur=sorties["autoencodeur"].name, gel_autoencodeur=gel,
+                metrique_early_stopping=dynamique.get(
+                    "metrique_early_stopping", "loss"
+                ),
             )
         else:
             world_model = dossier_nomme(
@@ -326,7 +346,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
               f" | {device}")
         print(f"Entraînement {len(train)} | validation {len(validation)} transitions",
               flush=True)
-        _entrainer(modele, train, validation, config, sorties, world_model)
+        _entrainer(modele, train, validation, config, sorties, world_model, metrique)
 
     if evaluation is not None:
         nom_split = "test" if creation else split

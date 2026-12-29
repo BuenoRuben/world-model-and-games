@@ -9,6 +9,7 @@ Depuis la racine du dépôt, après `uv sync --locked`, choisir la portée de la
 | `uv run pytest tests/test_evaluer_autoencodeur.py tests/test_lanceur_entrainement.py` | Métriques, archivage et évaluation finale facultative |
 | `uv run pytest tests/test_entrainer_dynamique.py tests/test_lanceur_dynamique.py` | Apprentissage de la dynamique, bruit selon le mode du modèle, modes du lanceur et rechargement d'un world model |
 | `uv run pytest tests/test_dropout.py` | Dropout et bruit coupés en évaluation, noms des poids conservés et réglages refusés |
+| `uv run pytest tests/test_early_stopping.py tests/test_metrique_simulation_exacte.py` | Époque gardée selon la métrique choisie, et score des parties rejouées |
 | `uv run pytest tests/test_simulation.py` | Fenêtre glissante, arrondi et touches de la simulation autonome |
 | `uv run pytest tests/test_fenetre_simulation.py` | Clavier, fermeture et affichage de la fenêtre de simulation |
 | `uv run pytest tests/test_autoencodeur.py` | Encodage séparé, configuration, reconstructions et gradients de la BCE |

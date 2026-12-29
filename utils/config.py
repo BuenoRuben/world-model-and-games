@@ -102,6 +102,9 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
         taux = modele.get("learning_rate")
         if type(taux) not in (int, float) or not math.isfinite(taux) or taux <= 0:
             raise ValueError(f"{section}.learning_rate doit être fini et positif")
+        limite = modele.get("pas_simulation", 200)
+        if type(limite) is not int or limite < 1:
+            raise ValueError(f"{section}.pas_simulation doit être un entier positif")
 
     return dossier_dataset(config, chemin)
 

@@ -1,0 +1,35 @@
+# Fonctions personnalisées
+
+Ajouter ici ses propres fonctions, puis donner leur chemin dans le TOML. Aucun autre fichier n'est à modifier.
+
+## Choisir quand s'arrêter et quelle époque garder
+
+```toml
+[dynamique]
+metrique_early_stopping = "utils.custom.metrique_simulation_exacte.simulation_exacte"
+pas_simulation = 200
+```
+
+`simulation_exacte` rejoue les parties de validation avec leurs touches et compte les images entièrement justes. Avec la valeur par défaut, `"loss"`, l'entraînement est jugé sur une seule image prédite. Un modèle peut avoir une meilleure loss et moins bien tenir une longue simulation.
+
+Exiger une image parfaite convient aux petits jeux. Pour Pong, le score peut rester proche de 0 : garder `"loss"` ou écrire une métrique plus souple.
+
+## Écrire sa métrique
+
+Créer par exemple `utils/custom/metrique_pixels.py` :
+
+```python
+def pixels_justes(modele, dataset, reglages) -> float:
+    """Plus le score est grand, meilleur est le modèle."""
+    mesures = modele.evaluer(dataset, reglages["batch_size"])
+    return 1 - mesures["modele"]["mae"]
+```
+
+Puis choisir `metrique_early_stopping = "utils.custom.metrique_pixels.pixels_justes"`.
+
+- `modele` est le world model, déjà en mode évaluation et sans gradient. Il n'y a donc ni bruit ni dropout.
+- `dataset` est la partition de validation.
+- `reglages` est la section `[dynamique]` du TOML. On peut y ajouter ses propres réglages.
+- Le score doit être un nombre fini. À score égal, l'époque avec la plus petite loss de validation est gardée.
+
+La métrique n'entre pas dans les gradients. Une fois l'entraînement terminé, elle ne sert plus : renommer le fichier n'empêche pas de recharger les modèles.

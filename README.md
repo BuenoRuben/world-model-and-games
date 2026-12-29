@@ -284,6 +284,8 @@ La dynamique suit la même règle dans `results/<jeu>/dynamiques/`, avec ses seu
 
 L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès l’époque 1, chaque baisse stricte de la BCE ou MSE de validation selon `entrainement.loss` remplace les poids du modèle en cours d'entraînement et remet le compteur à zéro. L’entraînement s’arrête après `patience` époques consécutives sans amélioration (5 par défaut), au plus tard à `epochs`. Avec une patience de 2 et les pertes 0,4 puis 0,3 puis 0,3 puis 0,35, l’entraînement s’arrête à l’époque 4 et conserve l’époque 2.
 
+`dynamique.metrique_early_stopping` remplace la loss par une [métrique personnalisée](utils/custom/README.md) pour guider la patience et choisir l'époque gardée. Avec `utils.custom.metrique_simulation_exacte.simulation_exacte`, c'est la part d'images entièrement justes en rejouant les parties de validation. Son score s'ajoute à `metriques.csv`, et la loss départage les époques à égalité. Les gradients viennent toujours de `entrainement.loss`. L'AE appris seul garde la loss.
+
 ### Choisir si l'AE change avec la dynamique
 
 Un AE entraîné seul apprend à redessiner les images, sans savoir que la dynamique devra prédire ses latents. Avec 2 latents, l'AE du pendule reconstruisait très bien les images, mais la dynamique n'arrivait pas à prédire la suite. `entrainement.gel_autoencodeur` règle à quel point l'AE change pendant l'entraînement de la dynamique, quel que soit le jeu.

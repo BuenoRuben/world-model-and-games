@@ -101,6 +101,13 @@ nom = "_defaut"
 mode = "creation"  # creation ou chargement
 architecture = "mlp"
 patience = 15
+# Décide quand s'arrêter (avec patience) et quelle époque garder. N'entre pas dans les
+# gradients, qui viennent toujours de entrainement.loss. "loss" : loss de validation, sur
+# une seule image prédite. Sinon, chemin d'une fonction (modele, dataset, reglages) -> float,
+# plus grand = meilleur, par exemple celle-ci, qui rejoue des parties entières :
+# "utils.custom.metrique_simulation_exacte.simulation_exacte"
+metrique_early_stopping = "loss"
+pas_simulation = 200  # longueur maximale des parties rejouées par cette métrique
 optimizer = "adam"
 learning_rate = 0.001
 batch_size = 64
