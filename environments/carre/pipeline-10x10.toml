@@ -150,7 +150,6 @@ patience = 60
 # plus grand = meilleur, par exemple celle-ci, qui rejoue des parties entières :
 # "utils.custom.metrique_simulation_exacte.simulation_exacte"
 metrique_early_stopping = "utils.custom.metrique_simulation_exacte.simulation_exacte"
-pas_simulation = 200  # longueur maximale des parties rejouées par cette métrique
 optimizer = "adam"
 optimizer_params = {}
 learning_rate = 0.001
@@ -175,6 +174,18 @@ activation_sortie = "identity"
 dimension_embedding = 128
 couches = 2
 tetes = 4
+
+# Pour jouer dans le modèle, voir son latent et choisir l'époque par une simulation.
+[simulation]
+# Pas enchaînés dans le latent avant de repasser par une image arrondie et réencodée.
+# 0 : une image à chaque pas. -1 : jamais. Voir Schemas/pas_latents.svg.
+pas_latents = 0
+# Images à réencoder si le dataset en garde plusieurs en historique, en encodage conjoint.
+# false : la nouvelle image prédite à chacun des derniers pas. true : toute la fenêtre
+# redonnée par le dernier latent. Ses images anciennes ne sont justes que si le modèle a
+# appris à les reconstruire (losses.reconstruction).
+fenetre_decodee = false
+pas_simulation = 200  # longueur maximale des parties rejouées par la métrique
 
 [evaluation]
 horizons = [1, 5, 15, 30]

@@ -2,6 +2,7 @@
 
 import math
 import tomllib
+from argparse import ArgumentParser, BooleanOptionalAction
 from pathlib import Path
 
 from utils.formats import config_ancienne
@@ -10,6 +11,33 @@ from utils.optimisation import verifier_optimisation
 
 CONFIG_DEFAUT = Path(__file__).resolve().parents[1] / "pipeline.toml"
 ENVIRONNEMENTS = CONFIG_DEFAUT.parent / "environments"
+
+
+def verifier_pas_latents(valeur: int) -> int:
+    """Accepter 0, un nombre de pas, ou -1 pour ne jamais repasser par une image."""
+    if type(valeur) is not int or valeur < -1:
+        raise ValueError(f"pas_latents doit être un entier, au moins -1 : {valeur}")
+    return valeur
+
+
+def ajouter_options_simulation(analyseur: ArgumentParser) -> None:
+    """Permettre de remplacer [simulation] en ligne de commande."""
+    analyseur.add_argument("--pas-latents", type=int,
+                           help="Remplacer simulation.pas_latents, -1 pour ne jamais "
+                                "repasser par une image")
+    analyseur.add_argument("--fenetre-decodee", action=BooleanOptionalAction,
+                           help="Remplacer simulation.fenetre_decodee")
+
+
+def choisir_simulation(config: dict, pas_latents: int | None,
+                       fenetre_decodee: bool | None) -> tuple[int, bool]:
+    """Préférer la ligne de commande, puis le TOML, puis les valeurs par défaut."""
+    section = config.get("simulation", {})
+    if pas_latents is None:
+        pas_latents = section.get("pas_latents", 0)
+    if fenetre_decodee is None:
+        fenetre_decodee = section.get("fenetre_decodee", False)
+    return pas_latents, fenetre_decodee
 
 
 def jeux_disponibles() -> list[str]:
@@ -60,6 +88,14 @@ def analyser_config(contenu: bytes) -> dict:
     if type(graine_split) is not int:
         raise ValueError("dataset.graine_split doit être un entier")
 
+    simulation = config.get("simulation", {})
+    verifier_pas_latents(simulation.get("pas_latents", 0))
+    if type(simulation.get("fenetre_decodee", False)) is not bool:
+        raise ValueError("simulation.fenetre_decodee doit être true ou false")
+    limite = simulation.get("pas_simulation", 200)
+    if type(limite) is not int or limite < 1:
+        raise ValueError("simulation.pas_simulation doit être un entier positif")
+
     fractions = [
         config["dataset"][f"fraction_{split}"]
         for split in ("entrainement", "validation", "test")
@@ -108,9 +144,6 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
             verifier_optimisation(modele)
         except (KeyError, ValueError) as erreur:
             raise ValueError(f"{section}.optimizer : {erreur}") from erreur
-        limite = modele.get("pas_simulation", 200)
-        if type(limite) is not int or limite < 1:
-            raise ValueError(f"{section}.pas_simulation doit être un entier positif")
 
     return dossier_dataset(config, chemin)
 

@@ -111,7 +111,7 @@ def _archiver_contexte(sortie: Path, train: DatasetEpisodes, modele: torch.nn.Mo
 
 
 def _charger_metrique(reglages: dict):
-    """Lier la métrique choisie à la section [dynamique], ou None pour la loss."""
+    """Lier la métrique choisie à ses réglages, ou None pour la loss."""
     chemin = reglages.get("metrique_early_stopping", "loss")
     if chemin == "loss":
         return None
@@ -246,7 +246,10 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
     reglage = config["entrainement"]
     device = choisir_device(reglage["device"])
 
-    metrique = _charger_metrique(dynamique) if creer_dynamique else None
+    metrique = (
+        _charger_metrique({**dynamique, **config.get("simulation", {})})
+        if creer_dynamique else None
+    )
     # Charger et vérifier avant de réserver le moindre dossier de résultats.
     sorties = {}
     reseaux = {}

@@ -19,7 +19,9 @@ from models.chargement import charger_world_model
 from models.world_model import WorldModel
 from utils.affichage import rendre
 from utils.clavier import Clavier
-from utils.config import CONFIG_DEFAUT, charger_config
+from utils.config import (
+    CONFIG_DEFAUT, ajouter_options_simulation, charger_config, choisir_simulation,
+)
 from utils.dataset import DatasetEpisodes
 from utils.enregistrement import charger
 from utils.simulation import Simulation
@@ -90,8 +92,9 @@ class Carte:
 
 
 def visualiser(jeu: str, nom: str, *, episodes: int = 100,
-               racine: Path = CONFIG_DEFAUT.parent) -> None:
-    """Afficher la simulation à gauche et son latent à droite."""
+               racine: Path = CONFIG_DEFAUT.parent, pas_latents: int = 0,
+               fenetre_decodee: bool = False) -> None:
+    """Afficher la simulation à gauche et le latent qu'elle utilise à droite."""
     modele, meta = charger_world_model(jeu, nom, racine=racine / "results")
     dimension = modele.dynamique.dimension_latente
     if dimension != 2:
@@ -107,7 +110,8 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
         match.reglages, match.graine
     ).rendre()
     simulation = Simulation(
-        modele, meta["vocabulaire"], meta["pixel_min"], meta["pixel_max"]
+        modele, meta["vocabulaire"], meta["pixel_min"], meta["pixel_max"], pas_latents,
+        fenetre_decodee,
     )
     etendue = simulation.pixel_max - simulation.pixel_min
     _, hauteur, largeur = depart.shape
@@ -125,8 +129,9 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
         horloge, clavier, trace = pygame.time.Clock(), Clavier(), []
         image = simulation.reinitialiser(depart)[-1]
         while True:
-            normalise = (simulation.historique.float() - simulation.pixel_min) / etendue
-            latent = encoder(modele, normalise[None])[0]
+            # Le vrai latent du prochain pas, même s'il sort de la carte. En séparé,
+            # celui de la dernière image.
+            latent = simulation.latent.reshape(-1, dimension)[-1]
             place = carte.position(latent)
             trace = (trace + [place])[-15:]
             droite = fond.copy()
@@ -160,9 +165,14 @@ if __name__ == "__main__":
     analyseur.add_argument("--modele", required=True,
                            help="World model dont dimension_latente vaut 2")
     analyseur.add_argument("--jeu", help="Par défaut, celui de pipeline.toml")
+    ajouter_options_simulation(analyseur)
     arguments = analyseur.parse_args()
+    config = charger_config()
+    pas_latents, fenetre_decodee = choisir_simulation(
+        config, arguments.pas_latents, arguments.fenetre_decodee
+    )
     try:
-        visualiser(arguments.jeu or charger_config()["experience"]["jeu"],
-                   arguments.modele)
+        visualiser(arguments.jeu or config["experience"]["jeu"], arguments.modele,
+                   pas_latents=pas_latents, fenetre_decodee=fenetre_decodee)
     except ValueError as erreur:
         analyseur.error(str(erreur))
