@@ -69,8 +69,6 @@
 <rect x="937" y="716" width="116" height="68" rx="34" fill="#fff7e0" stroke="#d9b44a" stroke-width="1.5"/>
 <text x="995" y="752" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="21" font-weight="700" text-anchor="middle">z</text>
 <text x="995" y="772" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="13" font-weight="400" text-anchor="middle">réel, t + 1</text>
-<path d="M1114 736V764M1124 736V764" stroke="#6b3fa0" stroke-width="3"/>
-<text x="1119" y="786" fill="#6b3fa0" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">pas de gradient</text>
 <path d="M995 516V714" fill="none" stroke="#6b3fa0" stroke-width="2" stroke-dasharray="6 5"/>
 <rect x="880.0" y="585" width="230" height="60" rx="30" fill="#6b3fa0" stroke="#6b3fa0" stroke-width="1.5"/>
 <text x="995" y="612" fill="white" font-family="Segoe UI, sans-serif" font-size="18" font-weight="700" text-anchor="middle">COHÉRENCE</text>

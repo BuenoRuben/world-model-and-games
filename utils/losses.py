@@ -15,7 +15,8 @@ def mse_normalisee(predit: Tensor, cible: Tensor) -> Tensor:
     """Compter l'écart en variances de chaque coordonnée de la cible dans le batch.
 
     Avec une MSE simple, rétrécir les latents réduirait la loss sans améliorer la
-    prédiction. Un seul exemple n'a pas de variance et ne compte pas.
+    prédiction. Le gradient traverse la variance, pour que l'AE le voie aussi.
+    Un seul exemple n'a pas de variance et ne compte pas.
     """
     if len(cible) < 2:
         return predit.sum() * 0

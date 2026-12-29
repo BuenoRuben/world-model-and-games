@@ -313,7 +313,7 @@ Trois losses peuvent s'additionner, chacune avec son coefficient `lambda`. À 0,
 | `losses.consistency` | Le latent prédit et celui de la vraie image suivante | 0 |
 
 - **Reconstruction.** Elle ne compte que si l'AE apprend avec la dynamique. Un AE appris seul n'a que cette loss. Sur le carré en 10 × 10, la retirer a donné des simulations parfaites sur trois graines, mais l'AE ne sait alors plus encoder puis décoder une image.
-- **Cohérence.** Elle rapproche le latent prédit de ceux que produit l'encodeur, une idée inspirée d'[Embed to Control](https://arxiv.org/abs/1506.07365). La cible est encodée sans bruit ni dropout, et sans gradient : c'est la prédiction qui se rapproche d'elle. Elle fonctionne aussi avec un AE figé. Elle ajoute un passage dans l'encodeur par batch.
+- **Cohérence.** Elle rapproche le latent prédit de ceux que produit l'encodeur, une idée inspirée d'[Embed to Control](https://arxiv.org/abs/1506.07365). La cible est encodée sans bruit ni dropout. Le gradient passe des deux côtés : avec une cible détachée, tous les latents dérivaient ensemble et le modèle n'apprenait plus. Commencer avec un `lambda` faible, comme 0,01 : à 0,1 ou 1, le carré en 10 × 10 apprend bien plus lentement. Elle fonctionne aussi avec un AE figé. Elle ajoute un passage dans l'encodeur par batch.
 - **Échelle de la cohérence.** `mse_normalisee` divise l'écart par la variance de chaque coordonnée dans le batch. Sinon, rétrécir les latents suffirait à réduire la loss. On peut aussi donner le chemin d'une fonction `(predit, cible) -> loss` placée dans `utils/custom/`.
 
 `metriques.csv` contient chaque loss avant son `lambda`. `train_loss` reste la prédiction seule. Les anciens fichiers avec `entrainement.loss` fonctionnent toujours.

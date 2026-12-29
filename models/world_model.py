@@ -143,11 +143,13 @@ class WorldModel(Modele):
             loss = loss + losses.lambda_consistency * coherence
         return loss, suivies, cible.numel()
 
-    @torch.no_grad()
     def _encoder_prochaine(self, historique: Tensor, cible: Tensor) -> Tensor:
-        """Encoder la vraie suite sans gradient, bruit ni dropout.
+        """Encoder la vraie suite sans bruit ni dropout.
 
-        En conjoint, un latent décrit une fenêtre : on la décale d'un pas.
+        En conjoint, un latent décrit une fenêtre : on la décale d'un pas. Le
+        gradient passe aussi par cette cible. Détachée, elle fuit devant la
+        prédiction, car le même encodeur produit les deux : tous les latents
+        dérivent ensemble et le modèle n'apprend plus.
         """
         images = cible
         if self.dynamique.encodage == "conjoint":

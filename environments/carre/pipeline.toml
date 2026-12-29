@@ -76,7 +76,7 @@ fonction = "binary_cross_entropy"
 [losses.consistency]
 # Le latent prédit est-il celui de la vraie image suivante ? "mse_normalisee" divise l'écart
 # par la variance de chaque coordonnée, "mse" non. Sinon, chemin d'une fonction
-# (predit, cible) -> loss.
+# (predit, cible) -> loss. Commencer autour de 0.01 : trop grand, il ralentit l'apprentissage.
 lambda = 0
 fonction = "mse_normalisee"
 
