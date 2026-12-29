@@ -203,3 +203,58 @@ def test_sans_gel(deux_transitions):
     assert phases == {"dynamique"}
     assert ecarts["autoencodeur"] > 0
     assert ecarts["dynamique"] > 0
+
+
+def apprendre(donnees, gel, **reglages):
+    """Faire une mise à jour par phase et renvoyer le modèle et ses bilans."""
+    modele = creer_modele("sigmoid")
+    config = configuration(1)
+    config["entrainement"].update(gel_autoencodeur=gel, **reglages)
+    bilans = [bilan for _, bilan in modele.entrainer(donnees, donnees, config)]
+    return modele, bilans
+
+
+@pytest.mark.parametrize("reglages", [{}, {"bruit_latent": 0}], ids=["absent", "zero"])
+def test_sans_bruit(deux_transitions, reglages):
+    """8. Sans bruit, l'entraînement mesure la même BCE que la validation."""
+    _, (initial, premier) = apprendre(deux_transitions, 0, **reglages)
+    # Un seul batch, identique en validation : la loss du premier passage est
+    # calculée avec les poids de départ, comme le bilan de l'époque 0.
+    assert premier["train_loss"] == pytest.approx(initial["modele"]["bce"], abs=1e-7)
+
+
+@pytest.mark.parametrize("gel", [0, 1], ids=["ensemble", "ae_puis_dynamique"])
+def test_bruit_reproductible(deux_transitions, gel):
+    """9. La même graine redonne les mêmes poids, différents de ceux sans bruit."""
+    premier, second, sans = (
+        apprendre(deux_transitions, gel, bruit_latent=bruit)[0].state_dict()
+        for bruit in (0.5, 0.5, 0)
+    )
+    torch.testing.assert_close(premier, second, rtol=0, atol=0)
+    for reseau in ("autoencodeur", "dynamique"):
+        assert any(not torch.equal(premier[nom], sans[nom])
+                   for nom in sans if nom.startswith(reseau))
+
+
+def test_bruit_avant_et_apres_la_dynamique(deux_transitions):
+    """10. Deux passages du même batch reçoivent quatre tirages différents."""
+    modele = creer_modele("sigmoid")
+    modele._preparer_bruit({"bruit_latent": 0.02, "graine": 42})
+    recus, decodes = [], []
+    modele.dynamique.register_forward_pre_hook(
+        lambda _, entrees: recus.append(entrees[0]))
+    modele.autoencodeur.decodeur.register_forward_pre_hook(
+        lambda _, entrees: decodes.append(entrees[0]))
+    modele.autoencodeur.fige = True
+    batch = next(deux_transitions.batchs_transitions(2))
+    for _ in range(2):
+        modele._perte(batch, nn.BCELoss())
+    # Images noires et poids nuls : sans bruit, l'encodeur et la dynamique
+    # donnent exactement 0. Chaque valeur observée est donc le bruit lui-même.
+    tirages = recus + decodes
+    assert len(tirages) == 4
+    for i, tirage in enumerate(tirages):
+        assert tirage.abs().min() > 0
+        # Une valeur normale dépasse 6 epsilons environ 2 fois sur un milliard.
+        assert tirage.abs().max() < 6 * 0.02
+        assert not any(torch.equal(tirage, autre) for autre in tirages[:i])
