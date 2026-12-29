@@ -24,7 +24,8 @@ class FauxModele(torch.nn.Module):
         self.dynamique = SimpleNamespace(
             nombre_commandes=len(TOUCHES), longueur_historique=longueur
         )
-        self.autoencodeur = SimpleNamespace(forme_image=forme)
+        # L'historique tient lieu de latent.
+        self.autoencodeur = SimpleNamespace(forme_image=forme, encoder=lambda h: h)
         self.sortie = sortie
         self.historiques = []
         self.commandes = []
@@ -34,6 +35,11 @@ class FauxModele(torch.nn.Module):
         self.historiques.append(historique[0].clone())
         self.commandes.append(commandes[0].tolist())
         return self.sortie(historique)
+
+    def predire(self, historique, commandes):
+        """Faire glisser la fenêtre comme le ferait un encodage séparé."""
+        image = self(historique, commandes)
+        return torch.cat((historique[:, 1:], image[:, None]), dim=1), image
 
 
 def constante(*pixels):

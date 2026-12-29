@@ -12,6 +12,13 @@ CONFIG_DEFAUT = Path(__file__).resolve().parents[1] / "pipeline.toml"
 ENVIRONNEMENTS = CONFIG_DEFAUT.parent / "environments"
 
 
+def verifier_pas_latents(valeur: int) -> int:
+    """Accepter 0, un nombre de pas, ou -1 pour ne jamais repasser par une image."""
+    if type(valeur) is not int or valeur < -1:
+        raise ValueError(f"pas_latents doit être un entier, au moins -1 : {valeur}")
+    return valeur
+
+
 def jeux_disponibles() -> list[str]:
     """Lister les jeux dans un ordre stable, sans charger le TOML."""
     return sorted(
@@ -59,6 +66,12 @@ def analyser_config(contenu: bytes) -> dict:
     graine_split = config["dataset"].get("graine_split", config["experience"]["graine"])
     if type(graine_split) is not int:
         raise ValueError("dataset.graine_split doit être un entier")
+
+    simulation = config.get("simulation", {})
+    verifier_pas_latents(simulation.get("pas_latents", 0))
+    limite = simulation.get("pas_simulation", 200)
+    if type(limite) is not int or limite < 1:
+        raise ValueError("simulation.pas_simulation doit être un entier positif")
 
     fractions = [
         config["dataset"][f"fraction_{split}"]
@@ -108,9 +121,6 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
             verifier_optimisation(modele)
         except (KeyError, ValueError) as erreur:
             raise ValueError(f"{section}.optimizer : {erreur}") from erreur
-        limite = modele.get("pas_simulation", 200)
-        if type(limite) is not int or limite < 1:
-            raise ValueError(f"{section}.pas_simulation doit être un entier positif")
 
     return dossier_dataset(config, chemin)
 

@@ -3,15 +3,16 @@
 import torch
 
 from utils.dataset import encoder_commandes
-from utils.simulation import arrondir_pixels
+from utils.simulation import Deroulement
 
 
 def simulation_exacte(modele, dataset, reglages: dict) -> float:
     """Renvoyer la part d'images entièrement justes, entre 0 et 1.
 
     Chaque partie part de sa première image et reprend ses touches. Le modèle ne
-    revoit ensuite que ses propres images, comme en simulation. Un seul pixel faux
-    rend l'image fausse. `pas_simulation` (200 par défaut) limite chaque partie.
+    revoit ensuite que ses propres prédictions, comme en simulation. Un seul pixel
+    faux rend l'image fausse. `pas_simulation` (200 par défaut) limite chaque partie
+    et `pas_latents` (0 par défaut) choisit quand repasser par une image.
     """
     limite = reglages.get("pas_simulation", 200)
     device = next(modele.parameters()).device
@@ -28,19 +29,17 @@ def simulation_exacte(modele, dataset, reglages: dict) -> float:
         for tenseurs in zip(*parties)
     )
 
-    etendue = dataset.pixel_max - dataset.pixel_min
     # Même amorce que la simulation : l'image de départ remplit l'historique.
-    historique = images[0].unsqueeze(1).repeat_interleave(
-        dataset.longueur_historique, dim=1
+    deroulement = Deroulement(
+        modele,
+        images[0].unsqueeze(1).repeat_interleave(dataset.longueur_historique, dim=1),
+        dataset.pixel_min, dataset.pixel_max, reglages.get("pas_latents", 0),
     )
     justes = torch.zeros((), dtype=torch.long, device=device)
     for pas in range(longueurs[0]):
         en_cours = sum(longueur > pas for longueur in longueurs)
-        historique = historique[:en_cours]
-        normalise = (historique.float() - dataset.pixel_min) / etendue
-        sortie = modele(normalise, commandes[pas, :en_cours].float())
-        prediction = arrondir_pixels(sortie, dataset.pixel_min, dataset.pixel_max)
+        deroulement.garder(en_cours)
+        prediction = deroulement.avancer(commandes[pas, :en_cours].float())
         reelle = images[pas + 1, :en_cours]
         justes += (prediction == reelle).flatten(1).all(1).sum()
-        historique = torch.cat((historique[:, 1:], prediction[:, None]), dim=1)
     return justes.item() / sum(longueurs)

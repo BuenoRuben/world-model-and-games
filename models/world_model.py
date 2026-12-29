@@ -182,9 +182,19 @@ class WorldModel(Modele):
         forme = (self.dynamique.longueur_historique, *self.autoencodeur.forme_image)
         if historique.shape[1:] != forme:
             raise ValueError(f"Historique attendu par exemple : {forme}")
-        propres = self.autoencodeur.encoder(historique)
-        prochain = self.dynamique(self._bruiter(propres), commandes)
-        return self._decoder_prochain(prochain, propres)
+        return self.predire(self.autoencodeur.encoder(historique), commandes)[1]
+
+    def predire(self, latents: Tensor, commandes: Tensor) -> tuple[Tensor, Tensor]:
+        """Renvoyer les latents d'où partir au pas suivant et la nouvelle image.
+
+        En conjoint, le latent prédit décrit déjà la fenêtre décalée. En séparé,
+        il remplace celui de la plus ancienne image.
+        """
+        prochain = self.dynamique(self._bruiter(latents), commandes)
+        image = self._decoder_prochain(prochain, latents)
+        if self.dynamique.encodage == "separe":
+            prochain = torch.cat((latents[:, 1:], prochain[:, None]), dim=1)
+        return prochain, image
 
     def _decoder_prochain(self, prochain: Tensor, propres: Tensor) -> Tensor:
         """Bruiter le latent prédit en entraînement, puis décoder la nouvelle image.

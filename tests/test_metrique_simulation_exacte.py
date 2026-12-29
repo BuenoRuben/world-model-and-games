@@ -18,15 +18,17 @@ class Avance(nn.Module):
         super().__init__()
         self.bloquee = bloquee
         self.poids = nn.Parameter(torch.zeros(1))
+        # L'historique tient lieu de latent.
+        self.autoencodeur = SimpleNamespace(encoder=lambda historique: historique)
 
-    def forward(self, historique, commandes):
-        """Partir de la dernière image de chaque historique."""
+    def predire(self, historique, commandes):
+        """Partir de la dernière image et faire glisser la fenêtre."""
         image = historique[:, -1]
         suivante = image.roll(1, dims=-1)
         if self.bloquee is not None:
             reste = image[..., self.bloquee].flatten(1).any(1)
             suivante[reste] = image[reste]
-        return suivante
+        return torch.cat((historique[:, 1:], suivante[:, None]), dim=1), suivante
 
 
 def dataset(*longueurs):
