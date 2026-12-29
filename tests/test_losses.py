@@ -95,8 +95,8 @@ def test_latent_cible(encodage, attendu):
         architecture="mlp", mlp=dict(dimensions_cachees=[], activation=[]))))
     historiques = torch.tensor([[1., 2.], [4., 5.]]).reshape(2, 2, 1, 1, 1)
     suivantes = torch.tensor([3., 6.]).reshape(2, 1, 1, 1)
-    latents = modele._encoder_prochaine(historiques, suivantes)
-    assert latents.tolist() == attendu
+    latents = modele._encoder_prochaines(historiques, suivantes[:, None])
+    assert latents[:, 0].tolist() == attendu
 
 
 def test_cible_sans_bruit_ni_dropout():
@@ -105,12 +105,12 @@ def test_cible_sans_bruit_ni_dropout():
     modele._preparer_bruit({"bruit_latent": 0.5, "graine": 42})
     images = torch.rand(16, 1, 1, 4, 4)
     premiere, seconde = (
-        modele._encoder_prochaine(images, images[:, 0]) for _ in range(2)
+        modele._encoder_prochaines(images, images) for _ in range(2)
     )
     assert torch.equal(premiere, seconde)
     # Le dropout reste actif pour le reste de la mise à jour.
     assert modele.autoencodeur.training
-    assert not torch.equal(modele.autoencodeur.encoder(images), premiere)
+    assert not torch.equal(modele.autoencodeur.encoder(images), premiere[:, 0])
 
 
 def test_pas_de_derive(batch):

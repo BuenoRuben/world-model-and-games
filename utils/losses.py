@@ -36,6 +36,7 @@ class Losses(NamedTuple):
     lambda_reconstruction: float
     consistency: Callable[[Tensor, Tensor], Tensor]
     lambda_consistency: float
+    fenetre_prediction: bool
 
 
 def lire_losses(config: dict) -> Losses:
@@ -68,7 +69,10 @@ def lire_losses(config: dict) -> Losses:
                 or coefficient < 0):
             raise ValueError(f"losses.{nom}.lambda doit être fini, positif ou nul")
         valeurs += [fonction, coefficient]
-    losses = Losses(*valeurs)
+    fenetre = sections.get("prediction", {}).get("fenetre", False)
+    if type(fenetre) is not bool:
+        raise ValueError("losses.prediction.fenetre doit être true ou false")
+    losses = Losses(*valeurs, fenetre)
     if not losses.lambda_prediction and not losses.lambda_consistency:
         raise ValueError("losses : la dynamique a besoin d'un lambda non nul pour "
                          "prediction ou consistency")

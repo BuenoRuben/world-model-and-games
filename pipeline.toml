@@ -59,11 +59,19 @@ gel_autoencodeur = 0
 # fraction de l'écart-type de chaque coordonnée dans le batch : z + epsilon * std * N(0, 1).
 # Nouveau tirage à chaque batch. 0 : pas de bruit. Essayer d'abord 0.02.
 bruit_latent = 0
+# Pas enchaînés dans le latent à l'entraînement. 0 : une seule prédiction par départ.
+# 4 : cinq prédictions, chacune partant du latent précédent, notées en moyenne. Le bruit
+# s'ajoute à chaque pas, donc le baisser si l'apprentissage marche mal.
+# -1 : parties entières, avec dynamique.batch_size = -1. Pour la simulation, voir [simulation].
+pas_latents = 0
 
 # Loss totale = somme des lambda × loss. 0 désactive une loss. Seuls les rapports entre
 # les lambda comptent vraiment avec Adam. Voir Schemas/losses.svg.
 [losses.prediction]
-# L'image suivante est-elle la bonne ? binary_cross_entropy ou mse.
+# L'image suivante est-elle la bonne ? binary_cross_entropy ou mse. Avec plusieurs images
+# d'historique en conjoint, fenetre = true note toutes les images redonnées par le latent
+# prédit, pas seulement la nouvelle. Utile pour simulation.fenetre_decodee.
+fenetre = false
 lambda = 1
 fonction = "binary_cross_entropy"
 
@@ -150,6 +158,7 @@ optimizer_params = {}
 learning_rate = 0.001
 lr_scheduler = "aucun"
 lr_scheduler_params = {}
+# -1 : tous les départs d'une partie dans un batch, avec episodes_melanges = 1.
 batch_size = 64
 epochs = 60
 
