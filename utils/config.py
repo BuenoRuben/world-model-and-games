@@ -84,6 +84,9 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     gel = reglage.get("gel_autoencodeur", 1)
     if type(gel) not in (int, float) or not 0 <= gel <= 1:
         raise ValueError("entrainement.gel_autoencodeur doit être entre 0 et 1")
+    melanges = reglage.get("episodes_melanges", 1)
+    if type(melanges) is not int or melanges < 1:
+        raise ValueError("entrainement.episodes_melanges doit être un entier positif")
     bruit = reglage.get("bruit_latent", 0)
     if type(bruit) not in (int, float) or not math.isfinite(bruit) or bruit < 0:
         raise ValueError("entrainement.bruit_latent doit être fini, positif ou nul")

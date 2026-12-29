@@ -41,6 +41,15 @@ fraction_test = 0.1
 dataset = "carre-centre"
 graine = 42
 device = "auto"  # auto, cpu ou cuda
+# Nombre K de parties d'entraînement chargées ensemble, dont toutes les transitions sont
+# mélangées avant de former les batchs. C'est un compromis :
+# - 1 : peu de mémoire, mais un batch vient presque toujours d'une seule partie ;
+# - plus grand : batchs plus variés, mais K parties en mémoire à la fois. Une partie pèse
+#   environ 0.02 Mo pour le carré en 10 x 10, 0.08 Mo en 20 x 20 et 1 à 2 Mo pour Pong,
+#   et le double pendant le chargement.
+# Au-delà du nombre de parties, tout le dataset est mélangé. La validation et le test sont
+# des partitions séparées et ne sont jamais mélangés avec l'entraînement.
+episodes_melanges = 1
 # Commune à l'AE et à la dynamique : binary_cross_entropy ou mse.
 loss = "binary_cross_entropy"
 # 1 : l'AE apprend seul, puis il est figé pendant l'entraînement de la dynamique.

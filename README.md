@@ -261,7 +261,7 @@ uv run python -m scripts.entrainer
 
 Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats sont relatifs à ce fichier. La graine d'entraînement fixe l'initialisation et le mélange, indépendamment du split. Le choix `device = "auto"` utilise CUDA si disponible, sinon le CPU. On peut imposer `cpu` ou `cuda`. Les noms courts d'optimiseurs sont `adam`, `adamw` et `sgd`, voir [Régler l'optimiseur](#régler-loptimiseur).
 
-Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch peut se terminer sur un autre épisode, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
+Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch vient donc presque toujours d'un seul épisode. `entrainement.episodes_melanges = K` charge K épisodes ensemble et mélange toutes leurs transitions : les batchs sont plus variés, mais K épisodes occupent la mémoire. Ils viennent toujours de la partition d'entraînement. Un batch peut se terminer sur un autre groupe, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
 
 La dynamique apprend ensuite à travers l'AE. Avec un gel de 1, seuls ses poids changent. La loss `entrainement.loss` compare la nouvelle image décodée à l'image réelle.
 

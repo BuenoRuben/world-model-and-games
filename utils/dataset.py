@@ -100,12 +100,26 @@ def preparer_commandes(collecte: Path, dossier: Path, episodes: list[dict],
     }
 
 
+def _decouper(nombre: int, batch_size: int, remplis: int) -> Iterator[slice]:
+    """Compléter d'abord le batch entamé, puis découper en batchs entiers."""
+    debut = 0
+    fin = batch_size - remplis
+    while debut < nombre:
+        yield slice(debut, min(fin, nombre))
+        debut, fin = fin, fin + batch_size
+
+
 class DatasetEpisodes(Dataset):
     """Fournir un historique, la commande courante et l'image suivante."""
 
-    def __init__(self, dossier: Path, split: str):
-        """Lire les indices sans décompresser les épisodes."""
+    def __init__(self, dossier: Path, split: str, episodes_melanges: int = 1):
+        """Lire les indices sans décompresser les épisodes.
+
+        `episodes_melanges` fixe combien d'épisodes de cette partition sont chargés
+        et mélangés ensemble. Il ne sert que si l'ordre est aléatoire.
+        """
         self.dossier = Path(dossier)
+        self.episodes_melanges = episodes_melanges
         (metadonnees, self.dossier_commandes,
          self.cle_commandes) = lire_partitions(self.dossier)
         self.collecte = self.dossier / metadonnees["collecte"]
@@ -197,13 +211,19 @@ class DatasetEpisodes(Dataset):
     def _parcourir(
         self, batch_size: int, rng: np.random.Generator | None, *, transitions: bool,
     ) -> Iterator[tuple[torch.Tensor, ...]]:
-        """Mélanger épisodes puis transitions si un générateur est fourni."""
+        """Mélanger épisodes puis transitions si un générateur est fourni.
+
+        Les épisodes sont tirés par groupes de `episodes_melanges`. Les transitions
+        d'un groupe sont toutes mélangées entre elles avant de passer au suivant.
+        """
         if type(batch_size) is not int or batch_size < 1:
             raise ValueError("batch_size doit être un entier positif")
         episodes = np.arange(len(self.episodes))
+        taille_groupe = 1
         if rng is not None:
             rng.shuffle(episodes)
-        # Seul le batch incomplet passe d'un épisode au suivant. Les indices
+            taille_groupe = self.episodes_melanges
+        # Seul le batch incomplet passe d'un groupe au suivant. Les indices
         # d'un historique sont toujours calculés dans son épisode d'origine.
         historiques = np.empty(
             (batch_size, self.longueur_historique, *self.forme_image), dtype=np.uint8
@@ -222,22 +242,33 @@ class DatasetEpisodes(Dataset):
             return historique, commande, self._normaliser(cibles[:taille])
 
         remplis = 0
-        for episode in episodes:
-            images = self._lire_images(episode)
-            touches = self._lire_commandes(episode) if transitions else None
-            pas = np.arange(len(images) - 1)
+        for debut_groupe in range(0, len(episodes), taille_groupe):
+            groupe = episodes[debut_groupe:debut_groupe + taille_groupe]
+            series = [self._lire_images(episode) for episode in groupe]
+            longueurs = [len(serie) - 1 for serie in series]
+            # Position de la première image de l'épisode de chaque transition.
+            premieres = np.repeat(
+                np.cumsum([0, *(n + 1 for n in longueurs[:-1])]), longueurs
+            )
+            pas = np.concatenate([np.arange(n) for n in longueurs])
+            images = np.concatenate(series)
+            del series
+            if transitions:
+                touches = np.concatenate([self._lire_commandes(e) for e in groupe])
+            ordre = np.arange(len(pas))
             if rng is not None:
-                rng.shuffle(pas)
-            debut = 0
-            while debut < len(pas):
-                taille = min(batch_size - remplis, len(pas) - debut)
-                choisis = pas[debut:debut + taille]
-                historiques[remplis:remplis + taille] = images[self._indices(choisis)]
+                rng.shuffle(ordre)
+            for tranche in _decouper(len(ordre), batch_size, remplis):
+                choisis = ordre[tranche]
+                fin = remplis + len(choisis)
+                debuts = premieres[choisis]
+                historiques[remplis:fin] = images[
+                    debuts[:, None] + self._indices(pas[choisis])
+                ]
                 if transitions:
-                    commandes[remplis:remplis + taille] = touches[choisis]
-                    cibles[remplis:remplis + taille] = images[choisis + 1]
-                remplis += taille
-                debut += taille
+                    commandes[remplis:fin] = touches[choisis]
+                    cibles[remplis:fin] = images[debuts + pas[choisis] + 1]
+                remplis = fin
                 if remplis == batch_size:
                     yield lot(remplis)
                     remplis = 0
