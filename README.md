@@ -307,7 +307,7 @@ En simulation, une petite erreur sur le latent prédit peut suffire à changer l
 | AE seul | Entre l'encodeur et le décodeur |
 | Dynamique, quel que soit le gel | Sur les latents qu'elle reçoit, puis sur celui qu'elle prédit, avant le décodeur |
 
-Aucun bruit en validation, en test ou en simulation. `train_loss` est mesurée avec le bruit et peut donc dépasser la loss de validation.
+Le mode du world model décide : `train()` active le bruit, même si l'AE est figé, et `eval()` le coupe. Il n'y en a donc aucun en validation, en test ou en simulation. `train_loss` est mesurée avec le bruit et peut donc dépasser la loss de validation.
 
 **Borner le latent avec le bruit.** Sinon, l'AE peut agrandir son latent jusqu'à rendre le bruit négligeable. Choisir `tanh` pour `autoencodeur.encodeur.activation_linear` et pour `dynamique.mlp.activation_sortie` : toutes les valeurs restent entre -1 et 1, ce qui simplifie aussi l'affichage. Sur cet intervalle, 20 positions régulières sont espacées de 0,105, d'où l'epsilon de départ conseillé de 0,02.
 

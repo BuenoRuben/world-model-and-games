@@ -64,8 +64,11 @@ class Modele(nn.Module):
             self._generateur_bruit.manual_seed(communs["graine"])
 
     def _bruiter(self, latents: Tensor) -> Tensor:
-        """Ajouter un nouveau tirage normal, uniquement appelé par `_perte`."""
-        if not self._bruit:
+        """Ajouter un nouveau tirage normal si ce modèle est en mode entraînement.
+
+        `train()` active donc le bruit et `eval()` le coupe, comme le dropout.
+        """
+        if not (self.training and self._bruit):
             return latents
         tirage = torch.randn(
             latents.shape, generator=self._generateur_bruit,

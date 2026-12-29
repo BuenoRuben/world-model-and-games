@@ -45,7 +45,11 @@ class WorldModel(Modele):
         return cls(ae, dynamique)
 
     def train(self, mode: bool = True) -> "WorldModel":
-        """Maintenir les composants figés en mode évaluation."""
+        """Maintenir les composants figés en mode évaluation.
+
+        Le bruit suit le mode du world model : un AE figé reçoit quand même du
+        bruit sur ses latents pendant l'entraînement de la dynamique.
+        """
         super().train(mode)
         if mode:
             for composant in (self.autoencodeur, self.dynamique):
@@ -101,15 +105,10 @@ class WorldModel(Modele):
         return groupes
 
     def _perte(self, batch, critere):
-        """Bruiter les latents et garder la reconstruction si l'AE change aussi.
-
-        Le bruit s'ajoute avant la dynamique, puis à sa prédiction avant le
-        décodeur, avec deux tirages différents.
-        """
+        """Garder la reconstruction dans la loss quand l'AE change aussi."""
         historique, commandes, cible = batch
         latents = self._bruiter(self.autoencodeur.encoder(historique))
-        prochain = self._bruiter(self.dynamique(latents, commandes))
-        prediction = critere(self._decoder_prochaine(prochain), cible)
+        prediction = critere(self._predire(latents, commandes), cible)
         loss = prediction
         if not self.autoencodeur.fige:
             loss = prediction + critere(self.autoencodeur.decoder(latents), historique)
@@ -136,10 +135,11 @@ class WorldModel(Modele):
         forme = (self.dynamique.longueur_historique, *self.autoencodeur.forme_image)
         if historique.shape[1:] != forme:
             raise ValueError(f"Historique attendu par exemple : {forme}")
-        latents = self.autoencodeur.encoder(historique)
-        return self._decoder_prochaine(self.dynamique(latents, commandes))
+        latents = self._bruiter(self.autoencodeur.encoder(historique))
+        return self._predire(latents, commandes)
 
-    def _decoder_prochaine(self, latents: Tensor) -> Tensor:
-        """Décoder la nouvelle image à partir des latents prédits."""
-        images = self.autoencodeur.decoder(latents)
+    def _predire(self, latents: Tensor, commandes: Tensor) -> Tensor:
+        """Prédire le prochain latent, le bruiter en entraînement, puis le décoder."""
+        prochain = self._bruiter(self.dynamique(latents, commandes))
+        images = self.autoencodeur.decoder(prochain)
         return images[:, -1] if self.dynamique.encodage == "conjoint" else images

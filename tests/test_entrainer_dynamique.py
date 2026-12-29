@@ -236,25 +236,75 @@ def test_bruit_reproductible(deux_transitions, gel):
                    for nom in sans if nom.startswith(reseau))
 
 
-def test_bruit_avant_et_apres_la_dynamique(deux_transitions):
-    """10. Deux passages du même batch reçoivent quatre tirages différents."""
-    modele = creer_modele("sigmoid")
-    modele._preparer_bruit({"bruit_latent": 0.02, "graine": 42})
+def observer_latents(modele):
+    """Relever ce que reçoivent la dynamique et le décodeur, avec le mode du modèle."""
     recus, decodes = [], []
     modele.dynamique.register_forward_pre_hook(
-        lambda _, entrees: recus.append(entrees[0]))
+        lambda _, entrees: recus.append((modele.training, entrees[0])))
     modele.autoencodeur.decodeur.register_forward_pre_hook(
-        lambda _, entrees: decodes.append(entrees[0]))
-    modele.autoencodeur.fige = True
-    batch = next(deux_transitions.batchs_transitions(2))
-    for _ in range(2):
-        modele._perte(batch, nn.BCELoss())
-    # Images noires et poids nuls : sans bruit, l'encodeur et la dynamique
-    # donnent exactement 0. Chaque valeur observée est donc le bruit lui-même.
-    tirages = recus + decodes
-    assert len(tirages) == 4
+        lambda _, entrees: decodes.append((modele.training, entrees[0])))
+    return recus, decodes
+
+
+def verifier_tirages(tirages):
+    """Images noires et poids nuls donnent un latent nul : le reste est du bruit."""
     for i, tirage in enumerate(tirages):
         assert tirage.abs().min() > 0
         # Une valeur normale dépasse 6 epsilons environ 2 fois sur un milliard.
         assert tirage.abs().max() < 6 * 0.02
         assert not any(torch.equal(tirage, autre) for autre in tirages[:i])
+
+
+def test_bruit_selon_le_mode(deux_transitions):
+    """10. train() bruite avant et après la dynamique, eval() coupe tout."""
+    modele = creer_modele("sigmoid")
+    modele._preparer_bruit({"bruit_latent": 0.02, "graine": 42})
+    recus, decodes = observer_latents(modele)
+    batch = next(deux_transitions.batchs_transitions(2))
+    modele.autoencodeur.fige = True
+    modele.train()
+    for _ in range(2):
+        modele._perte(batch, nn.BCELoss())
+        modele(*batch[:2])
+    # Quatre passages, chacun avec un tirage avant et un après la dynamique.
+    assert len(recus) == len(decodes) == 4
+    verifier_tirages([latent for _, latent in recus + decodes])
+
+    recus.clear()
+    decodes.clear()
+    modele.eval()
+    modele._perte(batch, nn.BCELoss())
+    modele(*batch[:2])
+    assert len(recus) == len(decodes) == 2
+    assert all(torch.count_nonzero(latent) == 0 for _, latent in recus + decodes)
+
+
+@pytest.mark.parametrize("gel", [1, 0.9, 0])
+def test_bruit_quel_que_soit_le_gel(deux_transitions, gel):
+    """11. Le lanceur bruite les deux latents même si l'AE est figé."""
+    modele = creer_modele("sigmoid")
+    modele.autoencodeur.fige = True
+    recus, decodes = observer_latents(modele)
+    config = configuration(1)
+    config["entrainement"].update(gel_autoencodeur=gel, bruit_latent=0.02)
+    list(modele.entrainer(deux_transitions, deux_transitions, config))
+    # Le bilan initial, en évaluation, précède la seule mise à jour.
+    assert not recus[0][0] and torch.count_nonzero(recus[0][1]) == 0
+    recu, = [latent for entrainement, latent in recus if entrainement]
+    # Si l'AE apprend aussi, le décodeur sert ensuite à la reconstruction.
+    predit = [latent for entrainement, latent in decodes if entrainement][0]
+    verifier_tirages([recu, predit])
+
+
+def test_bruit_ae_seul(deux_transitions):
+    """12. L'AE appris seul décode un latent bruité, mais pas en évaluation."""
+    ae = creer_modele("sigmoid").autoencodeur
+    ae._preparer_bruit({"bruit_latent": 0.02, "graine": 42})
+    decodes = []
+    ae.decodeur.register_forward_pre_hook(
+        lambda _, entrees: decodes.append(entrees[0]))
+    batch = next(deux_transitions.batchs_historiques(2)),
+    ae.train()._perte(batch, nn.BCELoss())
+    verifier_tirages(decodes)
+    ae.eval()._perte(batch, nn.BCELoss())
+    assert torch.count_nonzero(decodes[1]) == 0
