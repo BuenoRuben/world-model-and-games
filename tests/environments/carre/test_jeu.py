@@ -1,9 +1,14 @@
 """Vérifier les déplacements du carré, ses bords et sa collecte."""
 
+from types import SimpleNamespace
+
 import pytest
+import torch
 
 from environments.carre.controleur import Controleur, Parametres
-from environments.carre.jeu import Regles
+from environments.carre.jeu import Regles, creer_jeu
+from models.world_model import WorldModel
+from utils.config import ENVIRONNEMENTS, charger_config
 from .fabrique import fabriquer_jeu
 
 
@@ -69,3 +74,20 @@ def test_bords_encore_visites(jeu):
             au_bord += jeu.x in (0, 19) or jeu.y in (0, 19)
             total += 1
     assert 0.05 < au_bord / total < 0.35
+
+
+def test_image_10_x_10():
+    """Le jeu et le modèle de pipeline-10x10.toml gardent la même taille d'image."""
+    config = charger_config(ENVIRONNEMENTS / "carre/pipeline-10x10.toml")
+    jeu = creer_jeu(config["jeux"]["carre"], 42)
+    for _ in range(12):
+        image, _ = jeu.avancer(["right", "down"])
+    # Le dernier pixel d'une image de 10 x 10 est à la ligne 9 et la colonne 9.
+    assert image.shape == (1, 10, 10)
+    assert image.nonzero().tolist() == [[0, 9, 9]]
+
+    dataset = SimpleNamespace(longueur_historique=1, forme_image=tuple(image.shape),
+                              vocabulaire=["left", "right", "up", "down"])
+    modele = WorldModel.depuis_config(config, dataset).eval()
+    prediction = modele(image.float()[None, None], torch.zeros(1, 4))
+    assert prediction.shape == (1, 1, 10, 10)

@@ -6,6 +6,21 @@ Un carré se déplace dans une image de 20 × 20 avec les quatre flèches. `jeux
 
 Le carré n'a pas d'élan. Sa colonne et sa ligne, visibles sur une seule image, décrivent tout son état. Un carré de 1 pixel a 20 × 20 = 400 positions. Deux latents peuvent donc suffire, un par axe.
 
+## Changer la taille de l'image
+
+`largeur` et `hauteur` se règlent dans `[jeux.carre]`. Pour des essais plus rapides, [pipeline-10x10.toml](pipeline-10x10.toml) contient une configuration complète en 10 × 10, soit 100 positions. Une nouvelle taille demande une nouvelle collecte et un nouveau dataset.
+
+Avec 125 parties, 60 époques prennent moins de 3 minutes sur une RTX 5050 pour ordinateur portable. Le modèle testé reconstruit les 100 positions, prédit exactement 99,0 % des déplacements et 81,4 % des images de promenades de 200 pas (une seule graine). Ces scores ne se comparent pas à ceux en 20 × 20, plus difficile.
+
+```powershell
+Copy-Item environments/carre/pipeline-10x10.toml pipeline.toml
+uv run python -m scripts.collecter --nom carre-10x10
+uv run python -m scripts.preparer_dataset --collecte carre-10x10 --nom carre-10x10
+uv run python -m scripts.entrainer
+```
+
+L'architecture de l'AE doit suivre. Avec deux couches de stride 2, une largeur de 10 devient 5 puis 2, et le décodeur remonte à 8 au lieu de 10. Le modèle est alors refusé. En 10 × 10, la seconde couche garde donc un stride de 1. Les tailles divisibles par 4, comme 8, 12 ou 16, gardent l'architecture de 20 × 20.
+
 ## Collecte
 
 Le [contrôleur](controleur.py) choisit une direction ou aucune sur chaque axe et la garde 1 à 10 pas.
