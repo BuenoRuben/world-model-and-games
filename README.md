@@ -311,6 +311,8 @@ Le mode du world model décide : `train()` active le bruit, même si l'AE est fi
 
 **Borner le latent avec le bruit.** Sinon, l'AE peut agrandir son latent jusqu'à rendre le bruit négligeable. Choisir `tanh` pour `autoencodeur.encodeur.activation_linear` et pour `dynamique.mlp.activation_sortie` : toutes les valeurs restent entre -1 et 1, ce qui simplifie aussi l'affichage. Sur cet intervalle, 20 positions régulières sont espacées de 0,105, d'où l'epsilon de départ conseillé de 0,02.
 
+**Avec `tanh` et des images presque noires, régler aussi `autoencodeur.decodeur.biais_sortie`.** Sur le carré de 1 pixel, `tanh` seul échoue, avec ou sans bruit : en moins de 50 batchs, toutes les images donnent le même latent, collé à une borne. Le décodeur commence en effet par assombrir toute l'image, ce qui pousse tous les latents dans la même direction. Partir d'une image déjà sombre l'évite. Avec p la part de pixels allumés et une sigmoid en sortie, choisir `ln(p / (1 − p))`, soit environ -6 pour 1 pixel sur 400. Sans ce réglage, l'initialisation de PyTorch est conservée.
+
 Le bruit a son propre générateur, initialisé par `entrainement.graine`. L'activer ne change donc ni les poids initiaux ni l'ordre des exemples.
 
 **Juger le résultat sur une simulation longue.** Le bruit peut dégrader la prédiction à un pas tout en améliorant la suite. Or `val_bce` et le choix des meilleurs poids ne regardent qu'un pas.

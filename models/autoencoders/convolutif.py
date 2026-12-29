@@ -1,6 +1,6 @@
 """Autoencodeur à convolutions configurable par couche."""
 
-from math import prod
+from math import isfinite, prod
 
 from torch import Tensor, nn
 
@@ -96,6 +96,22 @@ class AutoencodeurConvolutif(Auto_Encoder):
             creer_activation(expansion, "decodeur.activation_linear"),
             nn.Unflatten(1, cartes), decodeur,
         )
+        self._initialiser_sortie(config["decodeur"].get("biais_sortie"))
+
+    def _initialiser_sortie(self, biais: float | None) -> None:
+        """Choisir la clarté des premières images, sans toucher aux autres poids.
+
+        Sur des images presque noires, le décodeur commence sinon par assombrir
+        tous les pixels. Cette poussée commune à tous les exemples peut coller
+        les latents à une borne de tanh, où le gradient disparaît.
+        """
+        if biais is None:
+            return
+        if type(biais) not in (int, float) or not isfinite(biais):
+            raise ValueError("autoencodeur.decodeur.biais_sortie doit être un nombre")
+        couches = (nn.Linear, nn.ConvTranspose2d)
+        derniere = [c for c in self.decodeur.modules() if isinstance(c, couches)][-1]
+        nn.init.constant_(derniere.bias, biais)
 
     def encoder(self, images: Tensor) -> Tensor:
         """Fusionner temps et canaux en conjoint, garder le temps en séparé."""

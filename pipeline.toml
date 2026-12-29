@@ -94,6 +94,10 @@ padding = [1, 1]
 activation = ["relu", "sigmoid"]
 # Garder la dernière valeur à 0 : cette couche produit l'image.
 dropout = [0, 0]
+# Biais de départ de la dernière couche, facultatif. Avec p la part de pixels allumés,
+# prendre ln(p / (1 - p)) : ici 1 pixel sur 400, soit -6. Sans lui, tanh sature dès le
+# début et tous les latents deviennent identiques.
+biais_sortie = -6
 
 [dynamique]
 # En chargement, nom exact, avec l'AE qui a servi à l'entraîner.
