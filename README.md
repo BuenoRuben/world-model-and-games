@@ -311,7 +311,7 @@ Le mode du world model décide : `train()` active le bruit, même si l'AE est fi
 
 **Un bruit à l'échelle des latents.** `std` est l'écart-type de chaque coordonnée des latents encodés, mesuré sur le batch (et sur les images de l'historique en encodage séparé). Le même sert avant et après la dynamique. Avec un bruit fixe, l'AE pourrait agrandir ses latents jusqu'à le rendre négligeable. Ici, des latents 10 fois plus grands reçoivent un bruit 10 fois plus grand, et le gradient en tient compte.
 
-Pour choisir epsilon, comparer le bruit à la distance entre deux états voisins. Sur une grille régulière de 20 × 20 positions, elle vaut 0,17 écart-type. Un epsilon de 0,03 reste nettement sous la moitié de cette distance.
+Pour choisir epsilon, comparer le bruit à la distance entre deux états voisins. Sur une grille régulière de 20 × 20 positions, elle vaut 0,17 écart-type. La frontière est donc à 0,087. Sur le carré, 0,02 a donné le meilleur résultat et 0,1 empêche d'apprendre.
 
 **Éviter `tanh` comme borne du latent.** Sur le carré de 1 pixel, `tanh` a échoué avec ou sans bruit : en moins de 50 batchs, toutes les images donnaient le même latent, collé à une borne. Garder `identity`.
 

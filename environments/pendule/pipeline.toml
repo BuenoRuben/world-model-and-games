@@ -49,7 +49,7 @@ loss = "binary_cross_entropy"
 gel_autoencodeur = 0
 # Bruit normal ajouté aux latents, pendant l'entraînement seulement. Epsilon est une
 # fraction de l'écart-type de chaque coordonnée dans le batch : z + epsilon * std * N(0, 1).
-# Nouveau tirage à chaque batch. 0 : pas de bruit. Essayer d'abord 0.03.
+# Nouveau tirage à chaque batch. 0 : pas de bruit. Essayer d'abord 0.02.
 bruit_latent = 0
 
 [autoencodeur]
