@@ -22,8 +22,6 @@ La projection finale de l'encodeur produit toujours `dimension_latente` valeurs.
 Garder `activation_linear = "identity"` pour laisser ces valeurs libres.
 Si une coordonnée vaut −2, une ReLU en sortie de la dynamique empêcherait de
 la prédire. Une sigmoïde limiterait toutes les coordonnées à l'intervalle de 0 à 1.
-Avec [du bruit sur le latent](../README.md#ajouter-du-bruit-sur-le-latent), choisir
-`tanh` à la sortie de l'encodeur et de la dynamique, pour borner les deux entre -1 et 1.
 La sigmoïde du décodeur sert, elle, à produire des pixels normalisés pour la BCE.
 
 ## Configurer la dynamique

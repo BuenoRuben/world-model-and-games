@@ -63,18 +63,26 @@ class Modele(nn.Module):
             self._generateur_bruit = torch.Generator(device)
             self._generateur_bruit.manual_seed(communs["graine"])
 
-    def _bruiter(self, latents: Tensor) -> Tensor:
+    def _bruiter(self, latents: Tensor, reference: Tensor | None = None) -> Tensor:
         """Ajouter un nouveau tirage normal si ce modèle est en mode entraînement.
 
         `train()` active donc le bruit et `eval()` le coupe, comme le dropout.
+        L'écart-type du bruit est une fraction de celui de chaque coordonnée de
+        `reference` (par défaut `latents`), mesuré sur tout le batch. Le gradient
+        le traverse : agrandir les latents agrandit aussi le bruit et ne permet
+        pas de l'éviter.
         """
         if not (self.training and self._bruit):
             return latents
+        reference = latents if reference is None else reference
+        variance = reference.flatten(0, -2).var(dim=0, correction=0)
+        # Sans ce terme, des latents tous identiques donneraient un gradient infini.
+        ecart_type = (variance + 1e-8).sqrt()
         tirage = torch.randn(
             latents.shape, generator=self._generateur_bruit,
             device=latents.device, dtype=latents.dtype,
         )
-        return latents + self._bruit * tirage
+        return latents + self._bruit * ecart_type * tirage
 
     @property
     def fige(self) -> bool:

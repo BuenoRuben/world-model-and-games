@@ -300,7 +300,7 @@ Un AE chargé n'est jamais modifié. Sa version adaptée est enregistrée dans u
 
 ### Ajouter du bruit sur le latent
 
-En simulation, une petite erreur sur le latent prédit peut suffire à changer l'image décodée. `entrainement.bruit_latent` entraîne les réseaux à supporter ces erreurs. Il fixe l'epsilon d'un bruit normal : `z + epsilon × N(0, 1)`, avec un nouveau tirage à chaque passage. 0 (par défaut) ne change rien.
+En simulation, une petite erreur sur le latent prédit peut suffire à changer l'image décodée. `entrainement.bruit_latent` entraîne les réseaux à supporter ces erreurs. Il fixe l'epsilon d'un bruit normal : `z + epsilon × std × N(0, 1)`, avec un nouveau tirage à chaque passage. 0 (par défaut) ne change rien.
 
 | Phase | Où le bruit est ajouté |
 |---|---|
@@ -309,7 +309,9 @@ En simulation, une petite erreur sur le latent prédit peut suffire à changer l
 
 Le mode du world model décide : `train()` active le bruit, même si l'AE est figé, et `eval()` le coupe. Il n'y en a donc aucun en validation, en test ou en simulation. `train_loss` est mesurée avec le bruit et peut donc dépasser la loss de validation.
 
-**Borner le latent avec le bruit.** Sinon, l'AE peut agrandir son latent jusqu'à rendre le bruit négligeable. Choisir `tanh` pour `autoencodeur.encodeur.activation_linear` et pour `dynamique.mlp.activation_sortie` : toutes les valeurs restent entre -1 et 1, ce qui simplifie aussi l'affichage. Sur cet intervalle, 20 positions régulières sont espacées de 0,105, d'où l'epsilon de départ conseillé de 0,02.
+**Un bruit à l'échelle des latents.** `std` est l'écart-type de chaque coordonnée des latents encodés, mesuré sur le batch (et sur les images de l'historique en encodage séparé). Le même sert avant et après la dynamique. Avec un bruit fixe, l'AE pourrait agrandir ses latents jusqu'à le rendre négligeable. Ici, des latents 10 fois plus grands reçoivent un bruit 10 fois plus grand, et le gradient en tient compte.
+
+Pour choisir epsilon, comparer le bruit à la distance entre deux états voisins. Sur une grille régulière de 20 × 20 positions, elle vaut 0,17 écart-type. Un epsilon de 0,03 reste nettement sous la moitié de cette distance.
 
 **Avec `tanh` et des images presque noires, régler aussi `autoencodeur.decodeur.biais_sortie`.** Sur le carré de 1 pixel, `tanh` seul échoue, avec ou sans bruit : en moins de 50 batchs, toutes les images donnent le même latent, collé à une borne. Le décodeur commence en effet par assombrir toute l'image, ce qui pousse tous les latents dans la même direction. Partir d'une image déjà sombre l'évite. Avec p la part de pixels allumés et une sigmoid en sortie, choisir `ln(p / (1 − p))`, soit environ -6 pour 1 pixel sur 400. Sans ce réglage, l'initialisation de PyTorch est conservée.
 
@@ -320,7 +322,7 @@ Le bruit a son propre générateur, initialisé par `entrainement.graine`. L'act
 Des bruits gaussiens proches sont utilisés dans ces articles.
 
 - [Beyond Compression](https://arxiv.org/abs/2609.30198) (2026), le plus proche pour l'AE : bruit d'écart-type fixe juste après l'encodeur, pour écarter les latents et laisser une marge d'erreur à la dynamique. Un second bruit est ajouté à l'entrée de la dynamique. Sur leur simulation physique, chacun réduit l'erreur à 15 pas, mais le second augmente celle à un pas.
-- [Embed to Control](https://arxiv.org/abs/1506.07365) (2015) : modèle variationnel qui tire au hasard les latents aux deux mêmes endroits, avant la dynamique et avant de décoder sa prédiction. Leur variance est apprise, alors qu'elle est fixe ici.
+- [Embed to Control](https://arxiv.org/abs/1506.07365) (2015) : modèle variationnel qui tire au hasard les latents aux deux mêmes endroits, avant la dynamique et avant de décoder sa prédiction. Leur variance est apprise, alors qu'elle suit ici l'étalement du batch.
 - [GameNGen](https://arxiv.org/abs/2408.14837) (2024) : bruit sur les images passées encodées d'un DOOM simulé. Son niveau varie et il est indiqué au modèle, ce qui n'est pas le cas ici. Sans ce bruit, la qualité chute après 10 à 20 images.
 - [FeelWorld](https://arxiv.org/abs/2607.24267) (2026) : bruit sur les latents prédits puis réutilisés pour prédire la suite, en robotique. Son effet n'est pas mesuré séparément.
 
