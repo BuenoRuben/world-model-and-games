@@ -139,6 +139,16 @@ uv run python -m utils.latent_2d --modele essai
 
 La simulation est à gauche et se joue au clavier. À droite, chaque point est un état vu dans les 100 premières parties d'entraînement. Le rouge augmente avec la colonne moyenne des pixels allumés, le bleu avec leur ligne. Un trait relie deux états successifs si l'image a bougé d'un pixel au plus. Un trait long montre donc deux états voisins à l'écran que le modèle a éloignés. Le cercle blanc montre le latent d'où partira le prochain pas. Avec `--pas-latents -1`, on le voit dériver s'il s'écarte des états connus.
 
+**Déplacer le point à la souris**
+
+```bash
+uv run python -m utils.latent_2d --modele essai --pas-latents -1 --interact
+```
+
+Attraper le cercle blanc et le glisser : la partie attend et l'image est décodée en direct. En relâchant, le jeu reprend depuis ce latent. Avec `pas_latents = 0`, l'image est réencodée aussitôt et le latent choisi est oublié : un avertissement le rappelle. Un autre signale un AE qui ne reconstruit pas ses images, par exemple entraîné avec la seule loss de prédiction. L'image décodée ne correspond alors pas aux points de la carte.
+
+Deux boutons sont toujours présents. **Pause** arrête la partie, mais on peut encore déplacer le point. **Niveaux de gris** (`--gris` au lancement) montre la sortie du décodeur avant l'arrondi. La cadence vient de `fps` dans `[jeux.<jeu>]`, ou de la collecte si cette section manque.
+
 ## Préparer le projet
 
 Avec Python 3.12 et uv, exécuter ces commandes à la racine du dépôt.
