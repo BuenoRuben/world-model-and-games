@@ -22,6 +22,9 @@ class Modele(nn.Module):
     compare (`_comparaisons`).
     """
 
+    _bruit = 0.0
+    _generateur_bruit = None
+
     def _batchs(
         self, dataset, batch_size: int, rng: np.random.Generator | None = None,
     ) -> Iterator[tuple[Tensor, ...]]:
@@ -46,6 +49,29 @@ class Modele(nn.Module):
         prediction, cible = self._comparaisons(batch, False)["modele"]
         loss = critere(prediction, cible)
         return loss, loss, cible.numel()
+
+    def _preparer_bruit(self, communs: dict) -> None:
+        """Réserver un générateur au bruit, initialisé par la graine d'entraînement.
+
+        Activer le bruit ne change ainsi ni l'initialisation, ni le mélange des
+        exemples, ni les tirages du dropout.
+        """
+        self._bruit = communs.get("bruit_latent", 0)
+        self._generateur_bruit = None
+        if self._bruit:
+            device = next(self.parameters()).device
+            self._generateur_bruit = torch.Generator(device)
+            self._generateur_bruit.manual_seed(communs["graine"])
+
+    def _bruiter(self, latents: Tensor) -> Tensor:
+        """Ajouter un nouveau tirage normal, uniquement appelé par `_perte`."""
+        if not self._bruit:
+            return latents
+        tirage = torch.randn(
+            latents.shape, generator=self._generateur_bruit,
+            device=latents.device, dtype=latents.dtype,
+        )
+        return latents + self._bruit * tirage
 
     @property
     def fige(self) -> bool:
@@ -123,6 +149,7 @@ class Modele(nn.Module):
         critere = CRITERES[communs["loss"]]()
         optimizer = OPTIMISEURS[reglages["optimizer"]](self._groupes(reglages))
         rng = np.random.default_rng(communs["graine"])
+        self._preparer_bruit(communs)
         metrique = "bce" if communs["loss"] == "binary_cross_entropy" else "mse"
         meilleur = math.inf
         meilleure_epoque = 0

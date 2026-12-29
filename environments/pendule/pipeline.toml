@@ -47,6 +47,10 @@ loss = "binary_cross_entropy"
 # Entre les deux : l'AE appris seul (ou chargé) s'adapte avec la dynamique, avec un
 # learning rate multiplié par 1 - gel. Exemple : 0.9 le fait changer 10 fois moins vite.
 gel_autoencodeur = 0
+# Epsilon du bruit normal ajouté aux latents, pendant l'entraînement seulement :
+# z + epsilon * N(0, 1), avec un nouveau tirage à chaque batch. 0 : pas de bruit.
+# Avec un latent borné par tanh, essayer d'abord 0.02.
+bruit_latent = 0
 
 [autoencodeur]
 nom = "_defaut"  # horodatage en création, nom exact en chargement

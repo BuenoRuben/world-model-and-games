@@ -298,6 +298,23 @@ En dessous de 1, on additionne deux loss : la reconstruction de l'historique et 
 
 Un AE chargé n'est jamais modifié. Sa version adaptée est enregistrée dans un nouveau dossier d'`autoencodeurs/`, au nom de la dynamique. Le gel ne change rien si la dynamique est chargée. Réutiliser un même AE pour comparer plusieurs dynamiques demande un gel de 1.
 
+### Ajouter du bruit sur le latent
+
+En simulation, une petite erreur sur le latent prédit peut suffire à changer l'image décodée. `entrainement.bruit_latent` entraîne les réseaux à supporter ces erreurs. Il fixe l'epsilon d'un bruit normal : `z + epsilon × N(0, 1)`, avec un nouveau tirage à chaque passage. 0 (par défaut) ne change rien.
+
+| Phase | Où le bruit est ajouté |
+|---|---|
+| AE seul | Entre l'encodeur et le décodeur |
+| Dynamique, quel que soit le gel | Sur les latents qu'elle reçoit, puis sur celui qu'elle prédit, avant le décodeur |
+
+Aucun bruit en validation, en test ou en simulation. `train_loss` est mesurée avec le bruit et peut donc dépasser la loss de validation.
+
+**Borner le latent avec le bruit.** Sinon, l'AE peut agrandir son latent jusqu'à rendre le bruit négligeable. Choisir `tanh` pour `autoencodeur.encodeur.activation_linear` et pour `dynamique.mlp.activation_sortie` : toutes les valeurs restent entre -1 et 1, ce qui simplifie aussi l'affichage. Sur cet intervalle, 20 positions régulières sont espacées de 0,105, d'où l'epsilon de départ conseillé de 0,02.
+
+Le bruit a son propre générateur, initialisé par `entrainement.graine`. L'activer ne change donc ni les poids initiaux ni l'ordre des exemples.
+
+[GameNGen](https://arxiv.org/abs/2408.14837) ajoute aussi un bruit gaussien, aux images passées encodées, pour stabiliser un jeu simulé. [FeelWorld](https://arxiv.org/abs/2607.24267) en ajoute au contexte pendant l'entraînement pour limiter l'accumulation d'erreurs, et [Beyond Compression](https://arxiv.org/abs/2609.30198) l'étudie parmi d'autres moyens de stabiliser de longues simulations physiques.
+
 ### Lire les résultats
 
 Chaque lancement archive le TOML, le commit et les paramètres effectifs dans le dossier indiqué au démarrage. `metriques.csv` contient une ligne par époque. L'époque 0 décrit les poids initiaux, sans loss d'entraînement. Les autres lignes donnent la loss pendant les mises à jour, les trois erreurs de validation et la durée en secondes, validation comprise. Les moyennes portent sur toutes les valeurs des images, canaux compris, même si le dernier batch est incomplet.

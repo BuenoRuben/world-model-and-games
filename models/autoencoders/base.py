@@ -38,6 +38,13 @@ class Auto_Encoder(Modele, ABC):
             comparaisons["copie"] = (historique, historique)
         return comparaisons
 
+    def _perte(self, batch, critere):
+        """Reconstruire depuis un latent bruité, pour tolérer de petites erreurs."""
+        historique, = batch
+        latents = self._bruiter(self.encoder(historique))
+        loss = critere(self.decoder(latents), historique)
+        return loss, loss, historique.numel()
+
     @property
     def encodage(self) -> str:
         """Distinguer une image par vecteur d'une fenêtre encodée ensemble."""
