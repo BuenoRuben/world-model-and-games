@@ -197,3 +197,11 @@ def test_gel_impossible(chemin, gel):
     with pytest.raises(ValueError, match="gel_autoencodeur"):
         entrainer(chemin)
     assert not (chemin.parent / "runs").exists()
+
+
+def test_bruit_negatif(chemin):
+    """15. Refuser un bruit négatif avant de créer un dossier."""
+    regler(chemin, "entrainement", bruit_latent=-0.1)
+    with pytest.raises(ValueError, match="bruit_latent"):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()

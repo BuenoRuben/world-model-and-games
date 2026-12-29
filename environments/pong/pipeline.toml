@@ -51,6 +51,10 @@ loss = "binary_cross_entropy"
 # Entre les deux : l'AE appris seul (ou chargé) s'adapte avec la dynamique, avec un
 # learning rate multiplié par 1 - gel. Exemple : 0.9 le fait changer 10 fois moins vite.
 gel_autoencodeur = 1
+# Bruit normal ajouté aux latents, pendant l'entraînement seulement. Epsilon est une
+# fraction de l'écart-type de chaque coordonnée dans le batch : z + epsilon * std * N(0, 1).
+# Nouveau tirage à chaque batch. 0 : pas de bruit. Essayer d'abord 0.02.
+bruit_latent = 0
 
 [autoencodeur]
 nom = "_defaut"  # horodatage en création, nom exact en chargement
@@ -66,7 +70,7 @@ learning_rate = 0.001
 batch_size = 64
 epochs = 20
 
-# Une valeur par couche. Cinq listes vides par bloc retirent les convolutions.
+# Une valeur par couche. Six listes vides par bloc retirent les convolutions.
 [autoencodeur.encodeur]
 # Attention, relu interdit les valeurs négatives et sigmoid limite le latent à [0, 1].
 # Garder identity pour laisser les coordonnées du latent libres.
@@ -76,6 +80,9 @@ kernel_size = [4, 4, 4]
 stride = [2, 2, 2]
 padding = [1, 1, 1]
 activation = ["relu", "relu", "relu"]
+# Dropout : une probabilité par couche, 0 <= p < 1. 0 ne coupe rien, 0.5 coupe chaque
+# canal une fois sur deux. Pendant l'entraînement seulement, jamais sur le latent.
+dropout = [0, 0, 0]
 
 # Pour la symétrie, inverser les paramètres spatiaux et les canaux intermédiaires.
 # "auto" reprend les canaux en entrée du réseau. BCELoss attend une sortie entre 0 et 1.
@@ -87,6 +94,8 @@ kernel_size = [4, 4, 4]
 stride = [2, 2, 2]
 padding = [1, 1, 1]
 activation = ["relu", "relu", "sigmoid"]
+# Garder la dernière valeur à 0 : cette couche produit l'image.
+dropout = [0, 0, 0]
 
 [dynamique]
 # En chargement, nom exact, avec l'AE qui a servi à l'entraîner.
@@ -104,9 +113,11 @@ epochs = 60
 [dynamique.mlp]
 # Entrée automatique : toutes les touches du dataset + D (conjoint) ou H × D (séparé).
 # H = longueur d'historique, D = dimension latente. Une activation par couche cachée.
-# Deux listes vides donnent une projection directe vers les D coordonnées de sortie.
+# Trois listes vides donnent une projection directe vers les D coordonnées de sortie.
 dimensions_cachees = [1024, 1024]
 activation = ["relu", "relu"]
+# Probabilité de couper chaque neurone, une valeur par couche cachée.
+dropout = [0, 0]
 # Garder identity : une activation bornée peut rendre certains latents impossibles
 # à prédire. Par exemple, relu exclut toutes les coordonnées négatives.
 activation_sortie = "identity"

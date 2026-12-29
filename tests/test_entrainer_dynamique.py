@@ -41,6 +41,12 @@ def deux_transitions():
     return Transitions([[0., 0.], [0., 0.]], [0., 1.], [0., 1.])
 
 
+@pytest.fixture
+def noir_et_blanc():
+    """Un historique noir et un blanc : chaque coordonnée vaut 0 puis 1."""
+    return Transitions([[0., 0.], [1., 1.]], [0., 1.], [0., 1.])
+
+
 def creer_modele(sortie):
     """Encoder chaque pixel dans une coordonnée et partir d'une dynamique nulle."""
     bloc = dict(canaux=[], kernel_size=[], stride=[], padding=[], activation=[])
@@ -203,3 +209,145 @@ def test_sans_gel(deux_transitions):
     assert phases == {"dynamique"}
     assert ecarts["autoencodeur"] > 0
     assert ecarts["dynamique"] > 0
+
+
+def apprendre(donnees, gel, **reglages):
+    """Faire une mise à jour par phase et renvoyer le modèle et ses bilans."""
+    modele = creer_modele("sigmoid")
+    config = configuration(1)
+    config["entrainement"].update(gel_autoencodeur=gel, **reglages)
+    bilans = [bilan for _, bilan in modele.entrainer(donnees, donnees, config)]
+    return modele, bilans
+
+
+@pytest.mark.parametrize("reglages", [{}, {"bruit_latent": 0}], ids=["absent", "zero"])
+def test_sans_bruit(deux_transitions, reglages):
+    """8. Sans bruit, l'entraînement mesure la même BCE que la validation."""
+    _, (initial, premier) = apprendre(deux_transitions, 0, **reglages)
+    # Un seul batch, identique en validation : la loss du premier passage est
+    # calculée avec les poids de départ, comme le bilan de l'époque 0.
+    assert premier["train_loss"] == pytest.approx(initial["modele"]["bce"], abs=1e-7)
+
+
+@pytest.mark.parametrize("gel", [0, 1], ids=["ensemble", "ae_puis_dynamique"])
+def test_bruit_reproductible(noir_et_blanc, gel):
+    """9. La même graine redonne les mêmes poids, différents de ceux sans bruit."""
+    premier, second, sans = (
+        apprendre(noir_et_blanc, gel, bruit_latent=bruit)[0].state_dict()
+        for bruit in (0.5, 0.5, 0)
+    )
+    torch.testing.assert_close(premier, second, rtol=0, atol=0)
+    for reseau in ("autoencodeur", "dynamique"):
+        assert any(not torch.equal(premier[nom], sans[nom])
+                   for nom in sans if nom.startswith(reseau))
+
+
+def observer_latents(modele):
+    """Relever ce que reçoivent la dynamique et le décodeur, avec le mode du modèle."""
+    recus, decodes = [], []
+    modele.dynamique.register_forward_pre_hook(
+        lambda _, entrees: recus.append((modele.training, entrees[0])))
+    modele.autoencodeur.decodeur.register_forward_pre_hook(
+        lambda _, entrees: decodes.append((modele.training, entrees[0])))
+    return recus, decodes
+
+
+def verifier_tirages(tirages):
+    """Contrôler des bruits d'epsilon 0,02 sur des latents d'écart-type 0,5."""
+    for i, tirage in enumerate(tirages):
+        assert tirage.abs().min() > 0
+        # Une valeur normale dépasse 6 écarts-types environ 2 fois sur un milliard.
+        assert tirage.abs().max() < 6 * 0.02 * 0.5
+        # L'ordre de grandeur suit celui des latents : au moins un quart d'epsilon.
+        assert tirage.abs().max() > 0.02 * 0.5 / 4
+        assert not any(torch.equal(tirage, autre) for autre in tirages[:i])
+
+
+def test_bruit_selon_le_mode(noir_et_blanc):
+    """10. train() bruite avant et après la dynamique, eval() coupe tout."""
+    modele = creer_modele("sigmoid")
+    modele._preparer_bruit({"bruit_latent": 0.02, "graine": 42})
+    recus, decodes = observer_latents(modele)
+    batch = next(noir_et_blanc.batchs_transitions(2))
+    # L'encodeur recopie les deux pixels, la dynamique de poids nuls donne 0.
+    propre = batch[0].flatten(1)
+    modele.autoencodeur.fige = True
+    modele.train()
+    for _ in range(2):
+        modele._perte(batch, nn.BCELoss())
+        modele(*batch[:2])
+    # Quatre passages, chacun avec un tirage avant et un après la dynamique.
+    assert len(recus) == len(decodes) == 4
+    verifier_tirages([latent - propre for _, latent in recus]
+                     + [latent for _, latent in decodes])
+
+    recus.clear()
+    decodes.clear()
+    modele.eval()
+    modele._perte(batch, nn.BCELoss())
+    modele(*batch[:2])
+    assert len(recus) == len(decodes) == 2
+    assert all(torch.equal(latent, propre) for _, latent in recus)
+    assert all(torch.count_nonzero(latent) == 0 for _, latent in decodes)
+
+
+@pytest.mark.parametrize("gel", [1, 0.9, 0])
+def test_bruit_quel_que_soit_le_gel(noir_et_blanc, gel):
+    """11. Un entraînement complet bruite les deux latents, même avec un AE figé."""
+    modele = creer_modele("sigmoid")
+    modele.autoencodeur.fige = True
+    recus, decodes = observer_latents(modele)
+    config = configuration(1)
+    config["entrainement"].update(gel_autoencodeur=gel, bruit_latent=0.02)
+    list(modele.entrainer(noir_et_blanc, noir_et_blanc, config))
+    propre = noir_et_blanc.historiques.flatten(1)
+    # Le bilan initial, en évaluation, précède la seule mise à jour.
+    assert not recus[0][0] and torch.equal(recus[0][1], propre)
+    recu, = [latent for entrainement, latent in recus if entrainement]
+    # Si l'AE apprend aussi, le décodeur sert ensuite à la reconstruction.
+    predit = [latent for entrainement, latent in decodes if entrainement][0]
+    verifier_tirages([recu - propre, predit])
+
+
+def test_bruit_ae_seul(noir_et_blanc):
+    """12. L'AE appris seul décode un latent bruité, mais pas en évaluation."""
+    ae = creer_modele("sigmoid").autoencodeur
+    ae._preparer_bruit({"bruit_latent": 0.02, "graine": 42})
+    decodes = []
+    ae.decodeur.register_forward_pre_hook(
+        lambda _, entrees: decodes.append(entrees[0]))
+    historiques = next(noir_et_blanc.batchs_historiques(2))
+    ae.train()._perte((historiques,), nn.BCELoss())
+    ae.eval()._perte((historiques,), nn.BCELoss())
+    verifier_tirages([decodes[0] - historiques.flatten(1)])
+    assert torch.equal(decodes[1], historiques.flatten(1))
+
+
+@pytest.mark.parametrize("forme", [(6, 2), (3, 2, 2)], ids=["conjoint", "separe"])
+def test_bruit_a_l_echelle_des_latents(forme):
+    """13. Une coordonnée 10 fois plus étalée reçoit un bruit 10 fois plus grand."""
+    latents = torch.arange(12.).reshape(forme)
+
+    def bruit(valeurs):
+        """Repartir de la même graine pour comparer deux jeux de latents."""
+        modele = creer_modele("sigmoid").train()
+        modele._preparer_bruit({"bruit_latent": 0.02, "graine": 42})
+        return modele._bruiter(valeurs) - valeurs
+
+    bruits = [bruit(latents), bruit(latents * torch.tensor([1., 10.]))]
+    # Même graine, même tirage : seule la seconde coordonnée change d'échelle.
+    torch.testing.assert_close(bruits[1][..., 0], bruits[0][..., 0])
+    torch.testing.assert_close(bruits[1][..., 1], 10 * bruits[0][..., 1],
+                               rtol=1e-3, atol=1e-4)
+    # L'écart-type porte sur tout le batch, pas sur chaque historique.
+    torch.testing.assert_close(bruits[0].reshape(6, 2), bruit(latents.reshape(6, 2)))
+
+
+def test_gradient_de_l_echelle():
+    """14. Le gradient tient compte du bruit supplémentaire de latents agrandis."""
+    modele = creer_modele("sigmoid").train()
+    modele._preparer_bruit({"bruit_latent": 0.5, "graine": 42})
+    latents = torch.tensor([[0., 0.], [1., 1.]], requires_grad=True)
+    modele._bruiter(latents).sum().backward()
+    # Un écart-type traité comme une constante donnerait exactement 1 partout.
+    assert (latents.grad - 1).abs().min() > 1e-3

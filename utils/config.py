@@ -83,6 +83,9 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     gel = reglage.get("gel_autoencodeur", 1)
     if type(gel) not in (int, float) or not 0 <= gel <= 1:
         raise ValueError("entrainement.gel_autoencodeur doit être entre 0 et 1")
+    bruit = reglage.get("bruit_latent", 0)
+    if type(bruit) not in (int, float) or not math.isfinite(bruit) or bruit < 0:
+        raise ValueError("entrainement.bruit_latent doit être fini, positif ou nul")
     # Les réglages d'optimisation ne concernent que les modèles à entraîner.
     for section in ("autoencodeur", "dynamique"):
         modele = config.get(section, {})

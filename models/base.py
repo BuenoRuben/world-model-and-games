@@ -22,6 +22,9 @@ class Modele(nn.Module):
     compare (`_comparaisons`).
     """
 
+    _bruit = 0.0
+    _generateur_bruit = None
+
     def _batchs(
         self, dataset, batch_size: int, rng: np.random.Generator | None = None,
     ) -> Iterator[tuple[Tensor, ...]]:
@@ -46,6 +49,40 @@ class Modele(nn.Module):
         prediction, cible = self._comparaisons(batch, False)["modele"]
         loss = critere(prediction, cible)
         return loss, loss, cible.numel()
+
+    def _preparer_bruit(self, communs: dict) -> None:
+        """Réserver un générateur au bruit, initialisé par la graine d'entraînement.
+
+        Activer le bruit ne change ainsi ni l'initialisation, ni le mélange des
+        exemples, ni les tirages du dropout.
+        """
+        self._bruit = communs.get("bruit_latent", 0)
+        self._generateur_bruit = None
+        if self._bruit:
+            device = next(self.parameters()).device
+            self._generateur_bruit = torch.Generator(device)
+            self._generateur_bruit.manual_seed(communs["graine"])
+
+    def _bruiter(self, latents: Tensor, reference: Tensor | None = None) -> Tensor:
+        """Ajouter un nouveau tirage normal si ce modèle est en mode entraînement.
+
+        `train()` active donc le bruit et `eval()` le coupe, comme le dropout.
+        L'écart-type du bruit est une fraction de celui de chaque coordonnée de
+        `reference` (par défaut `latents`), mesuré sur tout le batch. Le gradient
+        le traverse : agrandir les latents agrandit aussi le bruit et ne permet
+        pas de l'éviter.
+        """
+        if not (self.training and self._bruit):
+            return latents
+        reference = latents if reference is None else reference
+        variance = reference.flatten(0, -2).var(dim=0, correction=0)
+        # Sans ce terme, des latents tous identiques donneraient un gradient infini.
+        ecart_type = (variance + 1e-8).sqrt()
+        tirage = torch.randn(
+            latents.shape, generator=self._generateur_bruit,
+            device=latents.device, dtype=latents.dtype,
+        )
+        return latents + self._bruit * ecart_type * tirage
 
     @property
     def fige(self) -> bool:
@@ -123,6 +160,7 @@ class Modele(nn.Module):
         critere = CRITERES[communs["loss"]]()
         optimizer = OPTIMISEURS[reglages["optimizer"]](self._groupes(reglages))
         rng = np.random.default_rng(communs["graine"])
+        self._preparer_bruit(communs)
         metrique = "bce" if communs["loss"] == "binary_cross_entropy" else "mse"
         meilleur = math.inf
         meilleure_epoque = 0

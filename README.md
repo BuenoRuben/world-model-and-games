@@ -249,7 +249,7 @@ loss = torch.nn.BCELoss()(reconstruction, images)
 
 Avec un `DatasetEpisodes`, utiliser `dataset.forme_image` et les historiques déjà normalisés. Le lanceur utilise la longueur enregistrée dans le dataset préparé. Pour la changer, préparer un nouveau dataset. La reconstruction conserve les axes du batch et du temps. La loss porte sur tous les pixels de tout l’historique. Les poids sont initialisés aléatoirement. L'interface `Auto_Encoder` enchaîne `encoder` puis `decoder`. La sigmoid configurée en sortie du décodeur fournit directement les intensités entre 0 et 1 pour `BCELoss`, y compris quand les pixels du jeu vont de 0 à 255.
 
-Les cinq listes de chaque bloc doivent avoir la même longueur. Le dernier canal du décodeur accepte `"auto"`. Voir les [six activations disponibles](models/README.md#choisir-les-activations). Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider les cinq listes des deux blocs. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
+Les cinq listes de chaque bloc doivent avoir la même longueur, comme la liste facultative [`dropout`](models/README.md#ajouter-du-dropout). Le dernier canal du décodeur accepte `"auto"`. Voir les [six activations disponibles](models/README.md#choisir-les-activations). Dans chaque bloc, `activation_linear` s'applique après la projection linéaire. Pour retirer les convolutions, vider ces listes dans les deux blocs, `dropout` compris. Pour la BCE dans ce cas, régler `activation_linear = "sigmoid"` dans le décodeur puisque sa projection devient la sortie.
 
 ## Entraîner et évaluer les modèles
 
@@ -297,6 +297,34 @@ Un AE entraîné seul apprend à redessiner les images, sans savoir que la dynam
 En dessous de 1, on additionne deux loss : la reconstruction de l'historique et la prédiction de l'image suivante. Le learning rate de l'AE est `autoencodeur.learning_rate × (1 − gel)`. On ne réduit pas ses gradients, car Adam les normalise et l'effet serait presque nul. L'arrêt anticipé et les meilleurs poids suivent la prédiction, et `train_loss` ne compte qu'elle.
 
 Un AE chargé n'est jamais modifié. Sa version adaptée est enregistrée dans un nouveau dossier d'`autoencodeurs/`, au nom de la dynamique. Le gel ne change rien si la dynamique est chargée. Réutiliser un même AE pour comparer plusieurs dynamiques demande un gel de 1.
+
+### Ajouter du bruit sur le latent
+
+En simulation, une petite erreur sur le latent prédit peut suffire à changer l'image décodée. `entrainement.bruit_latent` entraîne les réseaux à supporter ces erreurs. Il fixe l'epsilon d'un bruit normal : `z + epsilon × std × N(0, 1)`, avec un nouveau tirage à chaque passage. 0 (par défaut) ne change rien.
+
+| Phase | Où le bruit est ajouté |
+|---|---|
+| AE seul | Entre l'encodeur et le décodeur |
+| Dynamique, quel que soit le gel | Sur les latents qu'elle reçoit, puis sur celui qu'elle prédit, avant le décodeur |
+
+Le mode du world model décide : `train()` active le bruit, même si l'AE est figé, et `eval()` le coupe. Il n'y en a donc aucun en validation, en test ou en simulation. `train_loss` est mesurée avec le bruit et peut donc dépasser la loss de validation.
+
+**Un bruit à l'échelle des latents.** `std` est l'écart-type de chaque coordonnée des latents encodés, mesuré sur le batch (et sur les images de l'historique en encodage séparé). Le même sert avant et après la dynamique. Avec un bruit fixe, l'AE pourrait agrandir ses latents jusqu'à le rendre négligeable. Ici, des latents 10 fois plus grands reçoivent un bruit 10 fois plus grand, et le gradient en tient compte.
+
+Pour choisir epsilon, comparer le bruit à la distance entre deux états voisins. Sur une grille régulière de 20 × 20 positions, elle vaut 0,17 écart-type. La frontière est donc à 0,087. Sur le carré, 0,02 a donné le meilleur résultat et 0,1 empêche d'apprendre.
+
+**Éviter `tanh` comme borne du latent.** Sur le carré de 1 pixel, `tanh` a échoué avec ou sans bruit : en moins de 50 batchs, toutes les images donnaient le même latent, collé à une borne. Garder `identity`.
+
+Le bruit a son propre générateur, initialisé par `entrainement.graine`. L'activer ne change donc ni les poids initiaux ni l'ordre des exemples.
+
+**Juger le résultat sur une simulation longue.** Le bruit peut dégrader la prédiction à un pas tout en améliorant la suite. Or `val_bce` et le choix des meilleurs poids ne regardent qu'un pas.
+
+Des bruits gaussiens proches sont utilisés dans ces articles.
+
+- [Beyond Compression](https://arxiv.org/abs/2609.30198) (2026), le plus proche pour l'AE : bruit d'écart-type fixe juste après l'encodeur, pour écarter les latents et laisser une marge d'erreur à la dynamique. Un second bruit est ajouté à l'entrée de la dynamique. Sur leur simulation physique, chacun réduit l'erreur à 15 pas, mais le second augmente celle à un pas.
+- [Embed to Control](https://arxiv.org/abs/1506.07365) (2015) : modèle variationnel qui tire au hasard les latents aux deux mêmes endroits, avant la dynamique et avant de décoder sa prédiction. Leur variance est apprise, alors qu'elle suit ici l'étalement du batch.
+- [GameNGen](https://arxiv.org/abs/2408.14837) (2024) : bruit sur les images passées encodées d'un DOOM simulé. Son niveau varie et il est indiqué au modèle, ce qui n'est pas le cas ici. Sans ce bruit, la qualité chute après 10 à 20 images.
+- [FeelWorld](https://arxiv.org/abs/2607.24267) (2026) : bruit sur les latents prédits puis réutilisés pour prédire la suite, en robotique. Son effet n'est pas mesuré séparément.
 
 ### Lire les résultats
 

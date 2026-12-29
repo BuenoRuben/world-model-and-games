@@ -52,5 +52,5 @@ class Auto_Encoder(Modele, ABC):
         """Restituer les images à partir des vecteurs latents."""
 
     def forward(self, images: Tensor) -> Tensor:
-        """Reconstruire les images avec les activations du modèle."""
-        return self.decoder(self.encoder(images))
+        """Reconstruire les images, depuis un latent bruité en mode entraînement."""
+        return self.decoder(self._bruiter(self.encoder(images)))

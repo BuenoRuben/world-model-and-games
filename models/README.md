@@ -27,11 +27,31 @@ La sigmoïde du décodeur sert, elle, à produire des pixels normalisés pour la
 ## Configurer la dynamique
 
 Dans `[dynamique.mlp]`, chaque valeur de `dimensions_cachees` a son entrée dans
-`activation`. Deux listes vides gardent uniquement la projection finale et son
+`activation`. Des listes vides gardent uniquement la projection finale et son
 `activation_sortie` (par défaut `identity`). Avec 133 touches, deux images et
 256 coordonnées, le MLP reçoit 389 valeurs en conjoint ou 645 en séparé.
 Les touches suivent l'ordre de `dataset.vocabulaire`, y compris au repos où
 elles valent toutes zéro. La sortie contient toujours 256 valeurs dans cet exemple.
+
+## Ajouter du dropout
+
+Pendant l'entraînement, le dropout met à zéro des sorties prises au hasard et
+multiplie les autres par 1 / (1 - p). Le réseau ne peut alors pas dépendre d'un
+seul neurone. Il est coupé en évaluation, en simulation et dans un réseau figé.
+
+| Section | Une valeur par | Ce qui est coupé |
+|---|---|---|
+| `autoencodeur.encodeur.dropout` | convolution | des canaux entiers |
+| `autoencodeur.decodeur.dropout` | convolution, la dernière à 0 | des canaux entiers |
+| `dynamique.mlp.dropout` | couche cachée | des neurones |
+
+Avec `dropout = [0, 0.5]`, la deuxième couche perd chaque sortie une fois sur
+deux. Chaque valeur vérifie 0 ≤ p < 1. Une liste absente vaut 0 partout, comme
+dans les modèles déjà sauvegardés. Le latent n'est jamais coupé : avec 2 valeurs,
+en perdre une effacerait la moitié de la position.
+
+Le dropout fait partie de l'architecture. Un AE chargé garde donc celui de son
+propre `pipeline.toml`, utilisé seulement si le gel est inférieur à 1.
 
 ## Prédire une image avec WorldModel
 

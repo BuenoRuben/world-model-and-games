@@ -17,3 +17,6 @@ __pycache__/
 
 # Configurations d'essais locaux, archivées avec chaque modèle dans results/
 /pipeline-*.toml
+
+# Notes locales pour les agents
+/Agent.md
