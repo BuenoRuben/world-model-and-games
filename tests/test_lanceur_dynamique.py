@@ -299,3 +299,11 @@ def test_pas_latents_refuse(chemin, pas_latents, batch_size, melanges, erreur):
     with pytest.raises(ValueError, match=re.escape(erreur)):
         entrainer(chemin)
     assert not (chemin.parent / "runs").exists()
+
+
+def test_poids_pas_introuvable(chemin):
+    """22. Refuser un chemin faux avant de créer un dossier."""
+    regler(chemin, "entrainement", poids_pas="utils.custom.poids_pas.absent")
+    with pytest.raises(ValueError, match="utils.custom.poids_pas.absent"):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()

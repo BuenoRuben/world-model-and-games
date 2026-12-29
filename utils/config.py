@@ -8,6 +8,7 @@ from pathlib import Path
 from utils.formats import config_ancienne
 from utils.losses import lire_losses
 from utils.optimisation import verifier_optimisation
+from utils.ponderation import calculer_poids, lire_ponderation
 
 CONFIG_DEFAUT = Path(__file__).resolve().parents[1] / "pipeline.toml"
 ENVIRONNEMENTS = CONFIG_DEFAUT.parent / "environments"
@@ -127,6 +128,9 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     if pas_latents == -1 and config.get("dynamique", {}).get("batch_size") != -1:
         raise ValueError("entrainement.pas_latents = -1 déroule des parties et "
                          "exige dynamique.batch_size = -1, soit une partie par batch")
+    # Avec -1, le nombre de pas dépend de la partie : en essayer un petit.
+    nombre = 2 if pas_latents == -1 else pas_latents + 1
+    calculer_poids(lire_ponderation(reglage), nombre)
     bruit = reglage.get("bruit_latent", 0)
     if type(bruit) not in (int, float) or not math.isfinite(bruit) or bruit < 0:
         raise ValueError("entrainement.bruit_latent doit être fini, positif ou nul")

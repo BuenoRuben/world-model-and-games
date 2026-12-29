@@ -6,6 +6,7 @@ import torch
 from torch import Tensor
 
 from utils.losses import PIXELS, lire_losses
+from utils.ponderation import calculer_poids, lire_ponderation, uniforme
 
 from .autoencoders import Auto_Encoder, AutoencodeurConvolutif
 from .base import Metrique, Modele
@@ -33,6 +34,7 @@ class WorldModel(Modele):
         self.dynamique = dynamique
         self._taux_autoencodeur = 0.0
         self._pas_latents = 0
+        self._ponderation = uniforme
         # Remplacées par celles du TOML au début de l'entraînement.
         self._losses = lire_losses({"entrainement": {"loss": "binary_cross_entropy"}})
 
@@ -83,6 +85,7 @@ class WorldModel(Modele):
         communs = config["entrainement"]
         self._losses = losses = lire_losses(config)
         self._pas_latents = communs.get("pas_latents", 0)
+        self._ponderation = lire_ponderation(communs)
         gel = communs.get("gel_autoencodeur", 1)
         if not self.autoencodeur.fige and (gel > 0 or self.dynamique.fige):
             for bilan in self.autoencodeur.entrainer(
@@ -121,10 +124,10 @@ class WorldModel(Modele):
         """Additionner les losses dont le lambda n'est pas nul.
 
         Un batch peut contenir plusieurs pas : la dynamique repart alors de ses
-        propres latents, et la prédiction comme la cohérence sont des moyennes
-        sur tous les pas. La reconstruction porte sur les images de départ et ne
-        compte que si l'AE apprend. La cohérence compare le latent prédit, avant
-        le bruit, à celui de la vraie image suivante.
+        propres latents, et la prédiction comme la cohérence sont des moyennes de
+        tous les pas, pondérées par `poids_pas`. La reconstruction porte sur les
+        images de départ et ne compte que si l'AE apprend. La cohérence compare le
+        latent prédit, avant le bruit, à celui de la vraie image suivante.
         """
         losses = self._losses
         historique, commandes, cibles = batch
@@ -150,9 +153,13 @@ class WorldModel(Modele):
 
         images = self._decoder_prochain(prochains, propres)
         if losses.fenetre_prediction and self.dynamique.encodage == "conjoint":
-            prediction = critere(images, fenetres[:, 1:])
+            vraies = fenetres[:, 1:]
         else:
-            prediction = critere(images[:, :, -1], cibles)
+            images, vraies = images[:, :, -1], cibles
+        poids = calculer_poids(self._ponderation, pas).to(images)
+        prediction = poids @ torch.stack(
+            [critere(images[:, i], vraies[:, i]) for i in range(pas)]
+        )
         suivies = {"train_loss": prediction}
         loss = losses.lambda_prediction * prediction
         if losses.lambda_reconstruction and not self.autoencodeur.fige:
@@ -162,10 +169,15 @@ class WorldModel(Modele):
             suivies["train_reconstruction"] = reconstruction
             loss = loss + losses.lambda_reconstruction * reconstruction
         if losses.lambda_consistency:
-            coherence = losses.consistency(
+            ecarts = losses.consistency(
                 prochains.flatten(0, 1),
                 self._encoder_prochaines(historique, cibles).flatten(0, 1),
             )
+            if ecarts.dim() == 0 or len(ecarts) != nombre * pas:
+                raise ValueError("La fonction de losses.consistency doit renvoyer un "
+                                 "écart par exemple, sans moyenne : retirer .mean()")
+            ecarts = ecarts.unflatten(0, (nombre, pas))
+            coherence = poids @ torch.stack([ecarts[:, i].mean() for i in range(pas)])
             suivies["train_consistency"] = coherence
             loss = loss + losses.lambda_consistency * coherence
         return loss, suivies, cibles.numel()

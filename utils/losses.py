@@ -12,19 +12,25 @@ PIXELS = {"binary_cross_entropy": nn.BCELoss, "mse": nn.MSELoss}
 
 
 def mse_normalisee(predit: Tensor, cible: Tensor) -> Tensor:
-    """Compter l'écart en variances de chaque coordonnée de la cible dans le batch.
+    """Compter les écarts en variances de chaque coordonnée de la cible.
 
     Avec une MSE simple, rétrécir les latents réduirait la loss sans améliorer la
     prédiction. Le gradient traverse la variance, pour que l'AE le voie aussi.
     Un seul exemple n'a pas de variance et ne compte pas.
     """
     if len(cible) < 2:
-        return predit.sum() * 0
+        return (predit - cible) * 0
     variance = cible.var(dim=0, correction=0)
-    return ((predit - cible).square() / (variance + 1e-8)).mean()
+    return (predit - cible).square() / (variance + 1e-8)
 
 
-LATENTS = {"mse_normalisee": mse_normalisee, "mse": nn.functional.mse_loss}
+def ecarts_quadratiques(predit: Tensor, cible: Tensor) -> Tensor:
+    """Compter les écarts sans tenir compte de l'échelle des latents."""
+    return (predit - cible).square()
+
+
+# Un écart par valeur, sans moyenne : chaque pas est pesé ensuite.
+LATENTS = {"mse_normalisee": mse_normalisee, "mse": ecarts_quadratiques}
 
 
 class Losses(NamedTuple):
