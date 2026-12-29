@@ -16,6 +16,12 @@ Tous les départs sont identiques et la graine ne change que les touches. La val
 
 ## Modèle testé
 
-Avec les réglages de [pipeline.toml](pipeline.toml), 2 latents suffisent. L'AE et la dynamique apprennent ensemble (`gel_autoencodeur = 0`). Sur 1 000 pas sans touche, le modèle `pendule-2d-ensemble-42` donne exactement les images du vrai pendule. Espace redonne l'image de départ depuis les 40 positions. Un appui d'un seul pas aux positions 2 ou 38 laisse une image de retard.
+Avec les réglages de [pipeline.toml](pipeline.toml), 2 latents suffisent. L'AE et la dynamique apprennent ensemble, avec un bruit de 0,02. Images exactes sur 200 pas, partition de test, graines 42, 1 et 2 :
 
-Ce modèle a été entraîné par un script d'essai, avant l'ajout du gel au lanceur.
+| Losses | Images exactes |
+|---|---:|
+| Prédiction et reconstruction (choisi) | 100 / 99,9 / 100 % |
+| Prédiction seule | 100 / 100 / 100 % |
+| Prédiction et cohérence à 0,01 | 99,6 / 100 / 100 % |
+
+Le premier choix garde un AE qui reconstruit la dernière image dans 94 à 100 % des cas. Ces modèles repassent par une image à chaque pas. Entraînés sur un seul pas, ils ne savent pas rester dans le latent (`simulation.pas_latents` différent de 0).
