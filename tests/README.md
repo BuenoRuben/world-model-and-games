@@ -13,6 +13,7 @@ Depuis la racine du dépôt, après `uv sync --locked`, choisir la portée de la
 | `uv run pytest tests/test_optimisation.py` | Paramètres de l'optimiseur, baisse du learning rate et gel de l'AE |
 | `uv run pytest tests/test_melange_episodes.py` | Batchs qui mélangent plusieurs parties de la même partition |
 | `uv run pytest tests/test_losses.py` | Somme pondérée des losses et cohérence entre latent prédit et latent encodé |
+| `uv run pytest tests/test_deroulement.py` | Pas enchaînés dans le latent ou passage par l'image pendant une simulation |
 | `uv run pytest tests/test_simulation.py` | Fenêtre glissante, arrondi et touches de la simulation autonome |
 | `uv run pytest tests/test_fenetre_simulation.py` | Clavier, fermeture et affichage de la fenêtre de simulation |
 | `uv run pytest tests/test_autoencodeur.py` | Encodage séparé, configuration, reconstructions et gradients de la BCE |
