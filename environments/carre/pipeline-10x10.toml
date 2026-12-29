@@ -1,4 +1,5 @@
-# Carré dans une image de 10 x 10 : 100 positions au lieu de 400, pour des essais rapides.
+# Réglages testés du carré dans une image de 10 x 10 : 100 positions au lieu de 400, pour
+# des essais rapides.
 # Pour l'utiliser, copier ce fichier à la place de pipeline.toml à la racine, puis
 # collecter et préparer un dataset nommé carre-10x10.
 [experience]
@@ -73,14 +74,14 @@ fonction = "binary_cross_entropy"
 [losses.reconstruction]
 # Encoder puis décoder redonne-t-il l'image ? Sans effet sur un AE figé. Un AE appris seul
 # n'a que cette loss, quel que soit son lambda. À 0, l'AE apprend seulement à prédire.
-lambda = 1
+lambda = 0
 fonction = "binary_cross_entropy"
 
 [losses.consistency]
 # Le latent prédit est-il celui de la vraie image suivante ? "mse_normalisee" divise l'écart
 # par la variance de chaque coordonnée, "mse" non. Sinon, chemin d'une fonction
 # (predit, cible) -> loss. Commencer autour de 0.01 : trop grand, il ralentit l'apprentissage.
-lambda = 0
+lambda = 0.01
 fonction = "mse_normalisee"
 
 [autoencodeur]

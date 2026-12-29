@@ -10,7 +10,15 @@ Le carré n'a pas d'élan. Sa colonne et sa ligne, visibles sur une seule image,
 
 `largeur` et `hauteur` se règlent dans `[jeux.carre]`. Pour des essais plus rapides, [pipeline-10x10.toml](pipeline-10x10.toml) contient une configuration complète en 10 × 10, soit 100 positions. Une nouvelle taille demande une nouvelle collecte et un nouveau dataset.
 
-Avec 125 parties, 60 époques prennent moins de 3 minutes sur une RTX 5050 pour ordinateur portable. Le modèle testé reconstruit les 100 positions, prédit exactement 99,7 % des déplacements et 89,5 % des images de promenades de 200 pas (une seule graine). L'époque gardée est choisie en [rejouant les parties de validation](../../utils/custom/README.md). Ces scores ne se comparent pas à ceux en 20 × 20, plus difficile.
+Avec 125 parties, 60 époques prennent environ 3 minutes sur une RTX 5050 pour ordinateur portable. L'époque gardée est choisie en [rejouant les parties de validation](../../utils/custom/README.md).
+
+| Losses, trois graines chacune | Images exactes, 1 000 promenades de 200 pas | Positions reconstruites par l'AE |
+|---|---:|---:|
+| Prédiction et cohérence à 0,01 (choisi) | 99,8 à 100 % | 96 à 100 sur 100 |
+| Prédiction seule | 100 % | 1 à 5 sur 100 |
+| Prédiction et reconstruction | 64,9 à 100 % | 100 sur 100 |
+
+La prédiction pousse le modèle à ranger côte à côte les positions voisines, alors que la reconstruction demande seulement de les distinguer. La [cohérence](../../README.md#équilibrer-les-losses) permet en plus à l'AE de reconstruire ses images. Ces scores ne se comparent pas à ceux en 20 × 20, plus difficile.
 
 ```powershell
 Copy-Item environments/carre/pipeline-10x10.toml pipeline.toml
