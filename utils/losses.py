@@ -1,0 +1,75 @@
+"""Lire la section [losses] et calculer les losses de l'entraînement."""
+
+import math
+from collections.abc import Callable
+from typing import NamedTuple
+
+from torch import Tensor, nn
+
+from utils.custom import charger_fonction
+
+PIXELS = {"binary_cross_entropy": nn.BCELoss, "mse": nn.MSELoss}
+
+
+def mse_normalisee(predit: Tensor, cible: Tensor) -> Tensor:
+    """Compter l'écart en variances de chaque coordonnée de la cible dans le batch.
+
+    Avec une MSE simple, rétrécir les latents réduirait la loss sans améliorer la
+    prédiction. Le gradient traverse la variance, pour que l'AE le voie aussi.
+    Un seul exemple n'a pas de variance et ne compte pas.
+    """
+    if len(cible) < 2:
+        return predit.sum() * 0
+    variance = cible.var(dim=0, correction=0)
+    return ((predit - cible).square() / (variance + 1e-8)).mean()
+
+
+LATENTS = {"mse_normalisee": mse_normalisee, "mse": nn.functional.mse_loss}
+
+
+class Losses(NamedTuple):
+    """Fonctions choisies et coefficients placés devant chaque loss."""
+
+    prediction: str
+    lambda_prediction: float
+    reconstruction: str
+    lambda_reconstruction: float
+    consistency: Callable[[Tensor, Tensor], Tensor]
+    lambda_consistency: float
+
+
+def lire_losses(config: dict) -> Losses:
+    """Vérifier [losses] et compléter les réglages absents.
+
+    `entrainement.loss`, utilisé avant cette section, sert de fonction par défaut
+    pour les deux losses de pixels.
+    """
+    sections = config.get("losses", {})
+    inconnues = set(sections) - {"prediction", "reconstruction", "consistency"}
+    if inconnues:
+        raise ValueError(f"losses inconnues : {', '.join(sorted(inconnues))}")
+    ancienne = config.get("entrainement", {}).get("loss")
+    valeurs = []
+    for nom, coefficient, defaut in (
+        ("prediction", 1, ancienne), ("reconstruction", 1, ancienne),
+        ("consistency", 0, "mse_normalisee"),
+    ):
+        section = sections.get(nom, {})
+        fonction = section.get("fonction", defaut)
+        if nom == "consistency":
+            fonction = LATENTS.get(fonction) or charger_fonction(fonction)
+        elif fonction not in PIXELS:
+            raise ValueError(
+                f"losses.{nom}.fonction (ou entrainement.loss) doit être "
+                "binary_cross_entropy ou mse"
+            )
+        coefficient = section.get("lambda", coefficient)
+        if (type(coefficient) not in (int, float) or not math.isfinite(coefficient)
+                or coefficient < 0):
+            raise ValueError(f"losses.{nom}.lambda doit être fini, positif ou nul")
+        valeurs += [fonction, coefficient]
+    losses = Losses(*valeurs)
+    if not losses.lambda_prediction and not losses.lambda_consistency:
+        raise ValueError("losses : la dynamique a besoin d'un lambda non nul pour "
+                         "prediction ou consistency")
+    return losses

@@ -49,8 +49,6 @@ device = "auto"  # auto, cpu ou cuda
 # Au-delà du nombre de parties, tout le dataset est mélangé. La validation et le test sont
 # des partitions séparées et ne sont jamais mélangés avec l'entraînement.
 episodes_melanges = 1
-# Commune à l'AE et à la dynamique : binary_cross_entropy ou mse.
-loss = "binary_cross_entropy"
 # 1 : l'AE apprend seul, puis il est figé pendant l'entraînement de la dynamique.
 # 0 : l'AE et la dynamique apprennent ensemble depuis le début.
 # Entre les deux : l'AE appris seul (ou chargé) s'adapte avec la dynamique, avec un
@@ -60,6 +58,26 @@ gel_autoencodeur = 0
 # fraction de l'écart-type de chaque coordonnée dans le batch : z + epsilon * std * N(0, 1).
 # Nouveau tirage à chaque batch. 0 : pas de bruit. Essayer d'abord 0.02.
 bruit_latent = 0
+
+# Loss totale = somme des lambda × loss. 0 désactive une loss. Seuls les rapports entre
+# les lambda comptent vraiment avec Adam. Voir Schemas/losses.svg.
+[losses.prediction]
+# L'image suivante est-elle la bonne ? binary_cross_entropy ou mse.
+lambda = 1
+fonction = "binary_cross_entropy"
+
+[losses.reconstruction]
+# Encoder puis décoder redonne-t-il l'image ? Sans effet sur un AE figé. Un AE appris seul
+# n'a que cette loss, quel que soit son lambda. À 0, l'AE apprend seulement à prédire.
+lambda = 1
+fonction = "binary_cross_entropy"
+
+[losses.consistency]
+# Le latent prédit est-il celui de la vraie image suivante ? "mse_normalisee" divise l'écart
+# par la variance de chaque coordonnée, "mse" non. Sinon, chemin d'une fonction
+# (predit, cible) -> loss. Commencer autour de 0.01 : trop grand, il ralentit l'apprentissage.
+lambda = 0
+fonction = "mse_normalisee"
 
 [autoencodeur]
 nom = "_defaut"  # horodatage en création, nom exact en chargement
@@ -121,7 +139,7 @@ mode = "creation"  # creation ou chargement
 architecture = "mlp"
 patience = 10
 # Décide quand s'arrêter (avec patience) et quelle époque garder. N'entre pas dans les
-# gradients, qui viennent toujours de entrainement.loss. "loss" : loss de validation, sur
+# gradients, qui viennent toujours de [losses]. "loss" : loss de validation, sur
 # une seule image prédite. Sinon, chemin d'une fonction (modele, dataset, reglages) -> float,
 # plus grand = meilleur, par exemple celle-ci, qui rejoue des parties entières :
 # "utils.custom.metrique_simulation_exacte.simulation_exacte"

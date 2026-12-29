@@ -32,4 +32,4 @@ Puis choisir `metrique_early_stopping = "utils.custom.metrique_pixels.pixels_jus
 - `reglages` est la section `[dynamique]` du TOML. On peut y ajouter ses propres réglages.
 - Le score doit être un nombre fini. À score égal, l'époque avec la plus petite loss de validation est gardée.
 
-La métrique n'entre pas dans les gradients. Une fois l'entraînement terminé, elle ne sert plus : renommer le fichier n'empêche pas de recharger les modèles.
+La métrique n'entre pas dans les gradients, contrairement aux [losses](../../README.md#équilibrer-les-losses). Une fois l'entraînement terminé, elle ne sert plus : renommer le fichier n'empêche pas de recharger les modèles.

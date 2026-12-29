@@ -24,6 +24,7 @@ from utils.custom import charger_fonction
 from utils.dataset import DatasetEpisodes
 from utils.device import choisir_device
 from utils.experience import demarrer_experience, dossier_nomme
+from utils.losses import lire_losses
 
 SECTIONS = ("autoencodeur", "dynamique")
 
@@ -126,11 +127,14 @@ def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
         if bilan["epoch"] == 0:
             csv_sortie.writerow(["epoch", "train_loss", "val_bce", "val_mse",
                                  "val_mae", "secondes", "learning_rate",
+                                 "train_reconstruction", "train_consistency",
                                  *([] if bilan["score"] is None else ["score"])])
         mesures = bilan["modele"]
         csv_sortie.writerow([bilan["epoch"], bilan["train_loss"], mesures["bce"],
                              mesures["mse"], mesures["mae"], bilan["secondes"],
                              bilan["learning_rate"],
+                             bilan.get("train_reconstruction"),
+                             bilan.get("train_consistency"),
                              *([] if bilan["score"] is None else [bilan["score"]])])
 
 
@@ -165,6 +169,8 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
     # Le world model n'est utilisable qu'avec les poids du dernier réseau entraîné.
     final = "autoencodeur" if modele.dynamique.fige else "dynamique"
     gel = config["entrainement"].get("gel_autoencodeur", 1)
+    losses = lire_losses(config)
+    fonctions = {"autoencodeur": losses.reconstruction, "dynamique": losses.prediction}
     precedent = None
     for composant, bilan in modele.entrainer(
         train, validation, config, progression, metrique
@@ -177,7 +183,7 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
             courant = composant
             total = math.ceil(len(train) / reglages["batch_size"])
             print(f"--- {composant} | {reglages['optimizer']} | "
-                  f"{config['entrainement']['loss']} | lr {reglages['learning_rate']}"
+                  f"{fonctions[composant]} | lr {reglages['learning_rate']}"
                   f" | batch {reglages['batch_size']} | epochs {reglages['epochs']}")
             print(f"Résultats dans {sortie}", flush=True)
             if composant == "dynamique" and gel < 1:
