@@ -10,7 +10,7 @@ Le carré n'a pas d'élan. Sa colonne et sa ligne, visibles sur une seule image,
 
 `largeur` et `hauteur` se règlent dans `[jeux.carre]`. Pour des essais plus rapides, [pipeline-10x10.toml](pipeline-10x10.toml) contient une configuration complète en 10 × 10, soit 100 positions. Une nouvelle taille demande une nouvelle collecte et un nouveau dataset.
 
-Avec 125 parties, 60 époques prennent moins de 3 minutes sur une RTX 5050 pour ordinateur portable. Le modèle testé reconstruit les 100 positions, prédit exactement 99,0 % des déplacements et 81,4 % des images de promenades de 200 pas (une seule graine). Ces scores ne se comparent pas à ceux en 20 × 20, plus difficile.
+Avec 125 parties, 60 époques prennent moins de 3 minutes sur une RTX 5050 pour ordinateur portable. Le modèle testé reconstruit les 100 positions, prédit exactement 99,7 % des déplacements et 89,5 % des images de promenades de 200 pas (une seule graine). L'époque gardée est choisie en [rejouant les parties de validation](../../utils/custom/README.md). Ces scores ne se comparent pas à ceux en 20 × 20, plus difficile.
 
 ```powershell
 Copy-Item environments/carre/pipeline-10x10.toml pipeline.toml

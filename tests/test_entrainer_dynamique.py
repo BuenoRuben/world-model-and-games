@@ -351,3 +351,25 @@ def test_gradient_de_l_echelle():
     modele._bruiter(latents).sum().backward()
     # Un écart-type traité comme une constante donnerait exactement 1 partout.
     assert (latents.grad - 1).abs().min() > 1e-3
+
+
+def test_metrique_sans_bruit(noir_et_blanc):
+    """15. Couper le bruit pendant la mesure, puis reprendre l'entraînement."""
+    modele = creer_modele("sigmoid")
+    historiques, commandes, _ = next(noir_et_blanc.batchs_transitions(2))
+    modes = []
+    modele.dynamique.register_forward_pre_hook(
+        lambda *_: modes.append(modele.training))
+
+    def metrique(modele, _):
+        """Comparer deux prédictions, différentes si le bruit était actif."""
+        premiere, seconde = (modele(historiques, commandes) for _ in range(2))
+        return float(torch.equal(premiere, seconde))
+
+    config = configuration(2)
+    config["entrainement"].update(gel_autoencodeur=0, bruit_latent=0.5)
+    bilans = [bilan for _, bilan in modele.entrainer(
+        noir_et_blanc, noir_et_blanc, config, metrique=metrique)]
+    assert [bilan["score"] for bilan in bilans] == [1, 1, 1]
+    # Un seul batch par époque, toujours traité en mode entraînement.
+    assert modes.count(True) == 2

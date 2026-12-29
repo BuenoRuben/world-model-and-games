@@ -14,6 +14,9 @@ CRITERES = {"binary_cross_entropy": nn.BCELoss, "mse": nn.MSELoss}
 OPTIMISEURS = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW,
                "sgd": torch.optim.SGD}
 
+# Reçoit le modèle et la partition de validation. Plus grand = meilleur.
+Metrique = Callable[["Modele", object], float]
+
 
 class Modele(nn.Module):
     """Partager le gel des paramètres et les boucles d'apprentissage.
@@ -125,6 +128,19 @@ class Modele(nn.Module):
             raise ValueError("Impossible d'évaluer une partition vide")
         return {nom: mesure.moyennes() for nom, mesure in mesures.items()}
 
+    @torch.inference_mode()
+    def _noter(self, metrique: Metrique, dataset) -> float:
+        """Appeler la métrique en évaluation, donc sans bruit ni dropout."""
+        mode = self.training
+        self.eval()
+        try:
+            score = float(metrique(self, dataset))
+        finally:
+            self.train(mode)
+        if not math.isfinite(score):
+            raise FloatingPointError(f"Score d'early stopping non fini : {score}")
+        return score
+
     def _entrainer_epoque(
         self, dataset, batch_size: int, optimizer: torch.optim.Optimizer,
         critere: nn.Module, rng: np.random.Generator,
@@ -151,18 +167,22 @@ class Modele(nn.Module):
     def entrainer(
         self, entrainement, validation, reglages: dict, communs: dict,
         progression: Callable[[int], None] | None = None,
+        metrique: Metrique | None = None,
     ) -> Iterator[dict]:
         """Produire un bilan initial puis un bilan par époque, sans consulter le test.
 
         `reglages` est la section du modèle dans le TOML, `communs` la section
         `[entrainement]`. À la fin, le modèle retrouve ses meilleurs poids.
+        `metrique` les choisit et guide la patience. Sans elle, ou à score égal,
+        la plus petite loss de validation décide.
         """
         critere = CRITERES[communs["loss"]]()
         optimizer = OPTIMISEURS[reglages["optimizer"]](self._groupes(reglages))
         rng = np.random.default_rng(communs["graine"])
         self._preparer_bruit(communs)
-        metrique = "bce" if communs["loss"] == "binary_cross_entropy" else "mse"
-        meilleur = math.inf
+        cle_loss = "bce" if communs["loss"] == "binary_cross_entropy" else "mse"
+        meilleur = (-math.inf, -math.inf)
+        meilleure_validation = None
         meilleure_epoque = 0
         meilleurs_poids = None
         for epoch in range(reglages["epochs"] + 1):
@@ -176,20 +196,24 @@ class Modele(nn.Module):
             mesures = self.evaluer(
                 validation, reglages["batch_size"], references=epoch == 0
             )
+            score = None if metrique is None else self._noter(metrique, validation)
             # Le bilan initial décrit les poids aléatoires, jamais candidats.
             if epoch:
-                score = mesures["modele"][metrique]
-                if score is None or not math.isfinite(score):
-                    raise FloatingPointError(f"Validation {metrique} indisponible")
-                if score < meilleur:
-                    meilleur, meilleure_epoque = score, epoch
+                valeur = mesures["modele"][cle_loss]
+                if valeur is None or not math.isfinite(valeur):
+                    raise FloatingPointError(f"Validation {cle_loss} indisponible")
+                candidat = (score or 0.0, -valeur)
+                if candidat > meilleur:
+                    meilleur, meilleure_epoque = candidat, epoch
+                    meilleure_validation = valeur if score is None else score
                     meilleurs_poids = {
                         cle: valeur.detach().clone()
                         for cle, valeur in self.state_dict().items()
                     }
             yield {
                 "meilleure_epoque": meilleure_epoque,
-                "meilleure_validation": meilleur if epoch else None,
+                "meilleure_validation": meilleure_validation,
+                "score": score,
                 "epoch": epoch,
                 "train_loss": loss,
                 "secondes": perf_counter() - debut,

@@ -6,7 +6,7 @@ import torch
 from torch import Tensor
 
 from .autoencoders import Auto_Encoder, AutoencodeurConvolutif
-from .base import Modele
+from .base import Metrique, Modele
 from .dynamiques import MLP, Dynamique
 
 
@@ -60,6 +60,7 @@ class WorldModel(Modele):
     def entrainer(
         self, entrainement, validation, config: dict,
         progression: Callable[[int], None] | None = None,
+        metrique: Metrique | None = None,
     ) -> Iterator[tuple[str, dict]]:
         """Entraîner chaque composant non figé, l'AE puis la dynamique.
 
@@ -67,6 +68,9 @@ class WorldModel(Modele):
         l'AE est figé. En dessous, il apprend avec elle et son learning rate
         est multiplié par 1 - gel. À 0, un nouvel AE n'est pas entraîné seul
         avant. Un AE reçu figé est donc adapté dès que le gel est inférieur à 1.
+
+        `metrique` choisit l'époque gardée pour la dynamique. L'AE appris seul ne
+        peut rien simuler et garde toujours la loss.
 
         Chaque bilan est accompagné du nom du composant, pour que l'appelant
         sauvegarde ses poids au moment où ils sont les meilleurs.
@@ -86,7 +90,8 @@ class WorldModel(Modele):
                 taux = config["autoencodeur"]["learning_rate"]
                 self._taux_autoencodeur = taux * (1 - gel)
             for bilan in super().entrainer(
-                entrainement, validation, config["dynamique"], communs, progression
+                entrainement, validation, config["dynamique"], communs, progression,
+                metrique,
             ):
                 yield "dynamique", bilan
             self.autoencodeur.fige = True

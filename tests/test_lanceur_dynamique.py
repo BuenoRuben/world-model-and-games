@@ -1,5 +1,6 @@
 """Vérifier les modes du lanceur et le rechargement d'un world model sur disque."""
 
+import csv
 import json
 import re
 import shutil
@@ -205,3 +206,37 @@ def test_bruit_negatif(chemin):
     with pytest.raises(ValueError, match="bruit_latent"):
         entrainer(chemin)
     assert not (chemin.parent / "runs").exists()
+
+
+@pytest.mark.parametrize("metrique", [
+    "utils.custom.fichier_absent.simulation_exacte",
+    "utils.custom.metrique_simulation_exacte.absente",
+    "utils.config.CONFIG_DEFAUT",
+], ids=["fichier", "fonction", "pas_une_fonction"])
+def test_metrique_introuvable(chemin, metrique):
+    """16. Citer le chemin fautif avant de créer un dossier."""
+    regler(chemin, "dynamique", metrique_early_stopping=metrique)
+    with pytest.raises(ValueError, match=re.escape(metrique)):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()
+
+
+def test_metrique_du_toml_au_resultat(chemin, tmp_path, monkeypatch):
+    """17. Appeler la fonction du TOML sur la validation et archiver son score."""
+    (tmp_path / "ma_metrique.py").write_text(
+        "def noter(modele, dataset, reglages):\n"
+        "    return dataset.episodes[0]['graine'] + reglages['pas_simulation']\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(tmp_path)
+    regler(chemin, "dynamique", metrique_early_stopping="ma_metrique.noter",
+           pas_simulation=40)
+    sorties = entrainer(chemin)
+    with (sorties.dynamique / "metriques.csv").open(encoding="utf-8") as fichier:
+        lignes = list(csv.DictReader(fichier))
+    # La partie de validation a la graine 2. Un bilan initial et une époque.
+    assert [float(ligne["score"]) for ligne in lignes] == [42, 42]
+    assert all(float(ligne["val_bce"]) > 0 for ligne in lignes)
+    _, meta = charger_world_model("demo", "dyn", racine=chemin.parent / "runs")
+    assert meta["metrique_early_stopping"] == "ma_metrique.noter"
+    assert meta["meilleure_validation"] == 42
