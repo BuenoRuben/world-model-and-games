@@ -41,16 +41,22 @@ class Deroulement:
         self.pixel_max = pixel_max
         self.pas_latents = verifier_pas_latents(pas_latents)
         self.fenetre_decodee = fenetre_decodee
+        # Dernières images avant l'arrondi, entre 0 et 1.
+        self.sortie = self._normaliser(historique[:, -1])
         self._latents = None
         self._enchaines = 0
+
+    def _normaliser(self, images: Tensor) -> Tensor:
+        """Ramener les pixels du jeu entre 0 et 1."""
+        return (images.float() - self.pixel_min) / (self.pixel_max - self.pixel_min)
 
     @property
     def latents(self) -> Tensor:
         """Donner les latents d'où partira le prochain pas."""
         if self._latents is None:
-            etendue = self.pixel_max - self.pixel_min
-            normalise = (self.historique.float() - self.pixel_min) / etendue
-            self._latents = self.modele.autoencodeur.encoder(normalise)
+            self._latents = self.modele.autoencodeur.encoder(
+                self._normaliser(self.historique)
+            )
         return self._latents
 
     def garder(self, nombre: int) -> None:
@@ -59,9 +65,17 @@ class Deroulement:
         if self._latents is not None:
             self._latents = self._latents[:nombre]
 
+    def placer(self, latents: Tensor) -> None:
+        """Repartir de latents choisis et reprendre toutes les images redonnées."""
+        sortie = self.modele.autoencodeur.decoder(latents)
+        self.sortie = sortie[:, -1]
+        self.historique = arrondir_pixels(sortie, self.pixel_min, self.pixel_max)
+        self._latents, self._enchaines = latents, 0
+
     def avancer(self, commandes: Tensor) -> Tensor:
         """Prédire l'image suivante de chaque partie, arrondie aux pixels du jeu."""
         latents, sortie = self.modele.predire(self.latents, commandes)
+        self.sortie = sortie[:, -1]
         images = arrondir_pixels(sortie, self.pixel_min, self.pixel_max)
         if self.fenetre_decodee and images.shape == self.historique.shape:
             self.historique = images
@@ -116,6 +130,24 @@ class Simulation:
     def latent(self) -> Tensor:
         """Donner le latent d'où partira le prochain pas, un par image en séparé."""
         return self._deroulement.latents[0]
+
+    @property
+    def sortie(self) -> Tensor:
+        """Donner la dernière image avant l'arrondi, entre 0 et 1."""
+        return self._deroulement.sortie[0].cpu()
+
+    @torch.inference_mode()
+    def placer(self, point: Tensor) -> Tensor:
+        """Choisir le latent d'où partira le prochain pas et décoder son image.
+
+        En encodage séparé, toutes les images de l'historique prennent ce latent,
+        comme au départ d'une partie.
+        """
+        if self._deroulement is None:
+            raise RuntimeError("Appeler reinitialiser() avant placer()")
+        latents = self._deroulement.latents
+        self._deroulement.placer(point.to(latents).expand_as(latents).clone())
+        return self.historique[-1]
 
     def reinitialiser(self, image: Tensor) -> Tensor:
         """Démarrer avec H copies d'une image uint8 (canaux, hauteur, largeur).
