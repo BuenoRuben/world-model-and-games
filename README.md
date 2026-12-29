@@ -313,7 +313,14 @@ Aucun bruit en validation, en test ou en simulation. `train_loss` est mesurée a
 
 Le bruit a son propre générateur, initialisé par `entrainement.graine`. L'activer ne change donc ni les poids initiaux ni l'ordre des exemples.
 
-[GameNGen](https://arxiv.org/abs/2408.14837) ajoute aussi un bruit gaussien, aux images passées encodées, pour stabiliser un jeu simulé. [FeelWorld](https://arxiv.org/abs/2607.24267) en ajoute au contexte pendant l'entraînement pour limiter l'accumulation d'erreurs, et [Beyond Compression](https://arxiv.org/abs/2609.30198) l'étudie parmi d'autres moyens de stabiliser de longues simulations physiques.
+**Juger le résultat sur une simulation longue.** Le bruit peut dégrader la prédiction à un pas tout en améliorant la suite. Or `val_bce` et le choix des meilleurs poids ne regardent qu'un pas.
+
+Des bruits gaussiens proches sont utilisés dans ces articles.
+
+- [Beyond Compression](https://arxiv.org/abs/2609.30198) (2026), le plus proche pour l'AE : bruit d'écart-type fixe juste après l'encodeur, pour écarter les latents et laisser une marge d'erreur à la dynamique. Un second bruit est ajouté à l'entrée de la dynamique. Sur leur simulation physique, chacun réduit l'erreur à 15 pas, mais le second augmente celle à un pas.
+- [Embed to Control](https://arxiv.org/abs/1506.07365) (2015) : modèle variationnel qui tire au hasard les latents aux deux mêmes endroits, avant la dynamique et avant de décoder sa prédiction. Leur variance est apprise, alors qu'elle est fixe ici.
+- [GameNGen](https://arxiv.org/abs/2408.14837) (2024) : bruit sur les images passées encodées d'un DOOM simulé. Son niveau varie et il est indiqué au modèle, ce qui n'est pas le cas ici. Sans ce bruit, la qualité chute après 10 à 20 images.
+- [FeelWorld](https://arxiv.org/abs/2607.24267) (2026) : bruit sur les latents prédits puis réutilisés pour prédire la suite, en robotique. Son effet n'est pas mesuré séparément.
 
 ### Lire les résultats
 
