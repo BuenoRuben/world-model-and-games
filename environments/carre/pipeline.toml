@@ -1,4 +1,5 @@
-# Réglages testés pour le carré, ceux du modèle carre-1px-centre.
+# Réglages testés pour le carré en 20 x 20. L'AE apprend seulement à prédire : il ne sait
+# pas reconstruire une image. Pour cela, régler losses.consistency.lambda à 0.01.
 # Pour les reprendre, copier ce fichier à la place de pipeline.toml à la racine.
 [experience]
 jeu = "carre"
@@ -58,7 +59,7 @@ gel_autoencodeur = 0
 # Bruit normal ajouté aux latents, pendant l'entraînement seulement. Epsilon est une
 # fraction de l'écart-type de chaque coordonnée dans le batch : z + epsilon * std * N(0, 1).
 # Nouveau tirage à chaque batch. 0 : pas de bruit. Essayer d'abord 0.02.
-bruit_latent = 0
+bruit_latent = 0.02
 
 # Loss totale = somme des lambda × loss. 0 désactive une loss. Seuls les rapports entre
 # les lambda comptent vraiment avec Adam. Voir Schemas/losses.svg.
@@ -70,7 +71,7 @@ fonction = "binary_cross_entropy"
 [losses.reconstruction]
 # Encoder puis décoder redonne-t-il l'image ? Sans effet sur un AE figé. Un AE appris seul
 # n'a que cette loss, quel que soit son lambda. À 0, l'AE apprend seulement à prédire.
-lambda = 1
+lambda = 0
 fonction = "binary_cross_entropy"
 
 [losses.consistency]
@@ -83,7 +84,7 @@ fonction = "mse_normalisee"
 [autoencodeur]
 nom = "_defaut"  # horodatage en création, nom exact en chargement
 mode = "creation"  # creation ou chargement
-patience = 10  # époques consécutives sans baisse de la loss de validation
+patience = 60  # époques consécutives sans baisse de la loss de validation
 architecture = "conv"
 encodage = "conjoint"  # conjoint ou separe
 dimension_latente = 2
@@ -138,13 +139,13 @@ dropout = [0, 0]
 nom = "_defaut"
 mode = "creation"  # creation ou chargement
 architecture = "mlp"
-patience = 15
+patience = 60
 # Décide quand s'arrêter (avec patience) et quelle époque garder. N'entre pas dans les
 # gradients, qui viennent toujours de [losses]. "loss" : loss de validation, sur
 # une seule image prédite. Sinon, chemin d'une fonction (modele, dataset, reglages) -> float,
 # plus grand = meilleur, par exemple celle-ci, qui rejoue des parties entières :
 # "utils.custom.metrique_simulation_exacte.simulation_exacte"
-metrique_early_stopping = "loss"
+metrique_early_stopping = "utils.custom.metrique_simulation_exacte.simulation_exacte"
 pas_simulation = 200  # longueur maximale des parties rejouées par cette métrique
 optimizer = "adam"
 optimizer_params = {}

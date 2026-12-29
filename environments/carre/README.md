@@ -39,4 +39,12 @@ Les flèches opposées sont pressées ensemble avec une probabilité de 5 % par 
 
 ## Modèle testé
 
-Avec les réglages de [pipeline.toml](pipeline.toml), le modèle `carre-1px-centre` prédit exactement 96,6 % des déplacements depuis les 400 positions. En simulation, les erreurs s'accumulent : 51 % des images sont exactes sur des promenades de 200 pas. Ses 2 latents forment une nappe presque continue, avec des replis.
+[pipeline.toml](pipeline.toml) entraîne l'AE et la dynamique ensemble, avec la seule loss de prédiction et un bruit de 0,02. Images exactes sur 1 000 promenades de 200 pas, trois graines chacune :
+
+| Losses | Images exactes | Positions reconstruites par l'AE |
+|---|---:|---:|
+| Prédiction seule (choisi) | 92,9 à 99,3 % | 1 à 2 sur 400 |
+| Prédiction et cohérence à 0,01 | 60,2 à 83,4 % | 378 à 397 sur 400 |
+| Prédiction et reconstruction | 30,2 à 53,9 % | 388 à 400 sur 400 |
+
+La simulation réencode chaque image prédite. Un AE qui ne reconstruit pas ses images ne la gêne donc pas.
