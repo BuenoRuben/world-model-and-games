@@ -285,3 +285,17 @@ def test_losses_refusees(chemin, sections, erreur):
     with pytest.raises(ValueError, match=re.escape(erreur)):
         entrainer(chemin)
     assert not (chemin.parent / "runs").exists()
+
+
+@pytest.mark.parametrize("pas_latents, batch_size, melanges, erreur", [
+    (-1, 64, 1, "exige dynamique.batch_size = -1"),
+    (4, -1, 2, "exige entrainement.episodes_melanges = 1"),
+    (-2, 64, 1, "pas_latents"),
+], ids=["sans_partie_entiere", "parties_melangees", "trop_petit"])
+def test_pas_latents_refuse(chemin, pas_latents, batch_size, melanges, erreur):
+    """21. Expliquer quoi changer avant de créer un dossier."""
+    regler(chemin, "entrainement", pas_latents=pas_latents, episodes_melanges=melanges)
+    regler(chemin, "dynamique", batch_size=batch_size)
+    with pytest.raises(ValueError, match=re.escape(erreur)):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()

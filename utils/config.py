@@ -123,6 +123,10 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     melanges = reglage.get("episodes_melanges", 1)
     if type(melanges) is not int or melanges < 1:
         raise ValueError("entrainement.episodes_melanges doit être un entier positif")
+    pas_latents = verifier_pas_latents(reglage.get("pas_latents", 0))
+    if pas_latents == -1 and config.get("dynamique", {}).get("batch_size") != -1:
+        raise ValueError("entrainement.pas_latents = -1 déroule des parties et "
+                         "exige dynamique.batch_size = -1, soit une partie par batch")
     bruit = reglage.get("bruit_latent", 0)
     if type(bruit) not in (int, float) or not math.isfinite(bruit) or bruit < 0:
         raise ValueError("entrainement.bruit_latent doit être fini, positif ou nul")
@@ -134,7 +138,12 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
                   and config.get("dynamique", {}).get("mode") == "creation")
         if modele.get("mode", "creation") != "creation" and not adapte:
             continue
+        if modele.get("batch_size") == -1 and melanges > 1:
+            raise ValueError(f"{section}.batch_size = -1 met une partie dans chaque "
+                             "batch et exige entrainement.episodes_melanges = 1")
         for cle in ("batch_size", "epochs", "patience"):
+            if cle == "batch_size" and modele.get(cle) == -1:
+                continue
             if type(modele.get(cle)) is not int or modele[cle] < 1:
                 raise ValueError(f"{section}.{cle} doit être un entier positif")
         taux = modele.get("learning_rate")

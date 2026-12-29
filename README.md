@@ -117,7 +117,7 @@ Le réglage sert à `scripts.simuler`, à la [carte du latent](#voir-un-latent-d
 
 **Quelles images réencoder ?** Avec plusieurs images d'historique et un encodage conjoint, chaque latent redonne toute la fenêtre, y compris les images anciennes. Par défaut, `simulation.fenetre_decodee = false` garde la nouvelle image prédite à chacun des derniers pas. Avec `true` (`--fenetre-decodee`), on réencode la fenêtre entière redonnée par le dernier latent. Les images anciennes ne sont justes que si le modèle a appris à les reconstruire, avec `losses.reconstruction`. Ce choix ne change rien avec une seule image d'historique ou en encodage séparé.
 
-`pas_latents` fonctionne avec tout modèle déjà entraîné. Mais un modèle entraîné sur un seul pas supporte mal d'enchaîner ses latents : sur le carré en 10 × 10, un seul pas dans le latent suffit à faire passer un modèle de 99,9 à 64 % d'images exactes. Toutes les images restent décodées pour être affichées, donc le gain de vitesse est limité.
+`pas_latents` fonctionne avec tout modèle déjà entraîné. Mais un modèle entraîné sur un seul pas supporte mal d'enchaîner ses latents, voir [comment l'apprendre](#apprendre-à-enchaîner-des-pas-dans-le-latent) : sur le carré en 10 × 10, un seul pas dans le latent suffit à faire passer un modèle de 99,9 à 64 % d'images exactes. Toutes les images restent décodées pour être affichées, donc le gain de vitesse est limité.
 
 ### Jouer dans la simulation
 
@@ -335,6 +335,26 @@ Trois losses peuvent s'additionner, chacune avec son coefficient `lambda`. À 0,
 - **Échelle de la cohérence.** `mse_normalisee` divise l'écart par la variance de chaque coordonnée dans le batch. Sinon, rétrécir les latents suffirait à réduire la loss. On peut aussi donner le chemin d'une fonction `(predit, cible) -> loss` placée dans `utils/custom/`.
 
 `metriques.csv` contient chaque loss avant son `lambda`. `train_loss` reste la prédiction seule. Les anciens fichiers avec `entrainement.loss` fonctionnent toujours.
+
+### Apprendre à enchaîner des pas dans le latent
+
+`entrainement.pas_latents` reprend la règle du [schéma de la simulation](#repasser-par-une-image-ou-rester-dans-le-latent). Avec 4, chaque exemple contient un départ, 5 commandes et les 5 images suivantes. La dynamique part du vrai latent, puis de ses propres prédictions.
+
+| Valeur | Ce qui est appris |
+|---:|---|
+| 0 (par défaut) | Une seule prédiction par départ |
+| L > 0 | L + 1 prédictions enchaînées. Un départ trop proche de la fin de sa partie est écarté |
+| -1 | La partie entière, avec `dynamique.batch_size = -1`. Sinon, le lancement est refusé |
+
+- **Losses.** La prédiction et la cohérence sont des moyennes sur tous les pas. La reconstruction porte sur les images de départ. Avec L = -1, elle porte sur toutes celles de la partie.
+- **Gradient.** Il traverse tous les pas : le premier apprend aussi à ne pas gêner les suivants.
+- **Bruit.** `bruit_latent` s'ajoute à chaque pas. Le baisser si l'apprentissage marche mal.
+- **Images anciennes.** En conjoint avec plusieurs images d'historique, `losses.prediction.fenetre = true` note toutes les images redonnées par chaque latent prédit. Le modèle apprend ainsi à redonner aussi les anciennes, ce que demande `simulation.fenetre_decodee`.
+- **Évaluation.** `val_bce` reste mesurée sur un seul pas, pour comparer les modèles entre eux. Pour choisir l'époque sur une simulation, régler `metrique_early_stopping` et `simulation.pas_latents`. Les deux `pas_latents` sont affichés au lancement et peuvent différer.
+
+`dynamique.batch_size = -1` met tous les départs d'une partie dans un batch, quel que soit L. Il exige `episodes_melanges = 1`.
+
+L = -1 est lent : une mise à jour par partie et des centaines de pas calculés l'un après l'autre. Sur le carré en 10 × 10, `entrainement.device = "cpu"` était 5 fois plus rapide que la carte graphique.
 
 ### Régler l'optimiseur
 

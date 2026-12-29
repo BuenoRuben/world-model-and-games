@@ -109,6 +109,62 @@ def _decouper(nombre: int, batch_size: int, remplis: int) -> Iterator[slice]:
         debut, fin = fin, fin + batch_size
 
 
+def _taille(morceau: tuple[torch.Tensor, ...]) -> int:
+    """Compter les exemples d'un morceau de batch."""
+    return len(morceau[0])
+
+
+def _reunir(morceaux: list[tuple[torch.Tensor, ...]]) -> tuple[torch.Tensor, ...]:
+    """Former un batch à partir de morceaux venus de groupes différents."""
+    if len(morceaux) == 1:
+        return morceaux[0]
+    return tuple(torch.cat(tenseurs) for tenseurs in zip(*morceaux))
+
+
+class _Groupe:
+    """Garder en mémoire quelques parties et y lire des séquences.
+
+    Les indices d'un historique ou d'une suite restent dans leur partie.
+    """
+
+    def __init__(self, dataset: "DatasetEpisodes", episodes, longueur: int):
+        """Lister les départs suivis d'au moins `longueur` images."""
+        self.dataset = dataset
+        series = [dataset._lire_images(episode) for episode in episodes]
+        transitions = [len(serie) - 1 for serie in series]
+        departs = [dataset._departs(nombre, max(longueur, 1) if longueur != -1 else -1)
+                   for nombre in transitions]
+        self.longueur = transitions[0] if longueur == -1 else longueur
+        # Position de la première image et de la première commande de la partie de
+        # chaque départ.
+        self.images_avant = np.repeat(
+            np.cumsum([0, *(nombre + 1 for nombre in transitions[:-1])]), departs
+        )
+        self.touches_avant = np.repeat(np.cumsum([0, *transitions[:-1]]), departs)
+        self.pas = np.concatenate([np.arange(nombre) for nombre in departs])
+        self.images = np.concatenate(series)
+        if longueur:
+            self.touches = np.concatenate(
+                [dataset._lire_commandes(episode) for episode in episodes]
+            )
+
+    def lire(self, choisis: np.ndarray) -> tuple[torch.Tensor, ...]:
+        """Convertir les départs choisis en tenseurs pour le modèle."""
+        pas = self.pas[choisis]
+        debuts = self.images_avant[choisis]
+        normaliser = self.dataset._normaliser
+        historiques = normaliser(
+            self.images[debuts[:, None] + self.dataset._indices(pas)]
+        )
+        if not self.longueur:
+            return (historiques,)
+        suite = pas[:, None] + np.arange(self.longueur)
+        commandes = self.touches[self.touches_avant[choisis][:, None] + suite]
+        cibles = self.images[debuts[:, None] + suite + 1]
+        return (historiques, torch.from_numpy(commandes.astype(np.float32)),
+                normaliser(cibles))
+
+
 class DatasetEpisodes(Dataset):
     """Fournir un historique, la commande courante et l'image suivante."""
 
@@ -199,82 +255,81 @@ class DatasetEpisodes(Dataset):
         self, batch_size: int, rng: np.random.Generator | None = None,
     ) -> Iterator[torch.Tensor]:
         """Fournir les historiques seuls, sans lire les commandes."""
-        for historique, in self._parcourir(batch_size, rng, transitions=False):
+        for historique, in self._parcourir(batch_size, rng, longueur=0):
             yield historique
 
     def batchs_transitions(
         self, batch_size: int, rng: np.random.Generator | None = None,
     ) -> Iterator[tuple[torch.Tensor, ...]]:
         """Fournir les historiques, commandes courantes et images suivantes."""
-        yield from self._parcourir(batch_size, rng, transitions=True)
+        for historiques, commandes, cibles in self.batchs_sequences(batch_size, 1, rng):
+            yield historiques, commandes[:, 0], cibles[:, 0]
+
+    def batchs_sequences(
+        self, batch_size: int, longueur: int, rng: np.random.Generator | None = None,
+    ) -> Iterator[tuple[torch.Tensor, ...]]:
+        """Fournir des départs suivis de plusieurs commandes et images.
+
+        Les commandes et les images ont un axe de plus, de `longueur` pas. Un
+        départ trop proche de la fin de sa partie est écarté. Avec -1, chaque
+        partie est une seule séquence, du début à la fin : il faut alors aussi
+        `batch_size = -1`, qui met dans un batch tous les départs d'une partie.
+        """
+        yield from self._parcourir(batch_size, rng, longueur=longueur)
+
+    def compter_batchs(self, batch_size: int, longueur: int = 1) -> int:
+        """Prévoir le nombre de batchs d'un parcours."""
+        departs = [self._departs(ligne["transitions"], longueur)
+                   for ligne in self.episodes]
+        if batch_size == -1:
+            return sum(nombre > 0 for nombre in departs)
+        return -(-sum(departs) // batch_size)
+
+    @staticmethod
+    def _departs(transitions: int, longueur: int) -> int:
+        """Compter les pas d'une partie suivis d'assez d'images."""
+        return 1 if longueur == -1 else max(0, transitions - longueur + 1)
 
     def _parcourir(
-        self, batch_size: int, rng: np.random.Generator | None, *, transitions: bool,
+        self, batch_size: int, rng: np.random.Generator | None, *, longueur: int,
     ) -> Iterator[tuple[torch.Tensor, ...]]:
         """Mélanger épisodes puis transitions si un générateur est fourni.
 
         Les épisodes sont tirés par groupes de `episodes_melanges`. Les transitions
         d'un groupe sont toutes mélangées entre elles avant de passer au suivant.
+        Une `longueur` nulle donne seulement les historiques.
         """
-        if type(batch_size) is not int or batch_size < 1:
-            raise ValueError("batch_size doit être un entier positif")
+        if type(batch_size) is not int or (batch_size < 1 and batch_size != -1):
+            raise ValueError("batch_size doit être un entier positif ou -1")
+        if longueur == -1 and batch_size != -1:
+            raise ValueError("Dérouler des parties entières exige batch_size = -1")
         episodes = np.arange(len(self.episodes))
         taille_groupe = 1
         if rng is not None:
             rng.shuffle(episodes)
             taille_groupe = self.episodes_melanges
-        # Seul le batch incomplet passe d'un groupe au suivant. Les indices
-        # d'un historique sont toujours calculés dans son épisode d'origine.
-        historiques = np.empty(
-            (batch_size, self.longueur_historique, *self.forme_image), dtype=np.uint8
-        )
-        if transitions:
-            commandes = np.empty((batch_size, len(self.vocabulaire)), dtype=np.bool_)
-            cibles = np.empty((batch_size, *self.forme_image), dtype=np.uint8)
-
-        def lot(taille: int) -> tuple[torch.Tensor, ...]:
-            """Convertir les exemples remplis pour le modèle."""
-            historique = self._normaliser(historiques[:taille])
-            if not transitions:
-                return (historique,)
-            # Copier les commandes, le tampon étant réutilisé au batch suivant.
-            commande = torch.from_numpy(commandes[:taille].astype(np.float32))
-            return historique, commande, self._normaliser(cibles[:taille])
-
-        remplis = 0
-        for debut_groupe in range(0, len(episodes), taille_groupe):
-            groupe = episodes[debut_groupe:debut_groupe + taille_groupe]
-            series = [self._lire_images(episode) for episode in groupe]
-            longueurs = [len(serie) - 1 for serie in series]
-            # Position de la première image de l'épisode de chaque transition.
-            premieres = np.repeat(
-                np.cumsum([0, *(n + 1 for n in longueurs[:-1])]), longueurs
-            )
-            pas = np.concatenate([np.arange(n) for n in longueurs])
-            images = np.concatenate(series)
-            del series
-            if transitions:
-                touches = np.concatenate([self._lire_commandes(e) for e in groupe])
-            ordre = np.arange(len(pas))
+        if batch_size == -1:
+            if taille_groupe > 1:
+                raise ValueError("batch_size = -1 exige episodes_melanges = 1")
+            for episode in episodes:
+                groupe = _Groupe(self, [episode], longueur)
+                if len(groupe.pas):
+                    yield groupe.lire(np.arange(len(groupe.pas)))
+            return
+        # Seul le batch incomplet passe d'un groupe au suivant.
+        reste = []
+        for debut in range(0, len(episodes), taille_groupe):
+            groupe = _Groupe(self, episodes[debut:debut + taille_groupe], longueur)
+            ordre = np.arange(len(groupe.pas))
             if rng is not None:
                 rng.shuffle(ordre)
-            for tranche in _decouper(len(ordre), batch_size, remplis):
-                choisis = ordre[tranche]
-                fin = remplis + len(choisis)
-                debuts = premieres[choisis]
-                historiques[remplis:fin] = images[
-                    debuts[:, None] + self._indices(pas[choisis])
-                ]
-                if transitions:
-                    commandes[remplis:fin] = touches[choisis]
-                    cibles[remplis:fin] = images[debuts + pas[choisis] + 1]
-                remplis = fin
-                if remplis == batch_size:
-                    yield lot(remplis)
-                    remplis = 0
-            del images
-        if remplis:
-            yield lot(remplis)
+            for tranche in _decouper(len(ordre), batch_size, sum(map(_taille, reste))):
+                reste.append(groupe.lire(ordre[tranche]))
+                if sum(map(_taille, reste)) == batch_size:
+                    yield _reunir(reste)
+                    reste = []
+        if reste:
+            yield _reunir(reste)
 
     def __getitem__(self, indice: int) -> tuple[torch.Tensor, ...]:
         """Produire F[t-H+1:t+1], A[t] et F[t+1] dans le même épisode."""

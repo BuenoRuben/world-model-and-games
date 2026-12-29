@@ -3,7 +3,6 @@
 import argparse
 import csv
 import json
-import math
 import shutil
 from pathlib import Path
 from time import perf_counter
@@ -181,11 +180,19 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
             if courant is not None:
                 terminer(courant, precedent)
             courant = composant
-            total = math.ceil(len(train) / reglages["batch_size"])
+            pas_latents = config["entrainement"].get("pas_latents", 0)
+            longueur = 1
+            if composant == "dynamique":
+                longueur = -1 if pas_latents == -1 else pas_latents + 1
+            total = train.compter_batchs(reglages["batch_size"], longueur)
             print(f"--- {composant} | {reglages['optimizer']} | "
                   f"{fonctions[composant]} | lr {reglages['learning_rate']}"
                   f" | batch {reglages['batch_size']} | epochs {reglages['epochs']}")
             print(f"Résultats dans {sortie}", flush=True)
+            if composant == "dynamique":
+                simulation = config.get("simulation", {}).get("pas_latents", 0)
+                print(f"pas_latents : {pas_latents} à l'entraînement, "
+                      f"{simulation} en simulation", flush=True)
             if composant == "dynamique" and gel < 1:
                 print(f"AE entraîné avec la dynamique, gel {gel}, sauvegardé dans "
                       f"{sorties['autoencodeur']}", flush=True)
@@ -283,8 +290,10 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
         evaluation = _partition(dossier_dataset(config, chemin), jeu, split)
         for section in SECTIONS:
             taille = config[section]["batch_size"]
-            if type(taille) is not int or taille < 1:
-                raise ValueError(f"{section}.batch_size doit être un entier positif")
+            if type(taille) is not int or (taille < 1 and taille != -1):
+                raise ValueError(
+                    f"{section}.batch_size doit être un entier positif ou -1"
+                )
     donnees = train or evaluation
     if donnees is not None:
         for composant, sortie in sorties.items():
