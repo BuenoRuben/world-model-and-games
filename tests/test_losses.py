@@ -73,7 +73,7 @@ def test_coherence_en_ecarts_types(echelle):
     # Écarts-types de 1 et 10 par coordonnée.
     cible = echelle * torch.tensor([[0., 0.], [2., 20.]])
     predit = cible + echelle * torch.tensor([1., 10.])
-    assert mse_normalisee(predit, cible).item() == pytest.approx(1)
+    assert mse_normalisee(predit, cible).tolist() == [pytest.approx([1, 1])] * 2
 
 
 @pytest.mark.parametrize("encodage, attendu", [

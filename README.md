@@ -332,7 +332,7 @@ Trois losses peuvent s'additionner, chacune avec son coefficient `lambda`. À 0,
 
 - **Reconstruction.** Elle ne compte que si l'AE apprend avec la dynamique. Un AE appris seul n'a que cette loss. Sur le carré en 10 × 10, la retirer a donné des simulations parfaites sur trois graines, mais l'AE ne sait alors plus encoder puis décoder une image.
 - **Cohérence.** Elle rapproche le latent prédit de ceux que produit l'encodeur, une idée inspirée d'[Embed to Control](https://arxiv.org/abs/1506.07365). La cible est encodée sans bruit ni dropout. Le gradient passe des deux côtés : avec une cible détachée, tous les latents dérivaient ensemble et le modèle n'apprenait plus. Commencer avec un `lambda` faible, comme 0,01 : à 0,1 ou 1, le carré en 10 × 10 apprend bien plus lentement. Elle fonctionne aussi avec un AE figé. Elle ajoute un passage dans l'encodeur par batch.
-- **Échelle de la cohérence.** `mse_normalisee` divise l'écart par la variance de chaque coordonnée dans le batch. Sinon, rétrécir les latents suffirait à réduire la loss. On peut aussi donner le chemin d'une fonction `(predit, cible) -> loss` placée dans `utils/custom/`.
+- **Échelle de la cohérence.** `mse_normalisee` divise l'écart par la variance de chaque coordonnée dans le batch. Sinon, rétrécir les latents suffirait à réduire la loss. On peut aussi donner le chemin d'une fonction `(predit, cible)` placée dans `utils/custom/`. Elle renvoie un écart par valeur, sans faire la moyenne, pour que chaque pas puisse être pesé.
 
 `metriques.csv` contient chaque loss avant son `lambda`. `train_loss` reste la prédiction seule. Les anciens fichiers avec `entrainement.loss` fonctionnent toujours.
 
@@ -346,7 +346,7 @@ Trois losses peuvent s'additionner, chacune avec son coefficient `lambda`. À 0,
 | L > 0 | L + 1 prédictions enchaînées. Un départ trop proche de la fin de sa partie est écarté |
 | -1 | La partie entière, avec `dynamique.batch_size = -1`. Sinon, le lancement est refusé |
 
-- **Losses.** La prédiction et la cohérence sont des moyennes sur tous les pas. La reconstruction porte sur les images de départ. Avec L = -1, elle porte sur toutes celles de la partie.
+- **Losses.** La prédiction et la cohérence sont des moyennes sur tous les pas. `poids_pas` leur donne plus ou moins d'importance : `"uniforme"` par défaut, ou le chemin d'une fonction qui renvoie un poids par pas, comme `utils.custom.poids_pas.croissant` (1, 2, 3, etc.) ou `decroissant`. On divise par la somme des poids, donc `range(1, 6)` et `range(10, 60, 10)` sont équivalents. La reconstruction porte sur les images de départ. Avec L = -1, elle porte sur toutes celles de la partie.
 - **Gradient.** Il traverse tous les pas : le premier apprend aussi à ne pas gêner les suivants.
 - **Bruit.** `bruit_latent` s'ajoute à chaque pas. Le baisser si l'apprentissage marche mal.
 - **Images anciennes.** En conjoint avec plusieurs images d'historique, `losses.prediction.fenetre = true` note toutes les images redonnées par chaque latent prédit. Le modèle apprend ainsi à redonner aussi les anciennes, ce que demande `simulation.fenetre_decodee`.

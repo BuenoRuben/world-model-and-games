@@ -35,4 +35,16 @@ Puis choisir `metrique_early_stopping = "utils.custom.metrique_pixels.pixels_jus
 - `reglages` réunit les sections `[dynamique]` et `[simulation]` du TOML. On peut y ajouter ses propres réglages.
 - Le score doit être un nombre fini. À score égal, l'époque avec la plus petite loss de validation est gardée.
 
+## Peser les pas d'une séquence
+
+`entrainement.poids_pas = "utils.custom.poids_pas.croissant"` donne plus d'importance aux derniers pas. Une fonction reçoit le nombre de pas et renvoie un poids par pas, positif ou nul :
+
+```python
+def deux_derniers(nombre):
+    """Ne noter que les deux derniers pas."""
+    return [0] * (nombre - 2) + [1, 1]
+```
+
+## À savoir
+
 La métrique n'entre pas dans les gradients, contrairement aux [losses](../../README.md#équilibrer-les-losses). Une fois l'entraînement terminé, elle ne sert plus : renommer le fichier n'empêche pas de recharger les modèles.

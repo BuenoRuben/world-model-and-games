@@ -68,6 +68,10 @@ bruit_latent = 0.02
 # s'ajoute à chaque pas, donc le baisser si l'apprentissage marche mal.
 # -1 : parties entières, avec dynamique.batch_size = -1. Pour la simulation, voir [simulation].
 pas_latents = 0
+# Importance de chaque pas dans la prédiction et la cohérence. "uniforme", ou chemin d'une
+# fonction qui reçoit le nombre de pas et renvoie un poids par pas, comme
+# "utils.custom.poids_pas.croissant" (1, 2, 3, etc.). Seuls les rapports comptent.
+poids_pas = "uniforme"
 
 # Loss totale = somme des lambda × loss. 0 désactive une loss. Seuls les rapports entre
 # les lambda comptent vraiment avec Adam. Voir Schemas/losses.svg.
@@ -88,7 +92,7 @@ fonction = "binary_cross_entropy"
 [losses.consistency]
 # Le latent prédit est-il celui de la vraie image suivante ? "mse_normalisee" divise l'écart
 # par la variance de chaque coordonnée, "mse" non. Sinon, chemin d'une fonction
-# (predit, cible) -> loss. Commencer autour de 0.01 : trop grand, il ralentit l'apprentissage.
+# (predit, cible) -> un écart par valeur, sans moyenne. Commencer autour de 0.01 : trop grand, il ralentit l'apprentissage.
 lambda = 0.01
 fonction = "mse_normalisee"
 
