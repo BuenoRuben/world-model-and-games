@@ -63,8 +63,19 @@ patience = 60  # époques consécutives sans baisse de la loss de validation
 architecture = "conv"
 encodage = "conjoint"  # conjoint ou separe
 dimension_latente = 2
-optimizer = "adam"  # adam, adamw ou sgd
+# adam, adamw, sgd, ou chemin d'une classe comme "torch.optim.RMSprop". Ses paramètres sont
+# transmis à PyTorch, par exemple { weight_decay = 0.01 }. Table vide : valeurs par défaut
+# de PyTorch, soit un weight_decay de 0 pour adam et de 0.01 pour adamw.
+optimizer = "adam"
+optimizer_params = {}
 learning_rate = 0.001
+# Fait varier learning_rate à chaque époque. "aucun", ou chemin d'un scheduler PyTorch.
+# Pour descendre jusqu'à 0 en suivant un cosinus, avec T_max égal à epochs (au-delà, le
+# learning rate remonterait) :
+# lr_scheduler = "torch.optim.lr_scheduler.CosineAnnealingLR"
+# lr_scheduler_params = { T_max = 60 }
+lr_scheduler = "aucun"
+lr_scheduler_params = {}
 # Un point correspond à X = (historique, commande), y = image suivante.
 # Le batch compte des points. L'AE utilise uniquement leur historique.
 batch_size = 64
@@ -113,7 +124,10 @@ patience = 60
 metrique_early_stopping = "utils.custom.metrique_simulation_exacte.simulation_exacte"
 pas_simulation = 200  # longueur maximale des parties rejouées par cette métrique
 optimizer = "adam"
+optimizer_params = {}
 learning_rate = 0.001
+lr_scheduler = "aucun"
+lr_scheduler_params = {}
 batch_size = 64
 epochs = 60
 

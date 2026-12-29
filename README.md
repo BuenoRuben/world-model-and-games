@@ -259,7 +259,7 @@ Dans `pipeline.toml`, donner à `entrainement.dataset` le nom d'un dossier prép
 uv run python -m scripts.entrainer
 ```
 
-Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats sont relatifs à ce fichier. La graine d'entraînement fixe l'initialisation et le mélange, indépendamment du split. Le choix `device = "auto"` utilise CUDA si disponible, sinon le CPU. On peut imposer `cpu` ou `cuda`. Les optimiseurs disponibles sont `adam`, `adamw` et `sgd`.
+Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats sont relatifs à ce fichier. La graine d'entraînement fixe l'initialisation et le mélange, indépendamment du split. Le choix `device = "auto"` utilise CUDA si disponible, sinon le CPU. On peut imposer `cpu` ou `cuda`. Les noms courts d'optimiseurs sont `adam`, `adamw` et `sgd`, voir [Régler l'optimiseur](#régler-loptimiseur).
 
 Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch peut se terminer sur un autre épisode, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
 
@@ -299,6 +299,34 @@ Un AE entraîné seul apprend à redessiner les images, sans savoir que la dynam
 En dessous de 1, on additionne deux loss : la reconstruction de l'historique et la prédiction de l'image suivante. Le learning rate de l'AE est `autoencodeur.learning_rate × (1 − gel)`. On ne réduit pas ses gradients, car Adam les normalise et l'effet serait presque nul. L'arrêt anticipé et les meilleurs poids suivent la prédiction, et `train_loss` ne compte qu'elle.
 
 Un AE chargé n'est jamais modifié. Sa version adaptée est enregistrée dans un nouveau dossier d'`autoencodeurs/`, au nom de la dynamique. Le gel ne change rien si la dynamique est chargée. Réutiliser un même AE pour comparer plusieurs dynamiques demande un gel de 1.
+
+### Régler l'optimiseur
+
+Dans `[autoencodeur]` et `[dynamique]` :
+
+```toml
+optimizer = "adamw"
+optimizer_params = { weight_decay = 0.01 }
+learning_rate = 0.001
+lr_scheduler = "torch.optim.lr_scheduler.CosineAnnealingLR"
+lr_scheduler_params = { T_max = 60 }
+```
+
+`optimizer` accepte aussi le chemin d'une classe, comme `torch.optim.RMSprop`. Les deux tables sont transmises à PyTorch. Un paramètre inconnu est refusé avant l'entraînement.
+
+`weight_decay` ramène les poids vers 0. Il ne change pas le learning rate, qui dépend du scheduler. Celui-ci avance d'un cran à la fin de chaque époque. Avec `CosineAnnealingLR`, le learning rate part de sa valeur initiale et s'approche de 0 à la dernière époque si `T_max` vaut `epochs`. Il remonterait ensuite. La valeur utilisée à chaque époque est dans `metriques.csv`.
+
+La patience ne change pas : l'entraînement peut s'arrêter avant la fin de la descente. Quand l'AE apprend avec la dynamique, l'optimiseur et le scheduler sont ceux de `[dynamique]`. L'AE garde son learning rate, réduit par le gel. Garder un minimum de 0 (`eta_min`, valeur par défaut) pour que les deux baissent dans les mêmes proportions.
+
+Pour une autre courbe, écrire dans `utils/custom/` une fonction qui reçoit l'optimiseur, par exemple une baisse en 1/n, et donner son chemin à `lr_scheduler` :
+
+```python
+from torch.optim.lr_scheduler import LambdaLR
+
+def inverse(optimizer):
+    """Diviser le learning rate initial par le numéro de l'époque."""
+    return LambdaLR(optimizer, lambda n: 1 / (n + 1))
+```
 
 ### Ajouter du bruit sur le latent
 
