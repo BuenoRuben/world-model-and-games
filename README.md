@@ -313,7 +313,7 @@ Le mode du world model décide : `train()` active le bruit, même si l'AE est fi
 
 Pour choisir epsilon, comparer le bruit à la distance entre deux états voisins. Sur une grille régulière de 20 × 20 positions, elle vaut 0,17 écart-type. Un epsilon de 0,03 reste nettement sous la moitié de cette distance.
 
-**Avec `tanh` et des images presque noires, régler aussi `autoencodeur.decodeur.biais_sortie`.** Sur le carré de 1 pixel, `tanh` seul échoue, avec ou sans bruit : en moins de 50 batchs, toutes les images donnent le même latent, collé à une borne. Le décodeur commence en effet par assombrir toute l'image, ce qui pousse tous les latents dans la même direction. Partir d'une image déjà sombre l'évite. Avec p la part de pixels allumés et une sigmoid en sortie, choisir `ln(p / (1 − p))`, soit environ -6 pour 1 pixel sur 400. Sans ce réglage, l'initialisation de PyTorch est conservée.
+**Éviter `tanh` comme borne du latent.** Sur le carré de 1 pixel, `tanh` a échoué avec ou sans bruit : en moins de 50 batchs, toutes les images donnaient le même latent, collé à une borne. Garder `identity`.
 
 Le bruit a son propre générateur, initialisé par `entrainement.graine`. L'activer ne change donc ni les poids initiaux ni l'ordre des exemples.
 
