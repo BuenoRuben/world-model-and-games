@@ -24,13 +24,28 @@ def mse_normalisee(predit: Tensor, cible: Tensor) -> Tensor:
     return (predit - cible).square() / (variance + 1e-8)
 
 
+def mse_normalisee_commune(predit: Tensor, cible: Tensor) -> Tensor:
+    """Compter les écarts avec une seule variance, la moyenne de celles des coordonnées.
+
+    Contrairement à `mse_normalisee`, tourner les latents ne change pas la loss.
+    """
+    if len(cible) < 2:
+        return (predit - cible) * 0
+    variance = cible.var(dim=0, correction=0).mean()
+    return (predit - cible).square() / (variance + 1e-8)
+
+
 def ecarts_quadratiques(predit: Tensor, cible: Tensor) -> Tensor:
     """Compter les écarts sans tenir compte de l'échelle des latents."""
     return (predit - cible).square()
 
 
 # Un écart par valeur, sans moyenne : chaque pas est pesé ensuite.
-LATENTS = {"mse_normalisee": mse_normalisee, "mse": ecarts_quadratiques}
+LATENTS = {
+    "mse_normalisee_commune": mse_normalisee_commune,
+    "mse_normalisee": mse_normalisee,
+    "mse": ecarts_quadratiques,
+}
 
 
 class Losses(NamedTuple):
@@ -59,7 +74,7 @@ def lire_losses(config: dict) -> Losses:
     valeurs = []
     for nom, coefficient, defaut in (
         ("prediction", 1, ancienne), ("reconstruction", 1, ancienne),
-        ("consistency", 0, "mse_normalisee"),
+        ("consistency", 0, "mse_normalisee_commune"),
     ):
         section = sections.get(nom, {})
         fonction = section.get("fonction", defaut)

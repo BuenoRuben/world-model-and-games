@@ -331,7 +331,8 @@ def test_bruit_a_l_echelle_des_latents(forme):
     def bruit(valeurs):
         """Repartir de la même graine pour comparer deux jeux de latents."""
         modele = creer_modele("sigmoid").train()
-        modele._preparer_bruit({"bruit_latent": 0.02, "graine": 42})
+        modele._preparer_bruit(
+            {"bruit_latent": 0.02, "graine": 42, "echelle_bruit": "coordonnee"})
         return modele._bruiter(valeurs) - valeurs
 
     bruits = [bruit(latents), bruit(latents * torch.tensor([1., 10.]))]
@@ -341,6 +342,18 @@ def test_bruit_a_l_echelle_des_latents(forme):
                                rtol=1e-3, atol=1e-4)
     # L'écart-type porte sur tout le batch, pas sur chaque historique.
     torch.testing.assert_close(bruits[0].reshape(6, 2), bruit(latents.reshape(6, 2)))
+
+
+def test_bruit_a_l_echelle_commune():
+    """13 bis. Par défaut, le bruit a la même échelle dans toutes les directions."""
+    # Écarts-types de 3 et 1, donc une variance moyenne de (9 + 1) / 2 = 5.
+    latents = torch.tensor([[0., 0.], [6., 2.]])
+    modele = creer_modele("sigmoid").train()
+    modele._preparer_bruit({"bruit_latent": 0.02, "graine": 42})
+    tirage = torch.randn(2, 2, generator=torch.Generator().manual_seed(42))
+    torch.testing.assert_close(
+        modele._bruiter(latents) - latents, 0.02 * 5 ** 0.5 * tirage,
+        rtol=1e-3, atol=1e-6)
 
 
 def test_gradient_de_l_echelle():

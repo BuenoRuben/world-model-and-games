@@ -11,7 +11,7 @@ from models.dynamiques import MLP
 from models.world_model import WorldModel
 from tests.test_dropout import creer_modele as creer_modele_dropout
 from tests.test_entrainer_dynamique import Transitions, creer_modele
-from utils.losses import lire_losses, mse_normalisee
+from utils.losses import lire_losses, mse_normalisee, mse_normalisee_commune
 
 
 def choisir(modele, prediction=1, reconstruction=1, consistency=0):
@@ -74,6 +74,14 @@ def test_coherence_en_ecarts_types(echelle):
     cible = echelle * torch.tensor([[0., 0.], [2., 20.]])
     predit = cible + echelle * torch.tensor([1., 10.])
     assert mse_normalisee(predit, cible).tolist() == [pytest.approx([1, 1])] * 2
+
+
+def test_coherence_a_l_echelle_commune():
+    """3 bis. Diviser tous les écarts par la même variance moyenne."""
+    # Variances de 9 et 1, donc 5 en moyenne. Écarts de 1 et 2 : 1 / 5 et 4 / 5.
+    cible = torch.tensor([[0., 0.], [6., 2.]])
+    ecarts = mse_normalisee_commune(cible + torch.tensor([1., 2.]), cible)
+    assert ecarts.tolist() == [pytest.approx([0.2, 0.8])] * 2
 
 
 @pytest.mark.parametrize("encodage, attendu", [

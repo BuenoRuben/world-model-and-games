@@ -377,7 +377,7 @@ Trois losses peuvent s'additionner, chacune avec son coefficient `lambda`. À 0,
 
 - **Reconstruction.** Elle ne compte que si l'AE apprend avec la dynamique. Un AE appris seul n'a que cette loss. Sur le carré en 10 × 10, la retirer a donné des simulations parfaites sur trois graines, mais l'AE ne sait alors plus encoder puis décoder une image.
 - **Cohérence.** Elle rapproche le latent prédit de ceux que produit l'encodeur, une idée inspirée d'[Embed to Control](https://arxiv.org/abs/1506.07365). La cible est encodée sans bruit ni dropout. Le gradient passe des deux côtés : avec une cible détachée, tous les latents dérivaient ensemble et le modèle n'apprenait plus. Commencer avec un `lambda` faible, comme 0,01 : à 0,1 ou 1, le carré en 10 × 10 apprend bien plus lentement. Elle fonctionne aussi avec un AE figé. Elle ajoute un passage dans l'encodeur par batch.
-- **Échelle de la cohérence.** `mse_normalisee` divise l'écart par la variance de chaque coordonnée dans le batch. Sinon, rétrécir les latents suffirait à réduire la loss. On peut aussi donner le chemin d'une fonction `(predit, cible)` placée dans `utils/custom/`. Elle renvoie un écart par valeur, sans faire la moyenne, pour que chaque pas puisse être pesé.
+- **Échelle de la cohérence.** `mse_normalisee_commune` (par défaut) divise l'écart par la variance moyenne des coordonnées dans le batch, et `mse_normalisee` par celle de chaque coordonnée. Sinon, rétrécir les latents suffirait à réduire la loss. On peut aussi donner le chemin d'une fonction `(predit, cible)` placée dans `utils/custom/`. Elle renvoie un écart par valeur, sans faire la moyenne, pour que chaque pas puisse être pesé.
 
 `metriques.csv` contient chaque loss avant son `lambda`. `train_loss` reste la prédiction seule. Les anciens fichiers avec `entrainement.loss` fonctionnent toujours.
 
@@ -440,13 +440,15 @@ En simulation, une petite erreur sur le latent prédit peut suffire à changer l
 
 Le mode du world model décide : `train()` active le bruit, même si l'AE est figé, et `eval()` le coupe. Il n'y en a donc aucun en validation, en test ou en simulation. `train_loss` est mesurée avec le bruit et peut donc dépasser la loss de validation.
 
-**Un bruit à l'échelle des latents.** `std` est l'écart-type de chaque coordonnée des latents encodés, mesuré sur le batch (et sur les images de l'historique en encodage séparé). Le même sert avant et après la dynamique. Avec un bruit fixe, l'AE pourrait agrandir ses latents jusqu'à le rendre négligeable. Ici, des latents 10 fois plus grands reçoivent un bruit 10 fois plus grand, et le gradient en tient compte.
+**Un bruit à l'échelle des latents.** `std` est l'écart-type des latents encodés, mesuré sur le batch (et sur les images de l'historique en encodage séparé). Le même sert avant et après la dynamique. Avec un bruit fixe, l'AE pourrait agrandir ses latents jusqu'à le rendre négligeable. Ici, des latents 10 fois plus grands reçoivent un bruit 10 fois plus grand, et le gradient en tient compte.
 
 Pour choisir epsilon, comparer le bruit à la distance entre deux états voisins. Sur une grille régulière de 20 × 20 positions, elle vaut 0,17 écart-type. La frontière est donc à 0,087. Sur le carré, 0,02 a donné le meilleur résultat et 0,1 empêche d'apprendre.
 
 **Éviter `tanh` comme borne du latent.** Sur le carré de 1 pixel, `tanh` a échoué avec ou sans bruit : en moins de 50 batchs, toutes les images donnaient le même latent, collé à une borne. Garder `identity`.
 
 Le bruit a son propre générateur, initialisé par `entrainement.graine`. L'activer ne change donc ni les poids initiaux ni l'ordre des exemples.
+
+**Une échelle commune ou une par coordonnée.** Avec `echelle_bruit = "commune"` (par défaut), `std` est la racine de la variance moyenne des coordonnées : le bruit est le même dans toutes les directions, et tourner les latents ne change rien. Avec `"coordonnee"`, chaque axe garde son écart-type. Le modèle peut alors étirer un axe librement, mais les axes jouent un rôle particulier. Préférer ce choix si une coordonnée varie naturellement bien moins que les autres : une échelle commune la noierait dans le bruit. Pour des écarts-types de 3 et 1, l'échelle commune vaut 2,24. La cohérence offre le même choix, voir [Équilibrer les losses](#équilibrer-les-losses). Les réglages testés dans `environments/` gardent l'échelle par coordonnée avec laquelle ils ont été mesurés.
 
 **Juger le résultat sur une simulation longue.** Le bruit peut dégrader la prédiction à un pas tout en améliorant la suite. Or `val_bce` et le choix des meilleurs poids ne regardent qu'un pas.
 
