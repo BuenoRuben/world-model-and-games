@@ -13,6 +13,7 @@ from models.autoencoders import AutoencodeurConvolutif
 from models.dynamiques import MLP, Dynamique
 from models.world_model import WorldModel
 from utils.custom.rnn import GRU
+from utils.custom.transformer import Transformer
 from utils.latent_2d import BANDEAU, CARTE, fleche, visualiser
 
 REGLAGES = dict(largeur=16, hauteur=12, fps=10, echelle=1, longueur_tige=8,
@@ -64,7 +65,8 @@ def test_latents_visibles_obligatoires():
 @pytest.mark.parametrize("dynamique, erreur", [
     (creer_mlp("separe"), "dynamique séquentielle.*ici MLP"),
     (GRU(2, 3, 1, "separe", memoire=3), "2 valeurs, ici 3"),
-], ids=["mlp", "memoire-3"])
+    (Transformer(2, 3, 1, "separe"), "avec une mémoire.*ici Transformer"),
+], ids=["mlp", "memoire-3", "transformer"])
 def test_memoire_refusee(dynamique, erreur):
     """3. Expliquer le refus de --memoire avant d'ouvrir une fenêtre."""
     modele = SimpleNamespace(dynamique=dynamique)
@@ -83,9 +85,13 @@ def test_fleche(arrivee, visible):
     assert bool(pygame.surfarray.array3d(image).any()) is visible
 
 
-@pytest.mark.parametrize("memoire, cartes", [(False, 1), (True, 2)])
-def test_fenetre_complete(monkeypatch, tmp_path, memoire, cartes):
-    """5. Jouer 5 pas avec un GRU et dessiner chaque carte demandée."""
+@pytest.mark.parametrize("classe, parametres, memoire, cartes", [
+    (GRU, {"dimension": 8, "memoire": 2}, False, 1),
+    (GRU, {"dimension": 8, "memoire": 2}, True, 2),
+    (Transformer, {"dimension": 8}, False, 1),
+])
+def test_fenetre_complete(monkeypatch, tmp_path, classe, parametres, memoire, cartes):
+    """5. Jouer 5 pas et dessiner chaque carte demandée."""
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
     torch.manual_seed(0)
     bloc = dict(canaux=[], kernel_size=[], stride=[], padding=[], activation=[])
@@ -93,7 +99,7 @@ def test_fenetre_complete(monkeypatch, tmp_path, memoire, cartes):
         architecture="conv", encodage="separe", dimension_latente=2,
         encodeur=bloc, decodeur=bloc,
     ), 2)
-    modele = WorldModel(ae, GRU(2, 2, 1, "separe", dimension=8, memoire=2))
+    modele = WorldModel(ae, classe(2, 2, 1, "separe", **parametres))
     jeu = creer_jeu(REGLAGES, 0)
     images = torch.stack([jeu.rendre(), *(jeu.avancer([])[0] for _ in range(10))])
     # Fenêtres de 2 images successives, comme les fournit le dataset.

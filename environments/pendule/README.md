@@ -26,7 +26,7 @@ Avec les réglages de [pipeline.toml](pipeline.toml), 2 latents suffisent. L'AE 
 
 Le premier choix garde un AE qui reconstruit la dernière image dans 94 à 100 % des cas. Ces modèles repassent par une image à chaque pas. Entraînés sur un seul pas, ils ne savent pas rester dans le latent (`simulation.pas_latents` différent de 0).
 
-## Avec une dynamique RNN ou GRU
+## Avec une dynamique RNN, GRU ou Transformer
 
 [pipeline_gru.toml](pipeline_gru.toml) remplace le MLP par une [dynamique séquentielle](../../models/dynamiques/README.md), avec un latent de 2 valeurs par image. Images exactes sur 200 pas, partition de test, 10 époques pour tous et presque le même nombre de paramètres :
 
@@ -35,8 +35,11 @@ Le premier choix garde un AE qui reconstruit la dernière image dans 94 à 100 %
 | `GRU`, dimension 36 | séparé | 12 998 | 42 / 1 / 2 | 100 / 100 / 100 % | 28,6 / 13,1 / 9,0 % |
 | `RNN`, dimension 53 | séparé | 13 093 | 42 | 100 % | 9,0 % |
 | MLP | conjoint | 12 994 | 42 | 98,5 % | 0,5 % |
+| `Transformer`, réglages par défaut | séparé | 13 090 | 42 | 36,5 % | 11,8 % |
 | MLP | séparé | 13 122 | 42 | 23,7 % | 2,6 % |
 
 Dans cet essai, `RNN` et `GRU` apprennent donc plus vite que le MLP à taille égale. Le MLP n'a qu'une graine ici et rejoint 99,9 à 100 % avec ses 40 époques habituelles.
+
+Le `Transformer` apprend bien plus lentement ici, avec une seule graine et sans recherche de réglages. Deux images d'historique laissent peu de choix à son attention.
 
 Le score varie beaucoup d'une époque à l'autre, par exemple de 100 à 30 % puis 100 % pour un GRU. Garder `metrique_early_stopping` sur la simulation, qui retient la bonne époque. Entraînés sur un seul pas, ces modèles ne savent pas non plus rester dans le latent.

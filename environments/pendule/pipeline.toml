@@ -192,11 +192,6 @@ dropout = [0, 0]
 # à prédire. Par exemple, relu exclut toutes les coordonnées négatives.
 activation_sortie = "identity"
 
-[dynamique.transformer]
-dimension_embedding = 128
-couches = 2
-tetes = 4
-
 # Pour jouer dans le modèle, voir son latent et choisir l'époque par une simulation.
 [simulation]
 # Pas enchaînés dans le latent avant de repasser par une image arrondie et réencodée.
