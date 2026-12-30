@@ -33,6 +33,18 @@ Dans `[dynamique.mlp]`, chaque valeur de `dimensions_cachees` a son entrée dans
 Les touches suivent l'ordre de `dataset.vocabulaire`, y compris au repos où
 elles valent toutes zéro. La sortie contient toujours 256 valeurs dans cet exemple.
 
+### Prédire le changement du latent
+
+Avec `predict_delta = true` dans `[dynamique]`, le réseau prédit un changement, ajouté
+au latent courant. Pour ne pas bouger, il lui suffit de prédire 0, au lieu de recopier
+exactement son entrée. Le latent courant est celui de la fenêtre en conjoint, et celui de
+la dernière image en séparé.
+
+L'addition se trouve dans [Dynamique](dynamiques/base.py) et vaut pour toutes les
+architectures : une nouvelle classe code seulement `_calculer`. Les losses portent sur le
+latent obtenu après l'addition. Pendant l'entraînement, le changement s'ajoute au latent
+bruité, donc le réseau apprend aussi à corriger `bruit_latent`.
+
 ## Ajouter du dropout
 
 Pendant l'entraînement, le dropout met à zéro des sorties prises au hasard et

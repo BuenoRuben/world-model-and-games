@@ -16,7 +16,8 @@ class MLP(Dynamique):
     ):
         """Construire le réseau à partir de la section dynamique du TOML."""
         super().__init__(
-            dimension_latente, longueur_historique, nombre_commandes, encodage
+            dimension_latente, longueur_historique, nombre_commandes, encodage,
+            config.get("predict_delta", False),
         )
         if config.get("architecture") != "mlp":
             raise ValueError("dynamique.architecture doit valoir mlp")
@@ -31,9 +32,6 @@ class MLP(Dynamique):
             raise ValueError("dynamique.mlp attend deux listes de même longueur")
 
         dropout = lire_dropout(mlp, len(dimensions), "dynamique.mlp")
-        self.forme_latents = (dimension_latente,)
-        if encodage == "separe":
-            self.forme_latents = (longueur_historique, dimension_latente)
         entree = nombre_commandes + torch.Size(self.forme_latents).numel()
         couches = []
         for i, (taille, nom, p) in enumerate(
@@ -51,10 +49,6 @@ class MLP(Dynamique):
         ))
         self.reseau = nn.Sequential(*couches)
 
-    def forward(self, latents: Tensor, commandes: Tensor) -> Tensor:
-        """Conserver l'axe du batch et prédire directement le prochain latent."""
-        if latents.shape[1:] != self.forme_latents:
-            raise ValueError(f"Latents attendus par exemple : {self.forme_latents}")
-        if commandes.shape != (latents.shape[0], self.nombre_commandes):
-            raise ValueError("Taille du batch ou nombre de commandes incompatible")
+    def _calculer(self, latents: Tensor, commandes: Tensor) -> Tensor:
+        """Conserver l'axe du batch et réunir latents et commande."""
         return self.reseau(torch.cat((latents.flatten(1), commandes), dim=1))

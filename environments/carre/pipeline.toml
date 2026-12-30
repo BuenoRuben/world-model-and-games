@@ -151,6 +151,10 @@ dropout = [0, 0]
 nom = "_defaut"
 mode = "creation"  # creation ou chargement
 architecture = "mlp"
+# false : le réseau prédit le prochain latent. true : il prédit le changement à ajouter
+# au latent courant, donc 0 pour ne pas bouger. Garder alors activation_sortie = "identity" :
+# relu interdirait les changements négatifs.
+predict_delta = false
 patience = 60
 # Décide quand s'arrêter (avec patience) et quelle époque garder. N'entre pas dans les
 # gradients, qui viennent toujours de [losses]. "loss" : loss de validation, sur
