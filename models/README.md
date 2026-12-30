@@ -32,6 +32,7 @@ paramètre, PyTorch utilise ses valeurs par défaut.
 | `"leaky_relu:0.2"` | `nn.LeakyReLU(0.2)` |
 | `"hardtanh:-2:2"` | `nn.Hardtanh(-2, 2)` |
 | `"softplus:threshold=10"` | `nn.Softplus(threshold=10)` |
+| `"block_softshrink:0.1"` | Absente de PyTorch, [définie ici](activations.py) |
 
 La projection finale de l'encodeur produit toujours `dimension_latente` valeurs.
 Garder `activation_linear = "identity"` pour laisser ces valeurs libres.
@@ -55,6 +56,16 @@ au latent courant. Pour ne pas bouger, il lui suffit de prédire 0, au lieu de r
 exactement son entrée. Avec `activation_sortie = "softshrink:0.1"`, un changement entre
 −0,1 et 0,1 devient exactement 0, ce qui évite une lente dérive au repos. Un seuil trop
 grand empêche d'apprendre : le changement reste à 0, où le gradient est nul.
+
+Softshrink agit sur chaque coordonnée séparément. Son effet dépend donc de l'orientation
+des positions dans le latent. `block_softshrink`, le seuillage doux par bloc, regarde la
+longueur du changement et garde sa direction : `max(0, 1 - λ / ||Δz||) Δz`. Avec λ = 0,1 :
+
+| Changement | `softshrink:0.1` | `block_softshrink:0.1` |
+|---|---|---|
+| (1 ; 0) | (0,9 ; 0) | (0,9 ; 0) |
+| (0,71 ; 0,71), même longueur | (0,61 ; 0,61), longueur 0,86 | (0,64 ; 0,64), longueur 0,9 |
+| (1 ; 0,08) | (0,9 ; 0), direction changée | (0,9 ; 0,07) |
 
 L'idée est proche de GateL0RD
 ([Gumbsch, Butz et Martius, 2021](https://arxiv.org/abs/2110.15949)), un réseau récurrent

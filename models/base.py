@@ -26,6 +26,7 @@ class Modele(nn.Module):
     """
 
     _bruit = 0.0
+    _echelle_commune = True
     _generateur_bruit = None
 
     def _batchs(
@@ -60,6 +61,7 @@ class Modele(nn.Module):
         exemples, ni les tirages du dropout.
         """
         self._bruit = communs.get("bruit_latent", 0)
+        self._echelle_commune = communs.get("echelle_bruit", "commune") == "commune"
         self._generateur_bruit = None
         if self._bruit:
             device = next(self.parameters()).device
@@ -70,15 +72,18 @@ class Modele(nn.Module):
         """Ajouter un nouveau tirage normal si ce modèle est en mode entraînement.
 
         `train()` active donc le bruit et `eval()` le coupe, comme le dropout.
-        L'écart-type du bruit est une fraction de celui de chaque coordonnée de
-        `reference` (par défaut `latents`), mesuré sur tout le batch. Le gradient
-        le traverse : agrandir les latents agrandit aussi le bruit et ne permet
-        pas de l'éviter.
+        L'écart-type du bruit est une fraction de celui de `reference` (par défaut
+        `latents`), mesuré sur tout le batch. L'échelle commune réunit toutes les
+        coordonnées et ne favorise aucune direction du latent. Sinon, chacune garde la
+        sienne. Le gradient la traverse : agrandir les latents agrandit aussi le bruit
+        et ne permet pas de l'éviter.
         """
         if not (self.training and self._bruit):
             return latents
         reference = latents if reference is None else reference
         variance = reference.flatten(0, -2).var(dim=0, correction=0)
+        if self._echelle_commune:
+            variance = variance.mean()
         # Sans ce terme, des latents tous identiques donneraient un gradient infini.
         ecart_type = (variance + 1e-8).sqrt()
         tirage = torch.randn(

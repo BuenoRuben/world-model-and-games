@@ -166,6 +166,8 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     bruit = reglage.get("bruit_latent", 0)
     if type(bruit) not in (int, float) or not math.isfinite(bruit) or bruit < 0:
         raise ValueError("entrainement.bruit_latent doit être fini, positif ou nul")
+    if reglage.get("echelle_bruit", "commune") not in ("commune", "coordonnee"):
+        raise ValueError("entrainement.echelle_bruit doit être commune ou coordonnee")
     # Les réglages d'optimisation ne concernent que les modèles à entraîner.
     for section in ("autoencodeur", "dynamique"):
         modele = config.get(section, {})

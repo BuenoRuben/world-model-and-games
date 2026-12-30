@@ -59,9 +59,12 @@ episodes_melanges = 1
 # Chaque partie a son gel : encodeur, décodeur et dynamique. Son learning rate est
 # multiplié par 1 - gel. 0 : apprend normalement. 0.9 : 10 fois moins vite. 1 : figée.
 # Bruit normal ajouté aux latents, pendant l'entraînement seulement. Epsilon est une
-# fraction de l'écart-type de chaque coordonnée dans le batch : z + epsilon * std * N(0, 1).
+# fraction de l'écart-type des latents dans le batch : z + epsilon * std * N(0, 1).
 # Nouveau tirage à chaque batch. 0 : pas de bruit. Essayer d'abord 0.02.
 bruit_latent = 0.02
+# "commune" : même bruit dans toutes les directions du latent. "coordonnee" : bruit à
+# l'échelle de chaque coordonnée, donc plus fort sur un axe plus étalé.
+echelle_bruit = "coordonnee"
 # Pas enchaînés dans le latent à l'entraînement. 0 : une seule prédiction par départ.
 # 4 : cinq prédictions, chacune partant du latent précédent, notées en moyenne. Le bruit
 # s'ajoute à chaque pas, donc le baisser si l'apprentissage marche mal.
@@ -89,8 +92,9 @@ lambda = 0
 fonction = "binary_cross_entropy"
 
 [losses.consistency]
-# Le latent prédit est-il celui de la vraie image suivante ? "mse_normalisee" divise l'écart
-# par la variance de chaque coordonnée, "mse" non. Sinon, chemin d'une fonction
+# Le latent prédit est-il celui de la vraie image suivante ? "mse_normalisee_commune" divise
+# l'écart par la variance moyenne des coordonnées, sans favoriser d'axe. "mse_normalisee" le
+# divise par celle de chaque coordonnée, "mse" ne divise pas. Sinon, chemin d'une fonction
 # (predit, cible) -> un écart par valeur, sans moyenne. Commencer autour de 0.01 : trop grand, il ralentit l'apprentissage.
 lambda = 0.01
 fonction = "mse_normalisee"
