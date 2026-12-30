@@ -54,7 +54,16 @@ Avec `predict_delta = true` dans `[dynamique]`, le réseau prédit un changement
 au latent courant. Pour ne pas bouger, il lui suffit de prédire 0, au lieu de recopier
 exactement son entrée. Avec `activation_sortie = "softshrink:0.1"`, un changement entre
 −0,1 et 0,1 devient exactement 0, ce qui évite une lente dérive au repos. Un seuil trop
-grand empêche d'apprendre : le changement reste à 0, où le gradient est nul. Le latent courant est celui de la fenêtre en conjoint, et celui de
+grand empêche d'apprendre : le changement reste à 0, où le gradient est nul.
+
+L'idée est proche de GateL0RD
+([Gumbsch, Butz et Martius, 2021](https://arxiv.org/abs/2110.15949)), un réseau récurrent
+dont le latent reste constant sauf quand il doit changer. Il y parvient autrement : une
+porte apprise, qui peut valoir exactement 0, multiplie le changement de chaque coordonnée,
+et une pénalité L0 limite le nombre de changements. Ici, il n'y a ni porte ni pénalité,
+seulement un seuil fixe.
+
+Le latent courant est celui de la fenêtre en conjoint, et celui de
 la dernière image en séparé.
 
 L'addition se trouve dans [Dynamique](dynamiques/base.py) et vaut pour toutes les
