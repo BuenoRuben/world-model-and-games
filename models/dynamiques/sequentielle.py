@@ -21,6 +21,9 @@ class DynamiqueSequentielle(Dynamique):
     dessine dans un plan.
     """
 
+    # Faux si l'architecture relit tout au lieu de résumer ce qu'elle a lu.
+    a_une_memoire = True
+
     def __init__(self, dimension_latente: int, longueur_historique: int,
                  nombre_commandes: int, encodage: str, predict_delta: bool = False, *,
                  dimension: int = 64, memoire: int | None = None):
@@ -51,10 +54,10 @@ class DynamiqueSequentielle(Dynamique):
 
     @abstractmethod
     def _lire(self, sequence: Tensor) -> Tensor:
-        """Donner la mémoire après chaque élément.
+        """Donner l'état, ou la mémoire, après chaque élément.
 
         L'entrée a la forme (B, N, dimension) et la sortie (B, N, memoire). Une
-        mémoire ne doit dépendre que des éléments déjà lus.
+        sortie ne doit dépendre que des éléments déjà lus.
         """
 
     def _calculer(self, latents: Tensor, commandes: Tensor) -> Tensor:

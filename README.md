@@ -155,7 +155,7 @@ uv run python -m utils.latent_2d --modele essai --memoire
 
 Une seconde carte apparaît à droite. Elle montre la mémoire de la [dynamique séquentielle](models/dynamiques/README.md) après chaque image de l'historique, avant la prochaine touche. Une même image a toujours le même latent, mais peut donner plusieurs mémoires selon l'image d'avant, par exemple à l'aller et au retour du pendule.
 
-La mémoire doit avoir 2 valeurs, avec `memoire = 2` dans `dynamique.architecture_params`. Les autres tailles et les MLP sont refusés. La souris ne déplace que le latent, la mémoire suit.
+La mémoire doit avoir 2 valeurs, avec `memoire = 2` dans `dynamique.architecture_params`. Les autres tailles sont refusées, comme les MLP et les Transformer, qui n'ont pas de mémoire. La souris ne déplace que le latent, la mémoire suit.
 
 **Déplacer le point à la souris**
 

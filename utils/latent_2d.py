@@ -21,7 +21,6 @@ import torch
 from torch import Tensor
 
 from models.chargement import charger_world_model
-from models.dynamiques import DynamiqueSequentielle
 from models.world_model import WorldModel
 from utils.affichage import rendre
 from utils.clavier import Clavier
@@ -58,9 +57,10 @@ def lire_memoires(modele: WorldModel, latents: Tensor) -> Tensor:
 def verifier_memoire(modele: WorldModel) -> None:
     """Refuser une dynamique sans mémoire, ou une mémoire impossible à dessiner."""
     dynamique = modele.dynamique
-    if not isinstance(dynamique, DynamiqueSequentielle):
-        raise ValueError("--memoire exige une dynamique séquentielle, comme "
-                         f"utils.custom.rnn.GRU, ici {type(dynamique).__name__}")
+    if not getattr(dynamique, "a_une_memoire", False):
+        raise ValueError("--memoire exige une dynamique séquentielle avec une mémoire, "
+                         "comme utils.custom.rnn.GRU, ici "
+                         f"{type(dynamique).__name__}")
     if dynamique.memoire != 2:
         raise ValueError(f"--memoire exige une mémoire de 2 valeurs, ici "
                          f"{dynamique.memoire}. Entraîner avec memoire = 2 dans "
@@ -352,7 +352,7 @@ if __name__ == "__main__":
                            help="Commencer en niveaux de gris, avant l'arrondi")
     analyseur.add_argument("--memoire", action="store_true",
                            help="Ajouter à droite la mémoire d'un RNN ou d'un GRU, "
-                                "si elle a 2 valeurs. Refusé avec un MLP")
+                                "si elle a 2 valeurs. Refusé avec les autres")
     arguments = analyseur.parse_args()
     config = charger_config()
     pas_latents, fenetre_decodee = choisir_simulation(

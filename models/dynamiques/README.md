@@ -6,10 +6,11 @@ Une dynamique prédit le prochain latent à partir des latents de l'historique e
 |---|---|
 | `"mlp"` | Tous les latents et la touche d'un coup, collés bout à bout |
 | `"utils.custom.rnn.RNN"` ou `"utils.custom.rnn.GRU"` | Les latents un par un, du plus ancien au plus récent, puis la touche |
+| `"utils.custom.transformer.Transformer"` | Tous les latents et la touche, en choisissant par attention lesquels regarder |
 
 ```toml
 [autoencodeur]
-encodage = "separe"  # un latent par image, exigé par RNN et GRU
+encodage = "separe"  # un latent par image, exigé par RNN, GRU et Transformer
 
 [dynamique]
 architecture = "utils.custom.rnn.GRU"
@@ -32,6 +33,23 @@ L est `pas_latents` : le nombre de pas enchaînés dans le latent avant de repas
 **Deux mémoires à ne pas confondre.** La mémoire `h` du RNN repart de zéro à chaque pas, même avec L = -1. Ce qui passe d'un pas au suivant, ce sont les latents de l'historique. Le modèle ne connaît donc que les `dataset.longueur_historique` dernières images, 2 dans le schéma. En garder plus demande de préparer un nouveau dataset.
 
 Le schéma montre la simulation (`simulation.pas_latents`). À l'entraînement, `entrainement.pas_latents` enchaîne les pas de la même façon, mais sans jamais réencoder : avec L = 5, chaque exemple s'arrête après le pas 6 et toutes ses images sont comparées aux vraies. Les deux réglages sont indépendants, voir [Apprendre à enchaîner des pas](../../README.md#apprendre-à-enchaîner-des-pas-dans-le-latent).
+
+## Transformer
+
+```toml
+[dynamique]
+architecture = "utils.custom.transformer.Transformer"
+architecture_params = { dimension = 32, couches = 1, tetes = 4, cachees = 64 }
+```
+
+Un RNN met à jour une mémoire à chaque image, puis oublie l'image. Un Transformer n'a pas de mémoire : il garde toutes les images de l'historique et les relit à chaque prédiction. `latent_2d` montre donc ses latents, mais refuse `--memoire`.
+
+- `dimension` est la largeur interne, à ne pas confondre avec `dimension_latente`. Elle doit être divisible par `tetes`, le nombre de lectures faites en parallèle.
+- `cachees` est la taille de la couche cachée qui suit chaque attention.
+- **Positions.** L'attention seule ignore l'ordre. Un vecteur appris par place indique quelle image est la plus récente.
+- **Masque causal.** Chaque élément ne regarde que lui-même et ceux d'avant. L'image à prédire n'est jamais dans les entrées, avec ou sans masque.
+
+Pour les autres réglages, L fonctionne comme dans le schéma ci-dessus : seuls les latents de l'historique passent d'un pas au suivant.
 
 ## Ajouter une architecture
 
