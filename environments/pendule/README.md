@@ -25,3 +25,16 @@ Avec les réglages de [pipeline.toml](pipeline.toml), 2 latents suffisent. L'AE 
 | Prédiction et cohérence à 0,01 | 99,6 / 100 / 100 % |
 
 Le premier choix garde un AE qui reconstruit la dernière image dans 94 à 100 % des cas. Ces modèles repassent par une image à chaque pas. Entraînés sur un seul pas, ils ne savent pas rester dans le latent (`simulation.pas_latents` différent de 0).
+
+## Avec une dynamique RNN ou GRU
+
+[pipeline_gru.toml](pipeline_gru.toml) remplace le MLP par une [dynamique séquentielle](../../models/dynamiques/README.md), avec un latent de 2 valeurs par image. Images exactes sur 200 pas, partition de test, 10 époques :
+
+| Dynamique | Graine | Paramètres | Image à chaque pas (`pas_latents = 0`) | Rester dans le latent (`-1`) |
+|---|---:|---:|---:|---:|
+| `GRU` | 42 | 33 858 | 100 % | 15,8 % |
+| `GRU` | 1 | 33 858 | 100 % | 21,2 % |
+| `GRU` | 2 | 33 858 | 100 % | 19,4 % |
+| `RNN` | 42 | 17 218 | 100 % | 28,4 % |
+
+Entraînés sur un seul pas, ces modèles ne savent pas non plus rester dans le latent. Sur ce jeu, deux images suffisent pour connaître la position et le sens : une dynamique séquentielle fonctionne, mais n'apporte pas d'avantage sur le MLP.
