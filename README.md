@@ -8,7 +8,15 @@ On fournit quelques images pour démarrer, puis les commandes du joueur. À chaq
 
 Le même code doit pouvoir s'entraîner sur différents jeux. Pour ajouter un jeu, on décrit le format de ses images et de ses commandes et on fournit des enregistrements synchronisés. On commence par entraîner un modèle par jeu. La généralisation à un jeu jamais vu reste une question ouverte.
 
-## Pourquoi commencer par Pong ?
+## Pourquoi être passé de Pong à un carré ?
+
+Le projet a commencé avec Pong. Il travaille maintenant sur un jeu bien plus simple, un [carré](environments/carre/README.md) à déplacer avec les flèches dans une image de 5 × 5.
+
+Pong restait trop complexe pour comprendre ce que le modèle apprend. Il faut décrire la position et la direction de la balle, les deux raquettes et le score. Deux ou trois latents n'y suffisent pas en pratique, et on ne peut donc pas dessiner tout l'espace latent. Le meilleur réglage essayé utilise 10 latents et donne 73,3 % d'images exactes sur 200 pas, en moyenne sur trois graines.
+
+L'état du carré tient en deux nombres, sa colonne et sa ligne. Avec deux latents, on voit chaque position sur une carte, on peut toutes les tester et un entraînement dure quelques minutes. Pong reste jouable et entraînable, mais son développement est en pause.
+
+### Pourquoi avoir commencé par Pong ?
 
 J’ai choisi Pong pour sa simplicité. Deux raquettes et une balle suffisent pour tester si le modèle suit le mouvement, prédit les rebonds et répond aux commandes.
 
@@ -169,14 +177,14 @@ La commande `uv run pytest` utilise le mode compact par défaut. Chaque point re
 
 `uv run python -m scripts.jouer` ouvre le jeu choisi par `jeu` dans `[experience]`.
 
-- `carre` : un [carré](environments/carre/README.md) à déplacer avec les flèches dans une image de 20 × 20.
+- `carre` : un [carré](environments/carre/README.md) à déplacer avec les flèches, dans une image de 5 × 5 par défaut. C'est le jeu sur lequel le projet travaille actuellement.
 - `pendule` : un [pendule](environments/pendule/README.md) qui bascule sans ralentir. Espace le ramène à gauche.
 
 Changer de jeu demande aussi sa section `[jeux.<jeu>]`. Copier `environments/<jeu>/pipeline.toml` à la place de `pipeline.toml` pour reprendre des réglages testés.
 
 ## Jouer à Traverse
 
-Depuis la racine du dépôt, garder `jeu = "pong"` dans `[experience]` et lancer le jeu à deux.
+Depuis la racine du dépôt, copier `environments/pong/pipeline.toml` à la place de `pipeline.toml` pour choisir `jeu = "pong"` dans `[experience]` et lancer le jeu à deux.
 
 ```bash
 uv sync --locked
