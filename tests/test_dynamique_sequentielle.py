@@ -1,0 +1,160 @@
+"""Vérifier les dynamiques RNN et GRU, de la lecture de l'historique au lanceur."""
+
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+import torch
+from torch import nn
+
+from models.autoencoders import AutoencodeurConvolutif
+from models.chargement import charger_world_model
+from models.dynamiques import MLP
+from models.world_model import WorldModel
+from scripts.entrainer import entrainer
+from tests.test_lanceur_dynamique import regler
+from utils.custom.rnn import GRU, RNN
+from utils.latent_2d import visualiser
+from utils.simulation import Simulation
+
+# Une cellule de PyTorch calcule un seul élément : référence indépendante de la couche.
+CELLULES = [(RNN, nn.RNNCell), (GRU, nn.GRUCell)]
+
+
+def test_latent_2d_reserve_au_mlp():
+    """1a. Refuser un GRU avant d'ouvrir une carte qui serait trompeuse."""
+    modele = SimpleNamespace(dynamique=GRU(2, 2, 1, "separe", dimension=4))
+    with (patch("utils.latent_2d.charger_world_model", return_value=(modele, {})),
+          patch("pygame.display.set_mode") as fenetre,
+          pytest.raises(ValueError, match='"mlp", ici utils.custom.rnn.GRU')):
+        visualiser("demo", "modele")
+    fenetre.assert_not_called()
+
+
+def test_mlp_refuse_une_autre_architecture():
+    """1b. Citer l'architecture reçue et celle attendue."""
+    with pytest.raises(ValueError, match="\"mlp\", ici 'utils.custom.rnn.GRU'"):
+        MLP(2, 2, 1, "separe", {"architecture": "utils.custom.rnn.GRU"})
+
+
+@pytest.mark.parametrize("classe, cellule", CELLULES)
+def test_ordre_de_lecture(classe, cellule):
+    """2. Lire les images de la plus ancienne à la plus récente, puis la touche."""
+    torch.manual_seed(0)
+    modele = classe(2, 3, 1, "separe", dimension=4)
+    reference = cellule(4, 4)
+    reference.load_state_dict({
+        nom.removesuffix("_l0"): poids
+        for nom, poids in modele.recurrence.state_dict().items()
+    })
+    ancienne, milieu, recente = torch.tensor([[1., 0.], [0., 2.], [-1., 1.]])
+    touche = torch.tensor([1.])
+
+    memoire = torch.zeros(1, 4)
+    for element in (modele.entree_latents(ancienne), modele.entree_latents(milieu),
+                    modele.entree_latents(recente), modele.entree_commande(touche)):
+        memoire = reference(element[None], memoire)
+
+    historique = torch.stack((ancienne, milieu, recente))[None]
+    torch.testing.assert_close(
+        modele(historique, touche[None]), modele.sortie(memoire)
+    )
+
+
+def test_changement_nul():
+    """3. Avec predict_delta, prédire 0 garde le latent de la dernière image."""
+    modele = GRU(2, 2, 1, "separe", True, dimension=4)
+    nn.init.zeros_(modele.sortie.weight)
+    nn.init.zeros_(modele.sortie.bias)
+    historique = torch.tensor([[[1., 2.], [3., 4.]]])
+    assert torch.equal(modele(historique, torch.ones(1, 1)), torch.tensor([[3., 4.]]))
+
+
+def test_memoire_remise_a_zero():
+    """4. Une autre partie lue entre-temps ne change pas la prédiction."""
+    torch.manual_seed(0)
+    modele = GRU(2, 2, 1, "separe", dimension=4)
+    partie, autre = torch.zeros(1, 2, 2), torch.full((1, 2, 2), 5.)
+    touche = torch.ones(1, 1)
+    premiere = modele(partie, touche)
+    assert not torch.equal(modele(autre, touche), premiere)
+    assert torch.equal(modele(partie, touche), premiere)
+
+
+@pytest.fixture
+def chemin(experience_ae):
+    """Choisir une petite dynamique GRU dans le TOML temporaire."""
+    chemin = experience_ae()
+    regler(chemin, "autoencodeur", nom="ae")
+    regler(chemin, "dynamique", nom="dyn", architecture="utils.custom.rnn.GRU",
+           architecture_params={"dimension": 4})
+    return chemin
+
+
+@pytest.mark.parametrize("classe", [RNN, GRU])
+def test_entrainement_et_rechargement(chemin, classe):
+    """5. Retrouver sur disque la classe, sa taille et ses prédictions."""
+    regler(chemin, "dynamique", architecture=f"utils.custom.rnn.{classe.__name__}")
+    entraines = []
+    original = WorldModel.entrainer
+
+    def suivre(modele, *arguments, **parametres):
+        entraines.append(modele)
+        return original(modele, *arguments, **parametres)
+
+    with patch.object(WorldModel, "entrainer", suivre):
+        sorties = entrainer(chemin)
+    recharge, _ = charger_world_model(
+        "demo", sorties.world_model.name, racine=chemin.parent / "runs"
+    )
+    assert type(recharge.dynamique) is classe
+    assert recharge.dynamique.dimension == 4
+    assert recharge.fige
+    poids = entraines[0].state_dict()
+    for nom, valeur in recharge.state_dict().items():
+        assert torch.equal(valeur, poids[nom]), nom
+    historique = torch.rand(3, 4, 1, 8, 8)
+    touches = torch.tensor([[0.], [1.], [0.]])
+    with torch.inference_mode():
+        attendu = entraines[0].eval()(historique, touches)
+        # Deux copies d'une couche récurrente de PyTorch peuvent différer d'un arrondi.
+        torch.testing.assert_close(recharge(historique, touches), attendu)
+
+
+@pytest.mark.parametrize("pas_latents, attendus", [(5, [1, 7]), (-1, [1])])
+def test_passages_par_l_encodeur(monkeypatch, pas_latents, attendus):
+    """6. Encoder 2 images avant les pas du schéma de models/dynamiques."""
+    bloc = dict(canaux=[], kernel_size=[], stride=[], padding=[], activation=[])
+    ae = AutoencodeurConvolutif((1, 1, 1), dict(
+        architecture="conv", encodage="separe", dimension_latente=2,
+        encodeur=bloc, decodeur=bloc,
+    ), 2)
+    simulation = Simulation(WorldModel(ae, GRU(2, 2, 1, "separe", dimension=4)), ["x"],
+                            pas_latents=pas_latents)
+    original, encodes = ae.encoder, []
+
+    def encoder(images):
+        assert images.shape[:2] == (1, 2)
+        encodes.append(pas)
+        return original(images)
+
+    monkeypatch.setattr(ae, "encoder", encoder)
+    simulation.reinitialiser(torch.zeros(1, 1, 1, dtype=torch.uint8))
+    for pas in range(1, 9):
+        simulation.step([])
+    assert encodes == attendus
+
+
+@pytest.mark.parametrize("section, reglages, erreur", [
+    ("dynamique", {"architecture": "utils.custom.rnn.LSTM"}, "introuvable.*LSTM"),
+    ("dynamique", {"architecture": "torch.nn.GRU"}, "doit hériter de Dynamique"),
+    ("dynamique", {"architecture_params": {"taille": 4}}, "taille"),
+    ("dynamique", {"architecture_params": {"dimension": 0}}, "dimension.*positif"),
+    ("autoencodeur", {"encodage": "conjoint"}, '"separe"'),
+])
+def test_reglages_refuses(chemin, section, reglages, erreur):
+    """7. Expliquer le refus avant de créer le moindre dossier de résultats."""
+    regler(chemin, section, **reglages)
+    with pytest.raises(ValueError, match=erreur):
+        entrainer(chemin)
+    assert not (chemin.parent / "runs").exists()

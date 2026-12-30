@@ -13,7 +13,7 @@ import torch
 from models.autoencoders import AutoencodeurConvolutif, charger_autoencodeur
 from models.autoencoders.chargement import dossier_autoencodeur
 from models.chargement import charger_dynamique, ecrire_world_model
-from models.dynamiques import MLP
+from models.dynamiques import construire_dynamique
 from models.sauvegarde import sauvegarder_poids
 from models.world_model import WorldModel
 from utils.config import (
@@ -310,6 +310,14 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
 
     world_model = None
     crees = {section for section in SECTIONS if config[section]["mode"] == "creation"}
+    if commun and creer_dynamique:
+        # Refuser une mauvaise architecture avant de créer un dossier.
+        charge = reseaux.get("autoencodeur")
+        construire_dynamique(
+            ae["dimension_latente"] if charge is None else charge.dimension_latente,
+            train.longueur_historique, len(train.vocabulaire),
+            ae["encodage"] if charge is None else charge.encodage, dynamique,
+        )
     if entrainement:
         torch.manual_seed(reglage["graine"])
         if creer_ae:
@@ -353,7 +361,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
             if creer_dynamique:
                 # Même initialisation, que l'AE soit créé ou chargé.
                 torch.manual_seed(reglage["graine"])
-                reseaux["dynamique"] = MLP(
+                reseaux["dynamique"] = construire_dynamique(
                     encodeur.dimension_latente, train.longueur_historique,
                     len(train.vocabulaire), encodeur.encodage, dynamique,
                 ).to(device)

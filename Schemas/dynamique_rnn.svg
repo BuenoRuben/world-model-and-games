@@ -1,0 +1,325 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1260" viewBox="0 0 1400 1260">
+<title>Dynamique RNN avec pas_latents = 5 puis -1, et deux images d'historique</title>
+<defs><marker id="f08776f" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="12" refX="11" refY="6" orient="auto"><path d="M0 0L12 6L0 12z" fill="#08776f"/></marker><marker id="faa4200" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="12" refX="11" refY="6" orient="auto"><path d="M0 0L12 6L0 12z" fill="#aa4200"/></marker><marker id="f5b6b7f" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="12" refX="11" refY="6" orient="auto"><path d="M0 0L12 6L0 12z" fill="#5b6b7f"/></marker></defs>
+<rect width="1400" height="1260" fill="#f3f6fa"/>
+<text x="42" y="54" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="34" font-weight="700" text-anchor="start">Dynamique RNN : que lit-elle à chaque pas ?</text>
+<text x="44" y="88" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="18" font-weight="400" text-anchor="start">Exemple avec 2 images d'historique et un latent z par image. Un GRU fonctionne de la même façon.</text>
+<rect x="42" y="112" width="1316" height="190" rx="16" fill="white" stroke="#c9d3df" stroke-width="1.5"/>
+<text x="72" y="150" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700" text-anchor="start">Dans une case RNN, au pas 3</text>
+<text x="72" y="180" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="17" font-weight="400" text-anchor="start">La mémoire h repart de zéro</text>
+<text x="72" y="203" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="17" font-weight="400" text-anchor="start">à chaque pas. Elle lit les deux</text>
+<text x="72" y="226" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="17" font-weight="400" text-anchor="start">derniers latents, puis la touche.</text>
+<text x="440" y="192" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">h = 0</text>
+<path d="M472 185H542" stroke="#08776f" stroke-width="3" fill="none" marker-end="url(#f08776f)"/>
+<rect x="546" y="161" width="68" height="48" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="580" y="192" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="20" font-weight="700" text-anchor="middle">h</text>
+<rect x="548" y="244" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="580" y="271" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ1</text>
+<path d="M580 244V213" stroke="#5b6b7f" stroke-width="2.5" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M614 185H722" stroke="#08776f" stroke-width="3" fill="none" marker-end="url(#f08776f)"/>
+<rect x="726" y="161" width="68" height="48" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="760" y="192" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="20" font-weight="700" text-anchor="middle">h</text>
+<rect x="728" y="244" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="760" y="271" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ2</text>
+<path d="M760 244V213" stroke="#5b6b7f" stroke-width="2.5" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M794 185H902" stroke="#08776f" stroke-width="3" fill="none" marker-end="url(#f08776f)"/>
+<rect x="906" y="161" width="68" height="48" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="940" y="192" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="20" font-weight="700" text-anchor="middle">h</text>
+<rect x="925" y="251" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="940" y="269" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t3</text>
+<path d="M940 250V213" stroke="#5b6b7f" stroke-width="2.5" fill="none" marker-end="url(#f5b6b7f)"/>
+<text x="964" y="270" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="15" font-weight="400" text-anchor="start">touche du pas 3</text>
+<path d="M974 185H1106" stroke="#08776f" stroke-width="3" fill="none" marker-end="url(#f08776f)"/>
+<rect x="1109" y="165" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="1141" y="192" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ3</text>
+<text x="1141" y="231" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="15" font-weight="400" text-anchor="middle">latent prédit</text>
+<rect x="42" y="322" width="1316" height="410" rx="16" fill="white" stroke="#c9d3df" stroke-width="1.5"/>
+<text x="72" y="360" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700" text-anchor="start">pas_latents = 5</text>
+<text x="300" y="360" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="17" font-weight="400" text-anchor="start">5 pas dans le latent (2 à 6), puis les 2 dernières images prédites sont arrondies et réencodées</text>
+<path d="M100 629V590" stroke="#aa4200" stroke-width="3.5" fill="none" marker-end="url(#faa4200)"/>
+<path d="M209 629V590" stroke="#aa4200" stroke-width="3.5" fill="none" marker-end="url(#faa4200)"/>
+<path d="M114 545L298 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M223 545L310 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M338 479V542" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M318 413V434" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M318 586V630" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M223 545L407 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M332 545L419 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M447 479V542" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M427 413V434" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M427 586V630" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M332 545L516 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M441 545L528 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M556 479V542" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M536 413V434" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M536 586V630" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M441 545L625 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M550 545L637 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M665 479V542" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M645 413V434" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M645 586V630" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M550 545L734 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M659 545L746 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M774 479V542" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M754 413V434" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M754 586V630" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M659 545L843 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M768 545L855 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M883 479V542" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M863 413V434" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M863 586V630" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M986 545L1170 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1095 545L1182 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1210 479V542" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M1190 413V434" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1190 586V630" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M1095 545L1279 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1204 545L1291 483" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1319 479V542" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M1299 413V434" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1299 586V630" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<rect x="68" y="546" width="64" height="40" rx="20" fill="#fde9dc" stroke="#aa4200" stroke-width="3"/>
+<text x="100" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">z0</text>
+<rect x="75" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#aa4200" stroke-width="3"/>
+<path d="M100 636L80.9 655.1" stroke="white" stroke-width="2"/><circle cx="80.9" cy="655.1" r="4" fill="white"/>
+<text x="100" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">départ</text>
+<rect x="177" y="546" width="64" height="40" rx="20" fill="#fde9dc" stroke="#aa4200" stroke-width="3"/>
+<text x="209" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">z0</text>
+<rect x="184" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#aa4200" stroke-width="3"/>
+<path d="M209 636L189.9 655.1" stroke="white" stroke-width="2"/><circle cx="189.9" cy="655.1" r="4" fill="white"/>
+<text x="209" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">départ</text>
+<rect x="303" y="387" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="318" y="405" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t1</text>
+<rect x="282" y="437" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="318" y="465" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="286" y="546" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="318" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ1</text>
+<rect x="293" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M318 636L300.1 656.2" stroke="white" stroke-width="2"/><circle cx="300.1" cy="656.2" r="4" fill="white"/>
+<text x="318" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 1</text>
+<rect x="412" y="387" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="427" y="405" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t2</text>
+<rect x="391" y="437" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="427" y="465" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="395" y="546" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="427" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ2</text>
+<rect x="402" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M427 636L412.8 658.9" stroke="white" stroke-width="2"/><circle cx="412.8" cy="658.9" r="4" fill="white"/>
+<text x="427" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 2</text>
+<rect x="521" y="387" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="536" y="405" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t3</text>
+<rect x="500" y="437" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="536" y="465" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="504" y="546" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="536" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ3</text>
+<rect x="511" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M536 636L528.0 661.8" stroke="white" stroke-width="2"/><circle cx="528.0" cy="661.8" r="4" fill="white"/>
+<text x="536" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 3</text>
+<rect x="630" y="387" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="645" y="405" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t4</text>
+<rect x="609" y="437" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="645" y="465" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="613" y="546" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="645" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ4</text>
+<rect x="620" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M645 636L645.0 663.0" stroke="white" stroke-width="2"/><circle cx="645.0" cy="663.0" r="4" fill="white"/>
+<text x="645" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 4</text>
+<rect x="739" y="387" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="754" y="405" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t5</text>
+<rect x="718" y="437" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="754" y="465" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="722" y="546" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="754" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ5</text>
+<rect x="729" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#aa4200" stroke-width="3"/>
+<path d="M754 636L762.0 661.8" stroke="white" stroke-width="2"/><circle cx="762.0" cy="661.8" r="4" fill="white"/>
+<text x="754" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 5</text>
+<rect x="848" y="387" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="863" y="405" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t6</text>
+<rect x="827" y="437" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="863" y="465" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="831" y="546" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="863" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ6</text>
+<rect x="838" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#aa4200" stroke-width="3"/>
+<path d="M863 636L877.2 658.9" stroke="white" stroke-width="2"/><circle cx="877.2" cy="658.9" r="4" fill="white"/>
+<text x="863" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 6</text>
+<rect x="940" y="546" width="64" height="40" rx="20" fill="#fde9dc" stroke="#aa4200" stroke-width="3"/>
+<text x="972" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">z5</text>
+<rect x="1049" y="546" width="64" height="40" rx="20" fill="#fde9dc" stroke="#aa4200" stroke-width="3"/>
+<text x="1081" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">z6</text>
+<rect x="1175" y="387" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="1190" y="405" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t7</text>
+<rect x="1154" y="437" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="1190" y="465" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="1158" y="546" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="1190" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ7</text>
+<rect x="1165" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M1190 636L1207.9 656.2" stroke="white" stroke-width="2"/><circle cx="1207.9" cy="656.2" r="4" fill="white"/>
+<text x="1190" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 7</text>
+<rect x="1284" y="387" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="1299" y="405" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t8</text>
+<rect x="1263" y="437" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="1299" y="465" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="1267" y="546" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="1299" y="573" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ8</text>
+<rect x="1274" y="631" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M1299 636L1318.1 655.1" stroke="white" stroke-width="2"/><circle cx="1318.1" cy="655.1" r="4" fill="white"/>
+<text x="1299" y="702" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 8</text>
+<rect x="718" y="625" width="181" height="62" rx="10" fill="none" stroke="#aa4200" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="932" y="538" width="189" height="56" rx="10" fill="none" stroke="#aa4200" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M899 656H1026.5V598" stroke="#aa4200" stroke-width="3.5" fill="none" marker-end="url(#faa4200)"/>
+<text x="1038.5" y="644" fill="#aa4200" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700" text-anchor="start">arrondir,</text>
+<text x="1038.5" y="664" fill="#aa4200" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700" text-anchor="start">puis réencoder</text>
+<rect x="42" y="752" width="1316" height="410" rx="16" fill="white" stroke="#c9d3df" stroke-width="1.5"/>
+<text x="72" y="790" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700" text-anchor="start">pas_latents = -1</text>
+<text x="300" y="790" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="17" font-weight="400" text-anchor="start">Seule l'image de départ est encodée. Dès le pas 3, le RNN ne lit plus que ses propres prédictions</text>
+<path d="M100 1059V1020" stroke="#aa4200" stroke-width="3.5" fill="none" marker-end="url(#faa4200)"/>
+<path d="M209 1059V1020" stroke="#aa4200" stroke-width="3.5" fill="none" marker-end="url(#faa4200)"/>
+<path d="M114 975L298 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M223 975L310 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M338 909V972" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M318 843V864" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M318 1016V1060" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M223 975L407 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M332 975L419 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M447 909V972" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M427 843V864" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M427 1016V1060" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M332 975L516 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M441 975L528 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M556 909V972" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M536 843V864" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M536 1016V1060" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M441 975L625 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M550 975L637 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M665 909V972" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M645 843V864" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M645 1016V1060" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M550 975L734 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M659 975L746 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M774 909V972" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M754 843V864" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M754 1016V1060" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M659 975L843 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M768 975L855 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M883 909V972" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M863 843V864" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M863 1016V1060" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M768 975L952 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M877 975L964 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M992 909V972" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M972 843V864" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M972 1016V1060" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M877 975L1061 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M986 975L1073 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1101 909V972" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M1081 843V864" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1081 1016V1060" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<path d="M986 975L1170 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1095 975L1182 913" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1210 909V972" stroke="#08776f" stroke-width="3.5" fill="none" marker-end="url(#f08776f)"/>
+<path d="M1190 843V864" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<path d="M1190 1016V1060" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<rect x="68" y="976" width="64" height="40" rx="20" fill="#fde9dc" stroke="#aa4200" stroke-width="3"/>
+<text x="100" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">z0</text>
+<rect x="75" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#aa4200" stroke-width="3"/>
+<path d="M100 1066L80.9 1085.1" stroke="white" stroke-width="2"/><circle cx="80.9" cy="1085.1" r="4" fill="white"/>
+<text x="100" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">départ</text>
+<rect x="177" y="976" width="64" height="40" rx="20" fill="#fde9dc" stroke="#aa4200" stroke-width="3"/>
+<text x="209" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">z0</text>
+<rect x="184" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#aa4200" stroke-width="3"/>
+<path d="M209 1066L189.9 1085.1" stroke="white" stroke-width="2"/><circle cx="189.9" cy="1085.1" r="4" fill="white"/>
+<text x="209" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">départ</text>
+<rect x="303" y="817" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="318" y="835" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t1</text>
+<rect x="282" y="867" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="318" y="895" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="286" y="976" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="318" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ1</text>
+<rect x="293" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M318 1066L300.1 1086.2" stroke="white" stroke-width="2"/><circle cx="300.1" cy="1086.2" r="4" fill="white"/>
+<text x="318" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 1</text>
+<rect x="412" y="817" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="427" y="835" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t2</text>
+<rect x="391" y="867" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="427" y="895" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="395" y="976" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="427" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ2</text>
+<rect x="402" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M427 1066L412.8 1088.9" stroke="white" stroke-width="2"/><circle cx="412.8" cy="1088.9" r="4" fill="white"/>
+<text x="427" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 2</text>
+<rect x="521" y="817" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="536" y="835" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t3</text>
+<rect x="500" y="867" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="536" y="895" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="504" y="976" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="536" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ3</text>
+<rect x="511" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M536 1066L528.0 1091.8" stroke="white" stroke-width="2"/><circle cx="528.0" cy="1091.8" r="4" fill="white"/>
+<text x="536" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 3</text>
+<rect x="630" y="817" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="645" y="835" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t4</text>
+<rect x="609" y="867" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="645" y="895" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="613" y="976" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="645" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ4</text>
+<rect x="620" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M645 1066L645.0 1093.0" stroke="white" stroke-width="2"/><circle cx="645.0" cy="1093.0" r="4" fill="white"/>
+<text x="645" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 4</text>
+<rect x="739" y="817" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="754" y="835" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t5</text>
+<rect x="718" y="867" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="754" y="895" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="722" y="976" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="754" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ5</text>
+<rect x="729" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M754 1066L762.0 1091.8" stroke="white" stroke-width="2"/><circle cx="762.0" cy="1091.8" r="4" fill="white"/>
+<text x="754" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 5</text>
+<rect x="848" y="817" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="863" y="835" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t6</text>
+<rect x="827" y="867" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="863" y="895" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="831" y="976" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="863" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ6</text>
+<rect x="838" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M863 1066L877.2 1088.9" stroke="white" stroke-width="2"/><circle cx="877.2" cy="1088.9" r="4" fill="white"/>
+<text x="863" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 6</text>
+<rect x="957" y="817" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="972" y="835" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t7</text>
+<rect x="936" y="867" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="972" y="895" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="940" y="976" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="972" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ7</text>
+<rect x="947" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M972 1066L989.9 1086.2" stroke="white" stroke-width="2"/><circle cx="989.9" cy="1086.2" r="4" fill="white"/>
+<text x="972" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 7</text>
+<rect x="1066" y="817" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="1081" y="835" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t8</text>
+<rect x="1045" y="867" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="1081" y="895" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="1049" y="976" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="1081" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ8</text>
+<rect x="1056" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M1081 1066L1100.1 1085.1" stroke="white" stroke-width="2"/><circle cx="1100.1" cy="1085.1" r="4" fill="white"/>
+<text x="1081" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 8</text>
+<rect x="1175" y="817" width="30" height="26" rx="5" fill="white" stroke="#5b6b7f" stroke-width="1.5"/>
+<text x="1190" y="835" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle">t9</text>
+<rect x="1154" y="867" width="72" height="42" rx="8" fill="#dff1ef" stroke="#08776f" stroke-width="2.5"/>
+<text x="1190" y="895" fill="#08776f" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">RNN</text>
+<rect x="1158" y="976" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="1190" y="1003" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ9</text>
+<rect x="1165" y="1061" width="50" height="50" rx="5" fill="#11253c" stroke="#c9d3df" stroke-width="2"/>
+<path d="M1190 1066L1207.9 1086.2" stroke="white" stroke-width="2"/><circle cx="1207.9" cy="1086.2" r="4" fill="white"/>
+<text x="1190" y="1132" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400" text-anchor="middle">pas 9</text>
+<text x="1299" y="1003" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="30" font-weight="700" text-anchor="middle">...</text>
+<rect x="48" y="1176" width="64" height="40" rx="20" fill="#fde9dc" stroke="#aa4200" stroke-width="3"/>
+<text x="80" y="1203" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">z</text>
+<text x="122" y="1202" fill="#aa4200" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" text-anchor="start">Encodé depuis une image</text>
+<rect x="344" y="1176" width="64" height="40" rx="20" fill="#fff7e0" stroke="#d9b44a" stroke-width="2"/>
+<text x="376" y="1203" fill="#142b45" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" text-anchor="middle">ẑ</text>
+<text x="418" y="1202" fill="#8a6a10" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" text-anchor="start">Prédit par le RNN</text>
+<path d="M600 1196H648" stroke="#5b6b7f" stroke-width="2" fill="none" marker-end="url(#f5b6b7f)"/>
+<text x="660" y="1202" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" text-anchor="start">Lu par le RNN</text>
+<path d="M810 1196H858" stroke="#9fb0c3" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+<text x="870" y="1202" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" text-anchor="start">Image décodée, affichée seulement</text>
+<text x="44" y="1240" fill="#5b6b7f" font-family="Segoe UI, sans-serif" font-size="15" font-weight="400" text-anchor="start">Au départ, l'image initiale remplit tout l'historique. C'est pourquoi z0 apparaît deux fois.</text>
+</svg>

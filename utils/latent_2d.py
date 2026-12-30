@@ -17,6 +17,7 @@ import torch
 from torch import Tensor
 
 from models.chargement import charger_world_model
+from models.dynamiques import exiger_mlp
 from models.world_model import WorldModel
 from utils.affichage import rendre
 from utils.clavier import Clavier
@@ -184,6 +185,8 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
         raise ValueError(
             f"Visualisation réservée aux latents de 2 dimensions, ici {dimension}"
         )
+    # Un modèle séquentiel lit tous les latents de l'historique, la carte un seul.
+    exiger_mlp(modele.dynamique, "utils.latent_2d")
     dataset = DatasetEpisodes(
         racine / "data" / jeu / "datasets" / meta["dataset"], "entrainement"
     )
