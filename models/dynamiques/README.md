@@ -16,7 +16,7 @@ architecture = "utils.custom.rnn.GRU"
 architecture_params = { dimension = 64, couches = 1 }
 ```
 
-`dimension` est la taille de la mémoire et `couches` le nombre de couches empilées. `[dynamique.mlp]` ne sert alors plus. La touche passe par la mémoire comme une image : elle peut ainsi tout effacer, comme espace qui remet le pendule au départ.
+`dimension` est la taille de la mémoire et `couches` le nombre de couches empilées. Pour une petite mémoire, ajouter `memoire = 2` : `dimension` règle alors les couches cachées placées avant et après elle. Pour garder les 13 000 paramètres du MLP du pendule, prendre `dimension = 88` avec `GRU` et `90` avec `RNN`. `[dynamique.mlp]` ne sert alors plus. La touche passe par la mémoire comme une image : elle peut ainsi tout effacer, comme espace qui remet le pendule au départ.
 
 ## Ce que lit un RNN avec L = 5 et L = -1
 
