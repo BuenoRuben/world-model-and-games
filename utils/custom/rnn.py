@@ -20,8 +20,8 @@ class RNN(DynamiqueSequentielle):
         )
 
     def _lire(self, sequence: Tensor) -> Tensor:
-        """Garder la mémoire après la commande."""
-        return self.recurrence(sequence)[0][:, -1]
+        """Garder la mémoire de la dernière couche après chaque élément."""
+        return self.recurrence(sequence)[0]
 
 
 class GRU(RNN):

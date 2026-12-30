@@ -15,9 +15,10 @@ class DynamiqueSequentielle(Dynamique):
     Une architecture code seulement `_lire`. Rien n'est gardé d'une prédiction à la
     suivante : l'historique contient tout ce que le modèle connaît du passé.
 
-    `memoire` fixe la taille de ce que `_lire` renvoie, `dimension` par défaut. Avec une
-    petite mémoire, deux couches cachées de taille `dimension` font le reste du calcul :
-    une avant la lecture et une après. Une mémoire de 2 se dessine dans un plan.
+    `memoire` fixe la taille de chaque mémoire renvoyée par `_lire`, `dimension` par
+    défaut. Avec une petite mémoire, deux couches cachées de taille `dimension` font le
+    reste du calcul : une avant la lecture et une après. Une mémoire de 2 se
+    dessine dans un plan.
     """
 
     def __init__(self, dimension_latente: int, longueur_historique: int,
@@ -50,11 +51,23 @@ class DynamiqueSequentielle(Dynamique):
 
     @abstractmethod
     def _lire(self, sequence: Tensor) -> Tensor:
-        """Résumer (B, H + 1, dimension) en (B, memoire), la commande en dernier."""
+        """Donner la mémoire après chaque élément.
+
+        L'entrée a la forme (B, N, dimension) et la sortie (B, N, memoire). Une
+        mémoire ne doit dépendre que des éléments déjà lus.
+        """
 
     def _calculer(self, latents: Tensor, commandes: Tensor) -> Tensor:
         """Ranger les images de la plus ancienne à la plus récente, puis la commande."""
         sequence = torch.cat((
             self.entree_latents(latents), self.entree_commande(commandes)[:, None],
         ), dim=1)
-        return self.sortie(self._lire(self.activation(sequence)))
+        return self.sortie(self._lire(self.activation(sequence))[:, -1])
+
+    def latents_visibles(self, latents: Tensor) -> Tensor:
+        """Donner un point par image de l'historique."""
+        return latents
+
+    def memoires(self, latents: Tensor) -> Tensor:
+        """Donner la mémoire après chaque image, avant de lire la touche."""
+        return self._lire(self.activation(self.entree_latents(latents)))

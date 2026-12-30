@@ -35,4 +35,4 @@ Le schéma montre la simulation (`simulation.pas_latents`). À l'entraînement, 
 
 ## Ajouter une architecture
 
-[DynamiqueSequentielle](sequentielle.py) prépare la séquence, une classe code seulement comment la lire. Voir [Écrire sa dynamique](../../utils/custom/README.md#écrire-sa-dynamique).
+[DynamiqueSequentielle](sequentielle.py) prépare la séquence, une classe code seulement comment la lire. La méthode `latents_visibles`, commune à toutes les dynamiques, donne les points que dessine `utils.latent_2d`. Voir [Écrire sa dynamique](../../utils/custom/README.md#écrire-sa-dynamique).

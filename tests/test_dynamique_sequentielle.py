@@ -1,6 +1,5 @@
 """Vérifier les dynamiques RNN et GRU, de la lecture de l'historique au lanceur."""
 
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -14,25 +13,14 @@ from models.world_model import WorldModel
 from scripts.entrainer import entrainer
 from tests.test_lanceur_dynamique import regler
 from utils.custom.rnn import GRU, RNN
-from utils.latent_2d import visualiser
 from utils.simulation import Simulation
 
 # Une cellule de PyTorch calcule un seul élément : référence indépendante de la couche.
 CELLULES = [(RNN, nn.RNNCell), (GRU, nn.GRUCell)]
 
 
-def test_latent_2d_reserve_au_mlp():
-    """1a. Refuser un GRU avant d'ouvrir une carte qui serait trompeuse."""
-    modele = SimpleNamespace(dynamique=GRU(2, 2, 1, "separe", dimension=4))
-    with (patch("utils.latent_2d.charger_world_model", return_value=(modele, {})),
-          patch("pygame.display.set_mode") as fenetre,
-          pytest.raises(ValueError, match='"mlp", ici utils.custom.rnn.GRU')):
-        visualiser("demo", "modele")
-    fenetre.assert_not_called()
-
-
 def test_mlp_refuse_une_autre_architecture():
-    """1b. Citer l'architecture reçue et celle attendue."""
+    """1. Citer l'architecture reçue et celle attendue."""
     with pytest.raises(ValueError, match="\"mlp\", ici 'utils.custom.rnn.GRU'"):
         MLP(2, 2, 1, "separe", {"architecture": "utils.custom.rnn.GRU"})
 

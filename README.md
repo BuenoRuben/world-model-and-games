@@ -143,9 +143,19 @@ Le modèle ne prédit pas la fin du match, la simulation continue donc après le
 uv run python -m utils.latent_2d --modele essai
 ```
 
-**Uniquement pour les modèles avec `dimension_latente = 2`.** Les deux valeurs servent directement de coordonnées, sans projection. Le script refuse les autres dimensions, et pour l'instant les dynamiques autres que `mlp`. Le jeu vient de `pipeline.toml`, ou de `--jeu`.
+**Uniquement pour les modèles avec `dimension_latente = 2`.** Les deux valeurs servent directement de coordonnées, sans projection. Le script refuse les autres dimensions. Le jeu vient de `pipeline.toml`, ou de `--jeu`.
 
-La simulation est à gauche et se joue au clavier. À droite, chaque point est un état vu dans les 100 premières parties d'entraînement. Le rouge augmente avec la colonne moyenne des pixels allumés, le bleu avec leur ligne. Un trait relie deux états successifs si l'image a bougé d'un pixel au plus. Un trait long montre donc deux états voisins à l'écran que le modèle a éloignés. Le cercle blanc montre le latent d'où partira le prochain pas. Avec `--pas-latents -1`, on le voit dériver s'il s'écarte des états connus.
+La simulation est à gauche et se joue au clavier. À droite, chaque point est un état vu dans les 100 premières parties d'entraînement. Le rouge augmente avec la colonne moyenne des pixels allumés, le bleu avec leur ligne. Un trait relie deux états successifs si l'image a bougé d'un pixel au plus. Un trait long montre donc deux états voisins à l'écran que le modèle a éloignés. Le cercle blanc montre le latent d'où partira le prochain pas, et le trait pâle les 15 dernières positions. En encodage séparé, une flèche blanche vient des images précédentes de l'historique : elle montre le sens du mouvement. Avec `--pas-latents -1`, on le voit dériver s'il s'écarte des états connus.
+
+**Voir aussi la mémoire d'un RNN ou d'un GRU**
+
+```bash
+uv run python -m utils.latent_2d --modele essai --memoire
+```
+
+Une seconde carte apparaît à droite. Elle montre la mémoire de la [dynamique séquentielle](models/dynamiques/README.md) après chaque image de l'historique, avant la prochaine touche. Une même image a toujours le même latent, mais peut donner plusieurs mémoires selon l'image d'avant, par exemple à l'aller et au retour du pendule.
+
+La mémoire doit avoir 2 valeurs, avec `memoire = 2` dans `dynamique.architecture_params`. Les autres tailles et les MLP sont refusés. La souris ne déplace que le latent, la mémoire suit.
 
 **Déplacer le point à la souris**
 
