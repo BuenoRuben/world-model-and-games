@@ -31,6 +31,20 @@ uv run python -m scripts.entrainer
 
 L'architecture de l'AE doit suivre. Avec deux couches de stride 2, une largeur de 10 devient 5 puis 2, et le décodeur remonte à 8 au lieu de 10. Le modèle est alors refusé. En 10 × 10, la seconde couche garde donc un stride de 1. Les tailles divisibles par 4, comme 8, 12 ou 16, gardent l'architecture de 20 × 20.
 
+## Ne plus dériver en 5 × 5
+
+[pipeline.toml](../../pipeline.toml) à la racine contient l'expérience en cours : 25 positions, un réseau de 12 400 poids et une simulation qui ne repasse jamais par une image. Images exactes, moyenne de trois graines, avec des pauses dans la collecte. Sans touche, on part de chacune des 25 positions.
+
+| Dynamique | Époques | Sans touche, 200 pas | Promenades de 200 pas |
+|---|---:|---:|---:|
+| Latent complet | 60 | 39 % | 96,4 % |
+| `predict_delta` | 60 | 39 % | 96,2 % |
+| `predict_delta` et `softshrink:0.05` | 60 | 88 % | 97,5 % |
+| `predict_delta` et `softshrink:0.15` | 60 | 100 % | 88,2 % (70 à 99 %) |
+| **`predict_delta` et `softshrink:0.15` (choisi)** | **120** | **98,7 %** | **97,4 % (94 à 100 %)** |
+
+Sans seuil, un petit changement s'ajoute à chaque pas et le latent glisse vers une case voisine. [Softshrink](../../models/README.md#prédire-le-changement-du-latent) le met à 0. Le seuil ralentit l'apprentissage, d'où les 120 époques, soit environ 3 min 20 sur CPU. Il vaut environ un dixième de l'écart entre deux cases, car le modèle choisit l'échelle de ses latents.
+
 ## Collecte
 
 Le [contrôleur](controleur.py) choisit une direction ou aucune sur chaque axe et la garde 1 à `max_pas_maintien` pas, 10 par défaut.
