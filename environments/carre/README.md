@@ -33,9 +33,11 @@ L'architecture de l'AE doit suivre. Avec deux couches de stride 2, une largeur d
 
 ## Collecte
 
-Le [contrôleur](controleur.py) choisit une direction ou aucune sur chaque axe et la garde 1 à 10 pas.
+Le [contrôleur](controleur.py) choisit une direction ou aucune sur chaque axe et la garde 1 à `max_pas_maintien` pas, 10 par défaut.
 
 Sans correction, le carré passe la moitié du temps contre un bord, car il y reste tant que sa direction y mène. `attraction_centre` (0,7 dans `[collecte.carre]`) le ramène : à chaque tirage, la probabilité d'aller vers le centre augmente avec la distance, de 0 au milieu à 0,7 contre un bord. Sinon, la direction reste tirée au hasard et les bords restent visités.
+
+`probabilite_pause` ajoute des pauses : à chaque tirage, toutes les flèches peuvent être lâchées pendant 1 à `max_pas_pause` pas. À 0, sa valeur par défaut, il n'y a aucune pause et une même graine redonne les mêmes parties qu'avant ce réglage. Sans pause, moins de 7 % des pas ne demandent aucun déplacement, et le modèle [dérive quand on ne fait rien](https://github.com/BuenoRuben/world-model-and-games/issues/61). En 5 × 5, avec des déplacements de 3 pas au plus, une probabilité de 0,05 et des pauses de 20 pas au plus donnent environ un quart de pas sans flèche. Une probabilité faible suffit, car une pause dure bien plus longtemps qu'un déplacement.
 
 Les flèches opposées sont pressées ensemble avec une probabilité de 5 % par axe à chaque tirage. Chaque touche sans effet a 0,2 % de chance par pas. Le carré part toujours du centre et la graine ne change que les touches. La validation contient donc les mêmes positions que l'entraînement.
 

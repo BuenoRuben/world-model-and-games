@@ -1,5 +1,5 @@
-# Expérience en cours. Les réglages testés de chaque jeu sont dans
-# environments/<jeu>/pipeline.toml.
+# Expérience en cours : carré en 5 x 5, avec un petit réseau (#61). Les réglages testés
+# de chaque jeu sont dans environments/<jeu>/pipeline.toml.
 [experience]
 jeu = "carre"
 graine = 42
@@ -7,23 +7,28 @@ dossier_donnees = "data"
 dossier_resultats = "results"
 
 [jeux.carre]
-largeur = 20
-hauteur = 20
+largeur = 5
+hauteur = 5
 # Côté du carré en pixels, plus petit que l'image pour pouvoir se déplacer.
 cote = 1
 fps = 10
-echelle = 25
+echelle = 100
 max_pas_episode = 200
 
 [enregistrement]
 sauvegarder_images = true
 
 [collecte]
-episodes = 500
+# 12 000 transitions pour 25 positions.
+episodes = 60
 
 [collecte.carre]
 # Durée maximale d'un déplacement dans la même direction, en pas.
-max_pas_maintien = 10
+max_pas_maintien = 3
+# À chaque tirage, probabilité de lâcher les flèches pendant 1 à max_pas_pause pas, pour
+# apprendre à ne pas bouger. 0 : pas de pause. Ici, environ un quart des pas sans flèche.
+probabilite_pause = 0.05
+max_pas_pause = 20
 # 0 : directions au hasard, le carré reste souvent collé aux bords.
 # 1 : contre un bord, il repart toujours vers le centre au tirage suivant,
 # sauf si les deux flèches opposées sont tirées.
@@ -38,9 +43,9 @@ fraction_test = 0.1
 
 [entrainement]
 # Nom du dossier sous data/<jeu>/datasets/.
-dataset = "carre-centre"
+dataset = "carre-5x5-pauses"
 graine = 42
-device = "auto"  # auto, cpu ou cuda
+device = "cpu"  # auto, cpu ou cuda. Ici, le CPU est environ 3 fois plus rapide.
 # Nombre K de parties d'entraînement chargées ensemble, dont toutes les transitions sont
 # mélangées avant de former les batchs. C'est un compromis :
 # - 1 : peu de mémoire, mais un batch vient presque toujours d'une seule partie ;
@@ -58,12 +63,12 @@ gel_autoencodeur = 0
 # Bruit normal ajouté aux latents, pendant l'entraînement seulement. Epsilon est une
 # fraction de l'écart-type de chaque coordonnée dans le batch : z + epsilon * std * N(0, 1).
 # Nouveau tirage à chaque batch. 0 : pas de bruit. Essayer d'abord 0.02.
-bruit_latent = 0
+bruit_latent = 0.02
 # Pas enchaînés dans le latent à l'entraînement. 0 : une seule prédiction par départ.
 # 4 : cinq prédictions, chacune partant du latent précédent, notées en moyenne. Le bruit
 # s'ajoute à chaque pas, donc le baisser si l'apprentissage marche mal.
 # -1 : parties entières, avec dynamique.batch_size = -1. Pour la simulation, voir [simulation].
-pas_latents = 0
+pas_latents = 5
 # Importance de chaque pas dans la prédiction et la cohérence. "uniforme", ou chemin d'une
 # fonction qui reçoit le nombre de pas et renvoie un poids par pas, comme
 # "utils.custom.poids_pas.croissant" (1, 2, 3, etc.). Seuls les rapports comptent.
@@ -82,20 +87,20 @@ fonction = "binary_cross_entropy"
 [losses.reconstruction]
 # Encoder puis décoder redonne-t-il l'image ? Sans effet sur un AE figé. Un AE appris seul
 # n'a que cette loss, quel que soit son lambda. À 0, l'AE apprend seulement à prédire.
-lambda = 1
+lambda = 0
 fonction = "binary_cross_entropy"
 
 [losses.consistency]
 # Le latent prédit est-il celui de la vraie image suivante ? "mse_normalisee" divise l'écart
 # par la variance de chaque coordonnée, "mse" non. Sinon, chemin d'une fonction
 # (predit, cible) -> un écart par valeur, sans moyenne. Commencer autour de 0.01 : trop grand, il ralentit l'apprentissage.
-lambda = 0
+lambda = 0.01
 fonction = "mse_normalisee"
 
 [autoencodeur]
 nom = "_defaut"  # horodatage en création, nom exact en chargement
 mode = "creation"  # creation ou chargement
-patience = 10  # époques consécutives sans baisse de la loss de validation
+patience = 60  # époques consécutives sans baisse de la loss de validation
 architecture = "conv"
 encodage = "conjoint"  # conjoint ou separe
 dimension_latente = 2
@@ -104,7 +109,7 @@ dimension_latente = 2
 # de PyTorch, soit un weight_decay de 0 pour adam et de 0.01 pour adamw.
 optimizer = "adam"
 optimizer_params = {}
-learning_rate = 0.001
+learning_rate = 0.003
 # Fait varier learning_rate à chaque époque. "aucun", ou chemin d'un scheduler PyTorch.
 # Pour descendre jusqu'à 0 en suivant un cosinus, avec T_max égal à epochs (au-delà, le
 # learning rate remonterait) :
@@ -122,27 +127,30 @@ epochs = 60
 # Attention, relu interdit les valeurs négatives et sigmoid limite le latent à [0, 1].
 # Garder identity pour laisser les coordonnées du latent libres.
 activation_linear = "identity"
-canaux = [64, 128]
-kernel_size = [4, 4]
-stride = [2, 2]
-padding = [1, 1]
-activation = ["relu", "relu"]
+canaux = [64]
+# Le noyau couvre toute l'image : chaque canal est un neurone relié aux 25 pixels.
+# 25 pixels -> 64 neurones -> 2 latents, puis l'inverse dans le décodeur.
+kernel_size = [5]
+stride = [1]
+padding = [0]
+activation = ["relu"]
 # Dropout : une probabilité par couche, 0 <= p < 1. 0 ne coupe rien, 0.5 coupe chaque
 # canal une fois sur deux. Pendant l'entraînement seulement, jamais sur le latent.
-dropout = [0, 0]
+dropout = [0]
 
 # Pour la symétrie, inverser les paramètres spatiaux et les canaux intermédiaires.
 # "auto" reprend les canaux en entrée du réseau. BCELoss attend une sortie entre 0 et 1.
 [autoencodeur.decodeur]
-# Sans convolution, choisir "sigmoid" ici pour la BCE.
-activation_linear = "identity"
-canaux = [64, "auto"]
-kernel_size = [4, 4]
-stride = [2, 2]
-padding = [1, 1]
-activation = ["relu", "sigmoid"]
+# relu : seule non-linéarité entre les 2 latents et l'image. Sans elle, un pixel du
+# milieu ne pourrait pas s'allumer seul.
+activation_linear = "relu"
+canaux = ["auto"]
+kernel_size = [5]
+stride = [1]
+padding = [0]
+activation = ["sigmoid"]
 # Garder la dernière valeur à 0 : cette couche produit l'image.
-dropout = [0, 0]
+dropout = [0]
 
 [dynamique]
 # En chargement, nom exact, avec l'AE qui a servi à l'entraîner.
@@ -150,16 +158,16 @@ dropout = [0, 0]
 nom = "_defaut"
 mode = "creation"  # creation ou chargement
 architecture = "mlp"
-patience = 15
+patience = 60
 # Décide quand s'arrêter (avec patience) et quelle époque garder. N'entre pas dans les
 # gradients, qui viennent toujours de [losses]. "loss" : loss de validation, sur
 # une seule image prédite. Sinon, chemin d'une fonction (modele, dataset, reglages) -> float,
 # plus grand = meilleur, par exemple celle-ci, qui rejoue des parties entières :
 # "utils.custom.metrique_simulation_exacte.simulation_exacte"
-metrique_early_stopping = "loss"
+metrique_early_stopping = "utils.custom.metrique_simulation_exacte.simulation_exacte"
 optimizer = "adam"
 optimizer_params = {}
-learning_rate = 0.001
+learning_rate = 0.003
 lr_scheduler = "aucun"
 lr_scheduler_params = {}
 # -1 : tous les départs d'une partie dans un batch, avec episodes_melanges = 1.
@@ -170,10 +178,10 @@ epochs = 60
 # Entrée automatique : toutes les touches du dataset + D (conjoint) ou H × D (séparé).
 # H = longueur d'historique, D = dimension latente. Une activation par couche cachée.
 # Trois listes vides donnent une projection directe vers les D coordonnées de sortie.
-dimensions_cachees = [256, 256]
-activation = ["relu", "relu"]
+dimensions_cachees = [64]
+activation = ["relu"]
 # Probabilité de couper chaque neurone, une valeur par couche cachée.
-dropout = [0, 0]
+dropout = [0]
 # Garder identity : une activation bornée peut rendre certains latents impossibles
 # à prédire. Par exemple, relu exclut toutes les coordonnées négatives.
 activation_sortie = "identity"
@@ -186,8 +194,9 @@ tetes = 4
 # Pour jouer dans le modèle, voir son latent et choisir l'époque par une simulation.
 [simulation]
 # Pas enchaînés dans le latent avant de repasser par une image arrondie et réencodée.
-# 0 : une image à chaque pas. -1 : jamais. Voir Schemas/pas_latents.svg.
-pas_latents = 0
+# 0 : une image à chaque pas. -1 : jamais. Voir Schemas/pas_latents.svg. Ici -1, pour
+# mesurer la dérive de #61.
+pas_latents = -1
 # Images à réencoder si le dataset en garde plusieurs en historique, en encodage conjoint.
 # false : la nouvelle image prédite à chacun des derniers pas. true : toute la fenêtre
 # redonnée par le dernier latent. Ses images anciennes ne sont justes que si le modèle a
