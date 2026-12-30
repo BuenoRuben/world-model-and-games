@@ -53,3 +53,7 @@ class MLP(Dynamique):
     def _calculer(self, latents: Tensor, commandes: Tensor) -> Tensor:
         """Conserver l'axe du batch et réunir latents et commande."""
         return self.reseau(torch.cat((latents.flatten(1), commandes), dim=1))
+
+    def latents_visibles(self, latents: Tensor) -> Tensor:
+        """Donner un point par fenêtre en conjoint, un par image en séparé."""
+        return latents.reshape(len(latents), -1, self.dimension_latente)

@@ -51,14 +51,15 @@ def deux_derniers(nombre):
 
 ```python
 class Moyenne(DynamiqueSequentielle):
-    """Mélanger les images et la touche sans tenir compte de leur ordre."""
+    """Faire la moyenne de tout ce qui a déjà été lu, sans tenir compte de l'ordre."""
 
     def _lire(self, sequence):
-        # (parties, H images + 1 touche, dimension) -> (parties, dimension)
-        return sequence.tanh().mean(dim=1)
+        # (parties, éléments, dimension) -> une mémoire après chaque élément
+        nombres = torch.arange(1, sequence.shape[1] + 1)[:, None]
+        return sequence.tanh().cumsum(dim=1) / nombres
 ```
 
-`architecture_params` est transmis à la classe. `dimension` est commun à toutes, `couches` est propre à `RNN` et `GRU`. Sans lecture dans l'ordre, hériter directement de [Dynamique](../../models/dynamiques/base.py).
+`architecture_params` est transmis à la classe. `dimension` est commun à toutes, `couches` est propre à `RNN` et `GRU`. Sans lecture dans l'ordre, hériter directement de [Dynamique](../../models/dynamiques/base.py), et coder `_calculer` et `latents_visibles`, les points que montre `latent_2d`.
 
 Contrairement à une métrique, la classe reste nécessaire pour recharger le modèle : ne pas la renommer.
 

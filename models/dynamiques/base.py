@@ -10,9 +10,9 @@ from ..base import Modele
 class Dynamique(Modele, ABC):
     """Prédire un vecteur latent par historique et commande courante.
 
-    Chaque architecture code seulement `_calculer`. Avec `predict_delta`, sa sortie
-    est un changement, ajouté ici au latent courant : celui de la fenêtre en
-    conjoint, celui de la dernière image en séparé.
+    Chaque architecture code `_calculer` et `latents_visibles`. Avec `predict_delta`, la
+    sortie de `_calculer` est un changement, ajouté ici au latent courant : celui de la
+    fenêtre en conjoint, celui de la dernière image en séparé.
     """
 
     def __init__(
@@ -59,3 +59,11 @@ class Dynamique(Modele, ABC):
     @abstractmethod
     def _calculer(self, latents: Tensor, commandes: Tensor) -> Tensor:
         """Donner la sortie brute du réseau : le prochain latent ou son changement."""
+
+    @abstractmethod
+    def latents_visibles(self, latents: Tensor) -> Tensor:
+        """Donner les points à dessiner pour ces latents, du plus ancien au plus récent.
+
+        La sortie a la forme (B, points, D). `utils.latent_2d` l'utilise sans connaître
+        l'architecture.
+        """

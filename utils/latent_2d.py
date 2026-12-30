@@ -5,9 +5,13 @@ directement de coordonnées, sans projection. Un latent plus grand est refusé :
 en afficher deux coordonnées parmi d'autres donnerait une carte trompeuse.
 
     uv run python -m utils.latent_2d --modele <nom>
+
+Avec une dynamique séquentielle dont la mémoire a aussi 2 valeurs, `--memoire` ajoute
+une seconde carte à droite.
 """
 
 import argparse
+from copy import copy
 from importlib import import_module
 from math import dist
 from pathlib import Path
@@ -17,7 +21,7 @@ import torch
 from torch import Tensor
 
 from models.chargement import charger_world_model
-from models.dynamiques import exiger_mlp
+from models.dynamiques import DynamiqueSequentielle
 from models.world_model import WorldModel
 from utils.affichage import rendre
 from utils.clavier import Clavier
@@ -34,13 +38,33 @@ BANDEAU = 40
 # Distance en pixels à laquelle un clic attrape encore le point.
 _DISTANCE_SAISIE = 15
 _LARGEUR_BOUTON = 140
+# Rayon du cercle qui montre le point courant.
+_RAYON = 9
 
 
 @torch.inference_mode()
 def encoder(modele: WorldModel, historiques: Tensor) -> Tensor:
     """Renvoyer un point par fenêtre, celui de la dernière image en séparé."""
     latents = modele.autoencodeur.encoder(historiques)
-    return latents[:, -1] if modele.autoencodeur.encodage == "separe" else latents
+    return modele.dynamique.latents_visibles(latents)[:, -1]
+
+
+@torch.inference_mode()
+def lire_memoires(modele: WorldModel, latents: Tensor) -> Tensor:
+    """Donner la mémoire après chaque image, avant la prochaine touche."""
+    return modele.dynamique.memoires(latents)
+
+
+def verifier_memoire(modele: WorldModel) -> None:
+    """Refuser une dynamique sans mémoire, ou une mémoire impossible à dessiner."""
+    dynamique = modele.dynamique
+    if not isinstance(dynamique, DynamiqueSequentielle):
+        raise ValueError("--memoire exige une dynamique séquentielle, comme "
+                         f"utils.custom.rnn.GRU, ici {type(dynamique).__name__}")
+    if dynamique.memoire != 2:
+        raise ValueError(f"--memoire exige une mémoire de 2 valeurs, ici "
+                         f"{dynamique.memoire}. Entraîner avec memoire = 2 dans "
+                         "dynamique.architecture_params")
 
 
 class Carte:
@@ -54,9 +78,7 @@ class Carte:
             torch.cat(series), dim=0, return_inverse=True
         )
         self.fenetres = fenetres
-        self.points = encoder(modele, fenetres)
-        self.bas = self.points.min(0).values
-        self.etendue = (self.points.max(0).values - self.bas).clamp(min=1e-6)
+        self._placer(encoder(modele, fenetres))
         centres = self._centres(fenetres[:, -1])
         self.couleurs = [
             (60 + int(195 * x), 90, 60 + int(195 * y))
@@ -69,6 +91,20 @@ class Carte:
             ecarts = (centres[paires[:, 0]] - centres[paires[:, 1]]).norm(dim=1)
             proches = paires[(ecarts > 0) & (ecarts < 1.2)].sort(1).values
             self.liens.update(map(tuple, proches.tolist()))
+
+    def _placer(self, points: Tensor) -> None:
+        """Cadrer la carte sur un point par fenêtre."""
+        self.points = points
+        self.bas = points.min(0).values
+        self.etendue = (points.max(0).values - self.bas).clamp(min=1e-6)
+
+    def memoire(self, modele: WorldModel) -> "Carte":
+        """Montrer les mêmes états, placés selon la mémoire de la dynamique."""
+        carte = copy(self)
+        with torch.inference_mode():
+            latents = modele.autoencodeur.encoder(self.fenetres)
+        carte._placer(lire_memoires(modele, latents)[:, -1])
+        return carte
 
     @staticmethod
     def _centres(images: Tensor) -> Tensor:
@@ -107,6 +143,41 @@ class Carte:
         for place, couleur in zip(places, self.couleurs, strict=True):
             pygame.draw.circle(fond, couleur, place, 4)
         return fond
+
+
+class Trace:
+    """Dessiner sur une carte le point courant, son historique et sa traînée."""
+
+    def __init__(self, carte: Carte):
+        """Préparer le fond une seule fois."""
+        self.carte = carte
+        self.fond = carte.dessiner()
+        self.passage = []
+
+    def dessiner(self, points: Tensor) -> tuple[pygame.Surface, tuple[int, int]]:
+        """Relier les points par des flèches et renvoyer la place du dernier."""
+        places = [self.carte.position(point) for point in points]
+        self.passage = (self.passage + [places[-1]])[-15:]
+        image = self.fond.copy()
+        if len(self.passage) > 1:
+            pygame.draw.lines(image, "#6F7F99", False, self.passage, 1)
+        for depart, arrivee in zip(places, places[1:]):
+            fleche(image, depart, arrivee)
+        pygame.draw.circle(image, "white", places[-1], _RAYON, 3)
+        return image, places[-1]
+
+
+def fleche(image: pygame.Surface, depart: tuple[int, int],
+           arrivee: tuple[int, int]) -> None:
+    """Relier deux points, avec la pointe au bord du cercle d'arrivée."""
+    debut, fin = pygame.Vector2(depart), pygame.Vector2(arrivee)
+    if debut.distance_to(fin) <= _RAYON:
+        return
+    sens = (fin - debut).normalize()
+    pointe = fin - sens * _RAYON
+    pygame.draw.line(image, "white", debut, pointe, 2)
+    for angle in (150, -150):
+        pygame.draw.line(image, "white", pointe, pointe + 10 * sens.rotate(angle), 2)
 
 
 class Controles:
@@ -173,11 +244,13 @@ def _avertir(modele: WorldModel, carte: Carte, pas_latents: int) -> None:
 def visualiser(jeu: str, nom: str, *, episodes: int = 100,
                racine: Path = CONFIG_DEFAUT.parent, pas_latents: int = 0,
                fenetre_decodee: bool = False, interact: bool = False,
-               gris: bool = False, fps: int | None = None) -> None:
+               gris: bool = False, memoire: bool = False,
+               fps: int | None = None) -> None:
     """Afficher la simulation à gauche et le latent qu'elle utilise à droite.
 
     Avec `interact`, le point se déplace à la souris et l'image suit. `gris`
-    choisit l'affichage de départ. Sans `fps`, garder la cadence de la collecte.
+    choisit l'affichage de départ. `memoire` ajoute à droite la mémoire d'une dynamique
+    séquentielle. Sans `fps`, garder la cadence de la collecte.
     """
     modele, meta = charger_world_model(jeu, nom, racine=racine / "results")
     dimension = modele.dynamique.dimension_latente
@@ -185,8 +258,8 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
         raise ValueError(
             f"Visualisation réservée aux latents de 2 dimensions, ici {dimension}"
         )
-    # Un modèle séquentiel lit tous les latents de l'historique, la carte un seul.
-    exiger_mlp(modele.dynamique, "utils.latent_2d")
+    if memoire:
+        verifier_memoire(modele)
     dataset = DatasetEpisodes(
         racine / "data" / jeu / "datasets" / meta["dataset"], "entrainement"
     )
@@ -207,12 +280,15 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
     pygame.display.init()
     pygame.font.init()
     try:
-        ecran = pygame.display.set_mode((cadre.width + CARTE, CARTE + BANDEAU))
+        ecran = pygame.display.set_mode(
+            (cadre.width + CARTE * (2 if memoire else 1), CARTE + BANDEAU)
+        )
         pygame.display.set_caption(f"Latent 2D de {nom}")
         carte = Carte(modele, dataset, episodes)
-        fond = carte.dessiner()
+        trace = Trace(carte)
+        trace_memoire = Trace(carte.memoire(modele)) if memoire else None
         police = pygame.font.SysFont("segoeui", 16)
-        horloge, clavier, trace = pygame.time.Clock(), Clavier(), []
+        horloge, clavier = pygame.time.Clock(), Clavier()
         fps = fps or match.reglages.get("fps", 10)
         zone = pygame.Rect(10, CARTE + 5, cadre.width - 20, BANDEAU - 10)
         controles = Controles(zone, interact=interact, gris=gris)
@@ -220,20 +296,23 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
             _avertir(modele, carte, pas_latents)
         image = simulation.reinitialiser(depart)[-1]
         while True:
-            # Le vrai latent du prochain pas, même s'il sort de la carte. En séparé,
-            # celui de la dernière image.
-            latent = simulation.latent.reshape(-1, dimension)[-1]
-            place = carte.position(latent)
-            trace = (trace + [place])[-15:]
-            droite = fond.copy()
-            if len(trace) > 1:
-                pygame.draw.lines(droite, "white", False, trace, 2)
-            pygame.draw.circle(droite, "white", place, 9, 3)
+            # Les vrais latents du prochain pas, même s'ils sortent de la carte.
+            latents = simulation.latent[None]
+            points = modele.dynamique.latents_visibles(latents)[0]
+            image_carte, place = trace.dessiner(points)
             ecran.fill("#182338")
-            ecran.blit(droite, (cadre.width, 0))
-            texte = f"z = ({latent[0]:.1f}, {latent[1]:.1f})   Échap : quitter"
-            ecran.blit(police.render(texte, True, "white"),
-                       (cadre.width + MARGE, CARTE + 8))
+            ecran.blit(image_carte, (cadre.width, 0))
+            x, y = points[-1].tolist()
+            ecran.blit(police.render(f"Latent z = ({x:.1f}, {y:.1f})   Échap : quitter",
+                                     True, "white"), (cadre.width + MARGE, CARTE + 8))
+            if memoire:
+                etats = lire_memoires(modele, latents)[0]
+                gauche = cadre.width + CARTE
+                ecran.blit(trace_memoire.dessiner(etats)[0], (gauche, 0))
+                pygame.draw.line(ecran, "#41516B", (gauche, 0), (gauche, CARTE))
+                x, y = etats[-1].tolist()
+                ecran.blit(police.render(f"Mémoire h = ({x:.2f}, {y:.2f})", True,
+                                         "white"), (gauche + MARGE, CARTE + 8))
             controles.dessiner(ecran, police)
             pixels = (image.numpy() - float(simulation.pixel_min)) / etendue
             if controles.gris:
@@ -271,6 +350,9 @@ if __name__ == "__main__":
                                 "À utiliser avec --pas-latents différent de 0")
     analyseur.add_argument("--gris", action="store_true",
                            help="Commencer en niveaux de gris, avant l'arrondi")
+    analyseur.add_argument("--memoire", action="store_true",
+                           help="Ajouter à droite la mémoire d'un RNN ou d'un GRU, "
+                                "si elle a 2 valeurs. Refusé avec un MLP")
     arguments = analyseur.parse_args()
     config = charger_config()
     pas_latents, fenetre_decodee = choisir_simulation(
@@ -280,7 +362,7 @@ if __name__ == "__main__":
         jeu = arguments.jeu or config["experience"]["jeu"]
         visualiser(jeu, arguments.modele, pas_latents=pas_latents,
                    fenetre_decodee=fenetre_decodee, interact=arguments.interact,
-                   gris=arguments.gris,
+                   gris=arguments.gris, memoire=arguments.memoire,
                    fps=config.get("jeux", {}).get(jeu, {}).get("fps"))
     except ValueError as erreur:
         analyseur.error(str(erreur))
