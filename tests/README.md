@@ -8,6 +8,7 @@ Depuis la racine du dépôt, après `uv sync --locked`, choisir la portée de la
 | `uv run pytest tests/test_entrainer_autoencodeur.py` | Boucle d'entraînement commune et mémorisation pixel par pixel de quatre motifs de 8 × 8, chacun appris séparément |
 | `uv run pytest tests/test_evaluer_autoencodeur.py tests/test_lanceur_entrainement.py` | Métriques, archivage et évaluation finale facultative |
 | `uv run pytest tests/test_entrainer_dynamique.py tests/test_lanceur_dynamique.py` | Apprentissage de la dynamique, bruit selon le mode du modèle, modes du lanceur et rechargement d'un world model |
+| `uv run pytest tests/test_activations.py` | Paramètres des activations de PyTorch écrits dans le TOML, et réglages refusés |
 | `uv run pytest tests/test_dropout.py` | Dropout et bruit coupés en évaluation, noms des poids conservés et réglages refusés |
 | `uv run pytest tests/test_early_stopping.py tests/test_metrique_simulation_exacte.py` | Époque gardée selon la métrique choisie, et score des parties rejouées |
 | `uv run pytest tests/test_optimisation.py` | Paramètres de l'optimiseur, baisse du learning rate et gel de l'AE |

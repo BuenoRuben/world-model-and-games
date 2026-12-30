@@ -98,7 +98,7 @@ fonction = "mse_normalisee"
 [autoencodeur]
 nom = "_defaut"  # horodatage en création, nom exact en chargement
 mode = "creation"  # creation ou chargement
-patience = 60  # époques consécutives sans baisse de la loss de validation
+patience = 120  # époques consécutives sans baisse de la loss de validation
 architecture = "conv"
 encodage = "conjoint"  # conjoint ou separe
 dimension_latente = 2
@@ -112,15 +112,17 @@ learning_rate = 0.003
 # Pour descendre jusqu'à 0 en suivant un cosinus, avec T_max égal à epochs (au-delà, le
 # learning rate remonterait) :
 # lr_scheduler = "torch.optim.lr_scheduler.CosineAnnealingLR"
-# lr_scheduler_params = { T_max = 60 }
+# lr_scheduler_params = { T_max = 120 }
 lr_scheduler = "aucun"
 lr_scheduler_params = {}
 # Un point correspond à X = (historique, commande), y = image suivante.
 # Le batch compte des points. L'AE utilise uniquement leur historique.
 batch_size = 64
-epochs = 60
+epochs = 120
 
 # Une valeur par couche. Six listes vides par bloc retirent les convolutions.
+# Activations : identity ou celles de PyTorch, avec leurs paramètres dans l'ordre après des
+# deux-points. Exemples : "leaky_relu:0.2", "hardtanh:-2:2", "softplus:threshold=10".
 [autoencodeur.encodeur]
 # Gel pendant l'entraînement avec la dynamique. Un nouvel AE apprend d'abord seul si le gel
 # de l'encodeur ou du décodeur dépasse 0.
@@ -164,10 +166,9 @@ nom = "_defaut"
 mode = "creation"  # creation ou chargement
 architecture = "mlp"
 # false : le réseau prédit le prochain latent. true : il prédit le changement à ajouter
-# au latent courant, donc 0 pour ne pas bouger. Garder alors activation_sortie = "identity" :
-# relu interdirait les changements négatifs.
+# au latent courant, donc 0 pour ne pas bouger. Voir aussi activation_sortie.
 predict_delta = true
-patience = 60
+patience = 120
 # Décide quand s'arrêter (avec patience) et quelle époque garder. N'entre pas dans les
 # gradients, qui viennent toujours de [losses]. "loss" : loss de validation, sur
 # une seule image prédite. Sinon, chemin d'une fonction (modele, dataset, reglages) -> float,
@@ -181,7 +182,7 @@ lr_scheduler = "aucun"
 lr_scheduler_params = {}
 # -1 : tous les départs d'une partie dans un batch, avec episodes_melanges = 1.
 batch_size = 64
-epochs = 60
+epochs = 120
 
 [dynamique.mlp]
 # Entrée automatique : toutes les touches du dataset + D (conjoint) ou H × D (séparé).
@@ -191,9 +192,10 @@ dimensions_cachees = [64]
 activation = ["relu"]
 # Probabilité de couper chaque neurone, une valeur par couche cachée.
 dropout = [0]
-# Garder identity : une activation bornée peut rendre certains latents impossibles
-# à prédire. Par exemple, relu exclut toutes les coordonnées négatives.
-activation_sortie = "identity"
+# softshrink met à 0 un changement entre -0.15 et 0.15 : sans touche, le latent ne dérive
+# plus. À partir de 0.25, plus rien n'est appris. Sans predict_delta, garder identity.
+# relu exclurait toutes les valeurs négatives.
+activation_sortie = "softshrink:0.15"
 
 [dynamique.transformer]
 dimension_embedding = 128

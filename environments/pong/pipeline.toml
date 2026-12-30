@@ -121,6 +121,8 @@ batch_size = 64
 epochs = 20
 
 # Une valeur par couche. Six listes vides par bloc retirent les convolutions.
+# Activations : identity ou celles de PyTorch, avec leurs paramètres dans l'ordre après des
+# deux-points. Exemples : "leaky_relu:0.2", "hardtanh:-2:2", "softplus:threshold=10".
 [autoencodeur.encodeur]
 # Gel pendant l'entraînement avec la dynamique. Un nouvel AE apprend d'abord seul si le gel
 # de l'encodeur ou du décodeur dépasse 0.
