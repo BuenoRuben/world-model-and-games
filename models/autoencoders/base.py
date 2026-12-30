@@ -9,7 +9,11 @@ from ..base import Modele
 
 
 class Auto_Encoder(Modele, ABC):
-    """Reconstruire des images normalisées en passant par des vecteurs latents."""
+    """Reconstruire des images normalisées en passant par des vecteurs latents.
+
+    Chaque architecture range ses couches dans `encodeur` et `decodeur`, qui peuvent
+    ainsi être figés séparément.
+    """
 
     def __init__(self, forme_image: tuple[int, int, int], dimension_latente: int):
         """Conserver les dimensions du dataset et du vecteur produit par encodage."""
@@ -23,6 +27,25 @@ class Auto_Encoder(Modele, ABC):
         self.forme_image = tuple(forme_image)
         self.dimension_latente = dimension_latente
         self.forme_entree = self.forme_image
+
+    def figer_parties(self, encodeur: bool, decodeur: bool) -> None:
+        """Figer ou réactiver l'encodeur et le décodeur séparément."""
+        self.fige = encodeur and decodeur
+        for partie, figee in ((self.encodeur, encodeur), (self.decodeur, decodeur)):
+            partie.requires_grad_(not figee)
+            if figee:
+                partie.zero_grad(set_to_none=True)
+        self.train(self.training)
+
+    def train(self, mode: bool = True) -> "Auto_Encoder":
+        """Garder en évaluation une partie figée, donc sans dropout."""
+        super().train(mode)
+        if mode and not self.fige:
+            for partie in (self.encodeur, self.decodeur):
+                parametres = list(partie.parameters())
+                if parametres and not any(p.requires_grad for p in parametres):
+                    partie.eval()
+        return self
 
     def _batchs(self, dataset, batch_size, rng=None):
         """L'AE apprend sur les historiques, sans commande ni image future."""

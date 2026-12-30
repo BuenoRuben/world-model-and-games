@@ -49,11 +49,9 @@ device = "auto"  # auto, cpu ou cuda
 # Au-delà du nombre de parties, tout le dataset est mélangé. La validation et le test sont
 # des partitions séparées et ne sont jamais mélangés avec l'entraînement.
 episodes_melanges = 1
-# 1 : l'AE apprend seul, puis il est figé pendant l'entraînement de la dynamique.
-# 0 : l'AE et la dynamique apprennent ensemble depuis le début.
-# Entre les deux : l'AE appris seul (ou chargé) s'adapte avec la dynamique, avec un
-# learning rate multiplié par 1 - gel. Exemple : 0.9 le fait changer 10 fois moins vite.
-gel_autoencodeur = 0
+# mode dit d'où viennent les poids de chaque modèle, gel dit quelles parties apprennent.
+# Chaque partie a son gel : encodeur, décodeur et dynamique. Son learning rate est
+# multiplié par 1 - gel. 0 : apprend normalement. 0.9 : 10 fois moins vite. 1 : figée.
 # Bruit normal ajouté aux latents, pendant l'entraînement seulement. Epsilon est une
 # fraction de l'écart-type de chaque coordonnée dans le batch : z + epsilon * std * N(0, 1).
 # Nouveau tirage à chaque batch. 0 : pas de bruit. Essayer d'abord 0.02.
@@ -118,6 +116,9 @@ epochs = 60
 
 # Une valeur par couche. Six listes vides par bloc retirent les convolutions.
 [autoencodeur.encodeur]
+# Gel pendant l'entraînement avec la dynamique. Un nouvel AE apprend d'abord seul si le gel
+# de l'encodeur ou du décodeur dépasse 0.
+gel = 0
 # Attention, relu interdit les valeurs négatives et sigmoid limite le latent à [0, 1].
 # Garder identity pour laisser les coordonnées du latent libres.
 activation_linear = "identity"
@@ -133,6 +134,7 @@ dropout = [0, 0, 0]
 # Pour la symétrie, inverser les paramètres spatiaux et les canaux intermédiaires.
 # "auto" reprend les canaux en entrée du réseau. BCELoss attend une sortie entre 0 et 1.
 [autoencodeur.decodeur]
+gel = 0  # 1 pour garder un décodeur chargé et n'adapter que le reste
 # Sans convolution, choisir "sigmoid" ici pour la BCE.
 activation_linear = "identity"
 canaux = [32, 16, "auto"]
@@ -144,6 +146,9 @@ activation = ["relu", "relu", "sigmoid"]
 dropout = [0, 0, 0]
 
 [dynamique]
+# Toujours 0 en creation. En chargement, 0 reprend l'entraînement dans un nouveau dossier
+# et 1 garde la dynamique telle quelle.
+gel = 0
 # En chargement, nom exact, avec l'AE qui a servi à l'entraîner.
 # Avec un AE en creation, un avertissement signale des latents incompatibles.
 nom = "_defaut"

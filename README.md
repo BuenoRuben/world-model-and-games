@@ -32,7 +32,7 @@ On entraîne ensemble l'encodeur et le décodeur, sans commandes. Pour Pong, on 
 
 ### 2. Entraîner la dynamique à prédire la prochaine image
 
-Deux positions successives donnent une indication sur la direction de la balle. Le [MLP](models/README.md#configurer-la-dynamique) reçoit les représentations de l'historique suivies de toutes les touches de la commande courante. Elle apprend ensuite avec l'autoencodeur, figé ou non selon `gel_autoencodeur`, voir [Choisir si l'AE change avec la dynamique](#choisir-si-lae-change-avec-la-dynamique).
+Deux positions successives donnent une indication sur la direction de la balle. Le [MLP](models/README.md#configurer-la-dynamique) reçoit les représentations de l'historique suivies de toutes les touches de la commande courante. Elle apprend ensuite avec l'autoencodeur, figé ou non selon son `gel`, voir [Choisir ce qui apprend](#choisir-ce-qui-apprend).
 
 En **encodage séparé**, chaque image donne un vecteur. On les concatène dans l'ordre temporel et la dynamique prédit un vecteur pour la prochaine image.
 
@@ -291,20 +291,20 @@ Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats 
 
 Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch vient donc presque toujours d'un seul épisode. `entrainement.episodes_melanges = K` charge K épisodes ensemble et mélange toutes leurs transitions : les batchs sont plus variés, mais K épisodes occupent la mémoire. Ils viennent toujours de la partition d'entraînement. Un batch peut se terminer sur un autre groupe, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
 
-La dynamique apprend ensuite à travers l'AE. Avec un gel de 1, seuls ses poids changent. Voir [Équilibrer les losses](#équilibrer-les-losses).
+La dynamique apprend ensuite à travers l'AE. Si l'encodeur et le décodeur ont un gel de 1, seuls ses poids changent. Voir [Équilibrer les losses](#équilibrer-les-losses).
 
-`autoencodeur.mode` et `dynamique.mode` choisissent ce qui est entraîné.
+`mode` dit d'où viennent les poids de l'AE et de la dynamique, et [`gel`](#choisir-ce-qui-apprend) dit ce qui apprend.
 
 | AE | Dynamique | Effet |
 |---|---|---|
-| `creation` | `creation` | Entraîner l'AE, puis la dynamique avec ses meilleurs poids |
-| `chargement` | `creation` | Entraîner seulement la dynamique |
-| `chargement` | `chargement` | Charger les deux, et les évaluer avec `--validation` ou `--test-final` |
-| `creation` | `chargement` | Permis avec un gros avertissement. Seul l'AE est entraîné, et la dynamique ne connaît pas ses latents : les prédictions n'auront probablement aucun sens |
+| `creation` | `creation` | Entraîner les deux, l'AE d'abord seul si un de ses gels dépasse 0 |
+| `chargement` | `creation` | Entraîner une nouvelle dynamique, et adapter les parties de l'AE non gelées |
+| `chargement` | `chargement` | Reprendre l'entraînement des parties non gelées. Si tout est gelé, évaluer avec `--test-final`. `--validation` évalue sans jamais entraîner |
+| `creation` | `chargement` | Avec tous les gels à 1, seul l'AE est entraîné : un avertissement signale que la dynamique ne connaît pas ses latents. Sinon, les parties non gelées apprennent à fonctionner ensemble |
 
 La validation a lieu avant la première mise à jour et après chaque époque. Pour évaluer une configuration retenue, ajouter `--test-final` au lancement. Seul ce mode consulte la partition de test, une fois avec les meilleurs poids de validation.
 
-Pour réutiliser un réseau, choisir `mode = "chargement"` et son nom exact dans sa section. Si les deux réseaux sont chargés, la dynamique exige l'AE de son entraînement. `--validation` et `--test-final` affichent alors les métriques sans modifier les archives. Le dataset courant doit partager le jeu, les dimensions, la longueur d'historique, la plage de pixels et, pour la dynamique, les touches. Un avertissement signale un dataset ou une collecte différents, car des exemples évalués ont pu servir à l'entraînement. Voir aussi le [chargement Python](models/README.md#recharger-un-modèle-nommé).
+Pour réutiliser un réseau, choisir `mode = "chargement"` et son nom exact dans sa section. Si les deux réseaux sont chargés, la dynamique exige l'AE de son entraînement. `--validation` affiche les métriques sans rien entraîner ni modifier. `--test-final` aussi, si tous les gels valent 1. Le dataset courant doit partager le jeu, les dimensions, la longueur d'historique, la plage de pixels et, pour la dynamique, les touches. Un avertissement signale un dataset ou une collecte différents, car des exemples évalués ont pu servir à l'entraînement. Voir aussi le [chargement Python](models/README.md#recharger-un-modèle-nommé).
 
 En création, `autoencodeur.nom` réserve un dossier dans `results/<jeu>/autoencodeurs/`. La valeur `_defaut` utilise la date et l’heure. Les collisions donnent les suffixes `-1`, `-2`, etc. Le dossier contient les résultats et un seul fichier `poids.pt`.
 
@@ -314,19 +314,46 @@ L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès 
 
 `dynamique.metrique_early_stopping` remplace la loss par une [métrique personnalisée](utils/custom/README.md) pour guider la patience et choisir l'époque gardée. Avec `utils.custom.metrique_simulation_exacte.simulation_exacte`, c'est la part d'images entièrement justes en rejouant les parties de validation. Son score s'ajoute à `metriques.csv`, et la loss départage les époques à égalité. Les gradients viennent toujours de `[losses]`. L'AE appris seul garde la loss.
 
-### Choisir si l'AE change avec la dynamique
+### Choisir ce qui apprend
 
-Un AE entraîné seul apprend à redessiner les images, sans savoir que la dynamique devra prédire ses latents. Avec 2 latents, l'AE du pendule reconstruisait très bien les images, mais la dynamique n'arrivait pas à prédire la suite. `entrainement.gel_autoencodeur` règle à quel point l'AE change pendant l'entraînement de la dynamique, quel que soit le jeu.
+Un AE entraîné seul apprend à redessiner les images, sans savoir que la dynamique devra prédire ses latents. Avec 2 latents, l'AE du pendule reconstruisait très bien les images, mais la dynamique n'arrivait pas à prédire la suite. On peut donc faire apprendre plusieurs parties ensemble. Chacune a son `gel`, dans sa propre section : `[autoencodeur.encodeur]`, `[autoencodeur.decodeur]` et `[dynamique]`.
 
-| Gel | AE en `creation` | AE en `chargement` |
-|---:|---|---|
-| 1 (par défaut) | Appris seul, puis figé | Figé |
-| 0,9 | Appris seul, puis adapté 10 fois plus lentement | Adapté 10 fois plus lentement |
-| 0 | Appris avec la dynamique dès le début | Adapté à pleine vitesse |
+| Gel | Pendant l'entraînement avec la dynamique |
+|---:|---|
+| 0 | La partie apprend normalement |
+| 0,9 | Elle apprend 10 fois moins vite |
+| 1 | Elle ne change pas |
 
-En dessous de 1, la reconstruction de l'historique s'ajoute à la prédiction de l'image suivante, voir [Équilibrer les losses](#équilibrer-les-losses). Le learning rate de l'AE est `autoencodeur.learning_rate × (1 − gel)`. On ne réduit pas ses gradients, car Adam les normalise et l'effet serait presque nul. L'arrêt anticipé et les meilleurs poids suivent la prédiction, et `train_loss` ne compte qu'elle.
+Le learning rate de chaque partie est multiplié par `1 − gel`. Celui de l'encodeur et du décodeur part de `autoencodeur.learning_rate`. On ne réduit pas les gradients, car Adam les normalise et l'effet serait presque nul. L'optimiseur, les époques et la patience sont ceux de `[dynamique]`. L'arrêt anticipé et les meilleurs poids suivent la prédiction, et `train_loss` ne compte qu'elle. Si l'AE apprend, sa reconstruction peut s'ajouter à la loss, voir [Équilibrer les losses](#équilibrer-les-losses).
 
-Un AE chargé n'est jamais modifié. Sa version adaptée est enregistrée dans un nouveau dossier d'`autoencodeurs/`, au nom de la dynamique. Le gel ne change rien si la dynamique est chargée. Réutiliser un même AE pour comparer plusieurs dynamiques demande un gel de 1.
+- **Nouvel AE :** il apprend d'abord seul si le gel de l'encodeur ou du décodeur dépasse 0. Sinon, on figerait des poids aléatoires.
+- **Nouvelle dynamique :** son gel doit valoir 0, pour la même raison.
+- **Sans réglage :** l'encodeur, le décodeur et une dynamique chargée ont un gel de 1.
+
+#### Reprendre un modèle
+
+Pour continuer l'entraînement du modèle `essai` en gardant son décodeur :
+
+```toml
+[autoencodeur]
+mode = "chargement"
+nom = "essai"
+
+[autoencodeur.encodeur]
+gel = 0
+
+[autoencodeur.decodeur]
+gel = 1
+
+[dynamique]
+mode = "chargement"
+nom = "essai"
+gel = 0
+```
+
+Mettre dans `autoencodeur.nom` l'AE du modèle, indiqué dans son `modele.json`. Le résultat va dans un nouveau dossier, ici `essai-1`, et l'original reste intact. Les poids de départ gardent leur place si aucune époque ne fait mieux sur la validation. L'architecture et `predict_delta` viennent du modèle chargé, pas du TOML courant. Le dossier de la dynamique garde les réglages de la reprise dans `pipeline-reprise.toml`, car son `pipeline.toml` décrit l'architecture d'origine. L'état de l'optimiseur n'étant pas sauvegardé, Adam repart de zéro.
+
+Pour comparer plusieurs dynamiques avec un même AE, garder l'encodeur et le décodeur à 1.
 
 ### Équilibrer les losses
 
@@ -382,7 +409,7 @@ lr_scheduler_params = { T_max = 60 }
 
 `weight_decay` ramène les poids vers 0. Il ne change pas le learning rate, qui dépend du scheduler. Celui-ci avance d'un cran à la fin de chaque époque. Avec `CosineAnnealingLR`, le learning rate part de sa valeur initiale et s'approche de 0 à la dernière époque si `T_max` vaut `epochs`. Il remonterait ensuite. La valeur utilisée à chaque époque est dans `metriques.csv`.
 
-La patience ne change pas : l'entraînement peut s'arrêter avant la fin de la descente. Quand l'AE apprend avec la dynamique, l'optimiseur et le scheduler sont ceux de `[dynamique]`. L'AE garde son learning rate, réduit par le gel. Garder un minimum de 0 (`eta_min`, valeur par défaut) pour que les deux baissent dans les mêmes proportions.
+La patience ne change pas : l'entraînement peut s'arrêter avant la fin de la descente. Quand l'AE apprend avec la dynamique, l'optimiseur et le scheduler sont ceux de `[dynamique]`. L'encodeur et le décodeur gardent leur learning rate, réduit par leur gel. Garder un minimum de 0 (`eta_min`, valeur par défaut) pour que les deux baissent dans les mêmes proportions.
 
 Pour une autre courbe, écrire dans `utils/custom/` une fonction qui reçoit l'optimiseur, par exemple une baisse en 1/n, et donner son chemin à `lr_scheduler` :
 

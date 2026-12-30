@@ -63,7 +63,8 @@ dans les modèles déjà sauvegardés. Le latent n'est jamais coupé : avec 2 va
 en perdre une effacerait la moitié de la position.
 
 Le dropout fait partie de l'architecture. Un AE chargé garde donc celui de son
-propre `pipeline.toml`, utilisé seulement si le gel est inférieur à 1.
+propre `pipeline.toml`, utilisé seulement dans les parties dont le gel est inférieur
+à 1. Une dynamique chargée garde aussi son `predict_delta`.
 
 ## Prédire une image avec WorldModel
 
@@ -153,6 +154,10 @@ Pour un autre dossier de résultats, passer `racine=Path("mes_resultats")` aprè
 | `ae.eval()` | Évaluation | Inchangés |
 | `ae.train()` | Entraînement | Inchangés |
 
+`ae.figer_parties(encodeur=False, decodeur=True)` fige une seule des deux parties, qui
+passe aussi en évaluation. Une nouvelle architecture d'AE doit donc ranger ses couches
+dans `encodeur` et `decodeur`.
+
 La lecture de `ae.fige` indique si tous les paramètres sont gelés. Pour évaluer un modèle dégelé, appeler `ae.eval()` après le dégel. Un dégel ne restaure aucun état d’optimiseur.
 
 ## Entraîner sur un dataset
@@ -170,10 +175,9 @@ patience, choix des meilleurs poids et métriques. Un modèle décrit seulement
 `_batchs` (les tenseurs qu'il lit) et `_comparaisons` (prédiction et cible).
 `_perte` et `_groupes` permettent de changer la loss et les learning rates.
 L'AE compare sa reconstruction à l'historique. `WorldModel` compare l'image
-prédite à l'image suivante, et `WorldModel.entrainer()` enchaîne les composants
-non figés. Il fait aussi apprendre l'AE avec la dynamique si
-[`gel_autoencodeur`](../README.md#choisir-si-lae-change-avec-la-dynamique) est
-inférieur à 1.
+prédite à l'image suivante. `WorldModel.entrainer()` entraîne d'abord un nouvel AE seul
+si besoin, puis ensemble les parties dont le
+[`gel`](../README.md#choisir-ce-qui-apprend) est inférieur à 1.
 
 ## Recharger un world model
 

@@ -66,11 +66,12 @@ def creer_modele(sortie):
     return WorldModel(ae, dynamique)
 
 
-def configuration(epochs):
+def configuration(epochs, gel=1):
     """Partager les mêmes réglages entre les deux apprentissages."""
     reglages = dict(optimizer="adam", learning_rate=0.1, batch_size=2,
                     epochs=epochs, patience=epochs)
-    return dict(autoencodeur=reglages, dynamique=reglages,
+    ae = dict(reglages, encodeur={"gel": gel}, decodeur={"gel": gel})
+    return dict(autoencodeur=ae, dynamique=reglages,
                 entrainement=dict(loss="binary_cross_entropy", graine=42))
 
 
@@ -174,8 +175,7 @@ def ecarts_un_pas(donnees, gel, *, ae_charge):
     modele = creer_modele("sigmoid")
     # Un AE chargé arrive figé, un AE créé est entraînable.
     modele.autoencodeur.fige = ae_charge
-    config = configuration(1)
-    config["entrainement"]["gel_autoencodeur"] = gel
+    config = configuration(1, gel)
     avant = deepcopy(modele.state_dict())
     phases = [composant for composant, _ in modele.entrainer(donnees, donnees, config)]
     ecarts = {"autoencodeur": 0., "dynamique": 0.}
@@ -214,8 +214,8 @@ def test_sans_gel(deux_transitions):
 def apprendre(donnees, gel, **reglages):
     """Faire une mise à jour par phase et renvoyer le modèle et ses bilans."""
     modele = creer_modele("sigmoid")
-    config = configuration(1)
-    config["entrainement"].update(gel_autoencodeur=gel, **reglages)
+    config = configuration(1, gel)
+    config["entrainement"].update(reglages)
     bilans = [bilan for _, bilan in modele.entrainer(donnees, donnees, config)]
     return modele, bilans
 
@@ -297,8 +297,8 @@ def test_bruit_quel_que_soit_le_gel(noir_et_blanc, gel):
     modele = creer_modele("sigmoid")
     modele.autoencodeur.fige = True
     recus, decodes = observer_latents(modele)
-    config = configuration(1)
-    config["entrainement"].update(gel_autoencodeur=gel, bruit_latent=0.02)
+    config = configuration(1, gel)
+    config["entrainement"].update(bruit_latent=0.02)
     list(modele.entrainer(noir_et_blanc, noir_et_blanc, config))
     propre = noir_et_blanc.historiques.flatten(1)
     # Le bilan initial, en évaluation, précède la seule mise à jour.
@@ -366,8 +366,8 @@ def test_metrique_sans_bruit(noir_et_blanc):
         premiere, seconde = (modele(historiques, commandes) for _ in range(2))
         return float(torch.equal(premiere, seconde))
 
-    config = configuration(2)
-    config["entrainement"].update(gel_autoencodeur=0, bruit_latent=0.5)
+    config = configuration(2, 0)
+    config["entrainement"].update(bruit_latent=0.5)
     bilans = [bilan for _, bilan in modele.entrainer(
         noir_et_blanc, noir_et_blanc, config, metrique=metrique)]
     assert [bilan["score"] for bilan in bilans] == [1, 1, 1]

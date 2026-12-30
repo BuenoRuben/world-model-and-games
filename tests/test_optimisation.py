@@ -20,9 +20,8 @@ def donnees():
 def entrainer(donnees, epochs, gel=0, **reglages):
     """Entraîner l'AE et la dynamique ensemble, avec Adam par défaut."""
     modele = creer_modele("sigmoid")
-    config = configuration(epochs)
+    config = configuration(epochs, gel)
     config["dynamique"] = {**config["dynamique"], **reglages}
-    config["entrainement"]["gel_autoencodeur"] = gel
     modele.autoencodeur.fige = True
     bilans = [bilan for _, bilan in modele.entrainer(donnees, donnees, config)]
     return modele, bilans
@@ -75,8 +74,9 @@ def test_cosinus_et_gel(donnees, monkeypatch):
     monkeypatch.setattr(WorldModel, "_entrainer_epoque", relever)
     entrainer(donnees, 2, gel=0.9, lr_scheduler=COSINUS,
               lr_scheduler_params={"T_max": 2})
-    # Dynamique puis AE.
-    assert taux == [pytest.approx([0.1, 0.01]), pytest.approx([0.05, 0.005])]
+    # Dynamique, encodeur puis décodeur.
+    assert taux == [pytest.approx([0.1, 0.01, 0.01]),
+                    pytest.approx([0.05, 0.005, 0.005])]
 
 
 def test_optimiseur_par_chemin():

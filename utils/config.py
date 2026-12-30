@@ -4,6 +4,7 @@ import math
 import tomllib
 from argparse import ArgumentParser, BooleanOptionalAction
 from pathlib import Path
+from typing import NamedTuple
 
 from utils.formats import config_ancienne
 from utils.losses import lire_losses
@@ -12,6 +13,39 @@ from utils.ponderation import calculer_poids, lire_ponderation
 
 CONFIG_DEFAUT = Path(__file__).resolve().parents[1] / "pipeline.toml"
 ENVIRONNEMENTS = CONFIG_DEFAUT.parent / "environments"
+
+
+class Gels(NamedTuple):
+    """Vitesse d'apprentissage de chaque partie avec la dynamique : 1 - gel."""
+
+    encodeur: float
+    decodeur: float
+    dynamique: float
+
+
+def lire_gels(config: dict) -> Gels:
+    """Lire le gel de chaque partie : 0 apprend normalement, 1 ne change pas.
+
+    Sans réglage, l'AE et une dynamique chargée sont figés.
+    """
+    if "gel_autoencodeur" in config.get("entrainement", {}):
+        raise ValueError("entrainement.gel_autoencodeur est remplacé par gel dans "
+                         "[autoencodeur.encodeur], [autoencodeur.decodeur] et "
+                         "[dynamique]")
+    ae, dynamique = config.get("autoencodeur", {}), config.get("dynamique", {})
+    nouvelle = dynamique.get("mode", "creation") == "creation"
+    gels = Gels(
+        ae.get("encodeur", {}).get("gel", 1), ae.get("decodeur", {}).get("gel", 1),
+        dynamique.get("gel", 0 if nouvelle else 1),
+    )
+    noms = ("autoencodeur.encodeur", "autoencodeur.decodeur", "dynamique")
+    for nom, gel in zip(noms, gels):
+        if type(gel) not in (int, float) or not 0 <= gel <= 1:
+            raise ValueError(f"{nom}.gel doit être entre 0 et 1")
+    if nouvelle and gels.dynamique:
+        raise ValueError("dynamique.gel doit valoir 0 en creation : ses poids de "
+                         "départ sont aléatoires")
+    return gels
 
 
 def verifier_pas_latents(valeur: int) -> int:
@@ -118,9 +152,7 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     if reglage.get("device") not in ("auto", "cpu", "cuda"):
         raise ValueError("entrainement.device doit être auto, cpu ou cuda")
     lire_losses(config)
-    gel = reglage.get("gel_autoencodeur", 1)
-    if type(gel) not in (int, float) or not 0 <= gel <= 1:
-        raise ValueError("entrainement.gel_autoencodeur doit être entre 0 et 1")
+    gels = lire_gels(config)
     melanges = reglage.get("episodes_melanges", 1)
     if type(melanges) is not int or melanges < 1:
         raise ValueError("entrainement.episodes_melanges doit être un entier positif")
@@ -137,10 +169,10 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     # Les réglages d'optimisation ne concernent que les modèles à entraîner.
     for section in ("autoencodeur", "dynamique"):
         modele = config.get(section, {})
-        # Un AE chargé est adapté avec la dynamique si son gel est partiel.
-        adapte = (section == "autoencodeur" and gel < 1
-                  and config.get("dynamique", {}).get("mode") == "creation")
-        if modele.get("mode", "creation") != "creation" and not adapte:
+        # Un modèle chargé apprend encore si une de ses parties n'est pas figée. Les
+        # réglages de la dynamique servent aussi à l'AE qui apprend avec elle.
+        gel = min(gels) if section == "dynamique" else min(gels[:2])
+        if modele.get("mode", "creation") != "creation" and gel == 1:
             continue
         if modele.get("batch_size") == -1 and melanges > 1:
             raise ValueError(f"{section}.batch_size = -1 met une partie dans chaque "
