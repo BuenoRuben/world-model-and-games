@@ -1,6 +1,6 @@
-# Fonctions personnalisées
+# Fonctions et architectures personnalisées
 
-Ajouter ici ses propres fonctions, puis donner leur chemin dans le TOML. Aucun autre fichier n'est à modifier.
+Ajouter ici ses propres fonctions ou architectures, puis donner leur chemin dans le TOML. Aucun autre fichier n'est à modifier.
 
 ## Choisir quand s'arrêter et quelle époque garder
 
@@ -44,6 +44,23 @@ def deux_derniers(nombre):
     """Ne noter que les deux derniers pas."""
     return [0] * (nombre - 2) + [1, 1]
 ```
+
+## Écrire sa dynamique
+
+`dynamique.architecture` désigne une classe, comme celles de [rnn.py](rnn.py). Pour lire les latents dans l'ordre, hériter de [DynamiqueSequentielle](../../models/dynamiques/sequentielle.py) et coder `_lire` :
+
+```python
+class Moyenne(DynamiqueSequentielle):
+    """Mélanger les images et la touche sans tenir compte de leur ordre."""
+
+    def _lire(self, sequence):
+        # (parties, H images + 1 touche, dimension) -> (parties, dimension)
+        return sequence.tanh().mean(dim=1)
+```
+
+`architecture_params` est transmis à la classe. `dimension` est commun à toutes, `couches` est propre à `RNN` et `GRU`. Sans lecture dans l'ordre, hériter directement de [Dynamique](../../models/dynamiques/base.py).
+
+Contrairement à une métrique, la classe reste nécessaire pour recharger le modèle : ne pas la renommer.
 
 ## À savoir
 

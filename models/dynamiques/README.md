@@ -1,0 +1,38 @@
+# Dynamiques
+
+Une dynamique prédit le prochain latent à partir des latents de l'historique et de la touche. `dynamique.architecture` la choisit dans le TOML.
+
+| Architecture | Comment elle lit l'historique |
+|---|---|
+| `"mlp"` | Tous les latents et la touche d'un coup, collés bout à bout |
+| `"utils.custom.rnn.RNN"` ou `"utils.custom.rnn.GRU"` | Les latents un par un, du plus ancien au plus récent, puis la touche |
+
+```toml
+[autoencodeur]
+encodage = "separe"  # un latent par image, exigé par RNN et GRU
+
+[dynamique]
+architecture = "utils.custom.rnn.GRU"
+architecture_params = { dimension = 64, couches = 1 }
+```
+
+`dimension` est la taille de la mémoire et `couches` le nombre de couches empilées. `[dynamique.mlp]` ne sert alors plus. La touche passe par la mémoire comme une image : elle peut ainsi tout effacer, comme espace qui remet le pendule au départ.
+
+## Ce que lit un RNN avec L = 5 et L = -1
+
+L est `pas_latents` : le nombre de pas enchaînés dans le latent avant de repasser par une image.
+
+![Avec L = 5, le pas 1 part des images de départ, les pas 2 à 6 lisent des latents prédits, puis les images 5 et 6 sont arrondies et réencodées pour le pas 7. Avec L = -1, seule l'image de départ est encodée et le RNN ne lit plus que ses prédictions dès le pas 3.](../../Schemas/dynamique_rnn.svg)
+
+| | L = 5 | L = -1 |
+|---|---|---|
+| Images réencodées | Les 2 dernières, tous les 6 pas | Aucune après le départ |
+| Erreurs du latent | L'arrondi peut les effacer au pas 7, puis 13, etc. | Elles s'accumulent jusqu'à la fin |
+
+**Deux mémoires à ne pas confondre.** La mémoire `h` du RNN repart de zéro à chaque pas, même avec L = -1. Ce qui passe d'un pas au suivant, ce sont les latents de l'historique. Le modèle ne connaît donc que les `dataset.longueur_historique` dernières images, 2 dans le schéma. En garder plus demande de préparer un nouveau dataset.
+
+Le schéma montre la simulation (`simulation.pas_latents`). À l'entraînement, `entrainement.pas_latents` enchaîne les pas de la même façon, mais sans jamais réencoder : avec L = 5, chaque exemple s'arrête après le pas 6 et toutes ses images sont comparées aux vraies. Les deux réglages sont indépendants, voir [Apprendre à enchaîner des pas](../../README.md#apprendre-à-enchaîner-des-pas-dans-le-latent).
+
+## Ajouter une architecture
+
+[DynamiqueSequentielle](sequentielle.py) prépare la séquence, une classe code seulement comment la lire. Voir [Écrire sa dynamique](../../utils/custom/README.md#écrire-sa-dynamique).

@@ -49,6 +49,12 @@ Dans `[dynamique.mlp]`, chaque valeur de `dimensions_cachees` a son entrée dans
 Les touches suivent l'ordre de `dataset.vocabulaire`, y compris au repos où
 elles valent toutes zéro. La sortie contient toujours 256 valeurs dans cet exemple.
 
+### Lire l'historique avec un RNN ou un GRU
+
+`dynamique.architecture` accepte aussi le chemin d'une classe, comme
+`"utils.custom.rnn.GRU"`. Le [README des dynamiques](dynamiques/README.md) montre en schéma
+ce qu'elle lit à chaque pas.
+
 ### Prédire le changement du latent
 
 Avec `predict_delta = true` dans `[dynamique]`, le réseau prédit un changement, ajouté
