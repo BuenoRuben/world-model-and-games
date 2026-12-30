@@ -6,7 +6,8 @@ from .base import Dynamique
 from .mlp import MLP
 from .sequentielle import DynamiqueSequentielle
 
-__all__ = ["MLP", "Dynamique", "DynamiqueSequentielle", "construire_dynamique"]
+__all__ = ["MLP", "Dynamique", "DynamiqueSequentielle", "construire_dynamique",
+           "exiger_mlp"]
 
 
 def construire_dynamique(
@@ -33,3 +34,11 @@ def construire_dynamique(
     except (TypeError, ValueError) as erreur:
         raise ValueError(f"dynamique.architecture {chemin} refusée : {erreur}"
                          ) from erreur
+
+
+def exiger_mlp(dynamique: Dynamique, usage: str) -> None:
+    """Refuser une autre architecture là où le code est prévu pour le MLP."""
+    if not isinstance(dynamique, MLP):
+        classe = type(dynamique)
+        raise ValueError(f'{usage} exige dynamique.architecture = "mlp", ici '
+                         f"{classe.__module__}.{classe.__qualname__}")

@@ -20,7 +20,8 @@ class MLP(Dynamique):
             config.get("predict_delta", False),
         )
         if config.get("architecture") != "mlp":
-            raise ValueError("dynamique.architecture doit valoir mlp")
+            raise ValueError('MLP exige dynamique.architecture = "mlp", ici '
+                             f"{config.get('architecture')!r}")
         mlp = config.get("mlp")
         if not isinstance(mlp, dict):
             raise ValueError("Section dynamique.mlp attendue")
