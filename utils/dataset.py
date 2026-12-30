@@ -168,14 +168,19 @@ class _Groupe:
 class DatasetEpisodes(Dataset):
     """Fournir un historique, la commande courante et l'image suivante."""
 
-    def __init__(self, dossier: Path, split: str, episodes_melanges: int = 1):
+    def __init__(self, dossier: Path, split: str, episodes_melanges: int = 1,
+                 charger_en_memoire: bool = False):
         """Lire les indices sans décompresser les épisodes.
 
         `episodes_melanges` fixe combien d'épisodes de cette partition sont chargés
         et mélangés ensemble. Il ne sert que si l'ordre est aléatoire.
+        `charger_en_memoire` garde chaque partie après sa première lecture, au lieu
+        de la relire à chaque époque.
         """
         self.dossier = Path(dossier)
         self.episodes_melanges = episodes_melanges
+        self.charger_en_memoire = charger_en_memoire
+        self._gardes = {}
         (metadonnees, self.dossier_commandes,
          self.cle_commandes) = lire_partitions(self.dossier)
         self.collecte = self.dossier / metadonnees["collecte"]
@@ -195,7 +200,24 @@ class DatasetEpisodes(Dataset):
         """Compter toutes les transitions, y compris au début et à la fin."""
         return self.fins[-1] if self.fins else 0
 
+    def _garder(self, lire, episode: int) -> np.ndarray:
+        """Relire la partie, ou la retrouver si le dataset est gardé en mémoire."""
+        if not self.charger_en_memoire:
+            return lire(episode)
+        cle = (lire.__name__, episode)
+        if cle not in self._gardes:
+            self._gardes[cle] = lire(episode)
+        return self._gardes[cle]
+
     def _lire_images(self, episode: int) -> np.ndarray:
+        """Fournir les images d'une partie, en uint8."""
+        return self._garder(self._decompresser_images, episode)
+
+    def _lire_commandes(self, episode: int) -> np.ndarray:
+        """Fournir les commandes encodées d'une partie."""
+        return self._garder(self._decompresser_commandes, episode)
+
+    def _decompresser_images(self, episode: int) -> np.ndarray:
         """Lire ou rejouer un match sans charger l'archive des commandes encodées."""
         ligne = self.episodes[episode]
         chemin = self.collecte / ligne["fichier"]
@@ -207,7 +229,7 @@ class DatasetEpisodes(Dataset):
             raise ValueError(f"Dimensions ou types inattendus : {chemin}")
         return images
 
-    def _lire_commandes(self, episode: int) -> np.ndarray:
+    def _decompresser_commandes(self, episode: int) -> np.ndarray:
         """Lire les commandes d'un match et vérifier leurs dimensions."""
         ligne = self.episodes[episode]
         with np.load(self.dossier / self.dossier_commandes / ligne["fichier"],
@@ -276,6 +298,31 @@ class DatasetEpisodes(Dataset):
         `batch_size = -1`, qui met dans un batch tous les départs d'une partie.
         """
         yield from self._parcourir(batch_size, rng, longueur=longueur)
+
+    def batchs_parties(
+        self, batch_size: int, rng: np.random.Generator | None = None,
+    ) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
+        """Fournir `batch_size` parties entières à la fois, mélangées si rng est fourni.
+
+        Pour des parties de T touches, les commandes ont T pas et les images T + 1 :
+        la première image précède la première touche.
+        """
+        if type(batch_size) is not int or batch_size < 1:
+            raise ValueError("batch_size compte des parties : entier positif attendu")
+        longueurs = {ligne["transitions"] for ligne in self.episodes}
+        if len(longueurs) > 1:
+            raise ValueError(
+                "Les batchs de parties entières exigent des parties de même longueur, "
+                f"ici de {min(longueurs)} à {max(longueurs)} pas"
+            )
+        episodes = np.arange(len(self.episodes))
+        if rng is not None:
+            rng.shuffle(episodes)
+        for debut in range(0, len(episodes), batch_size):
+            choisis = episodes[debut:debut + batch_size]
+            commandes = np.stack([self._lire_commandes(i) for i in choisis])
+            images = np.stack([self._lire_images(i) for i in choisis])
+            yield torch.from_numpy(commandes).float(), self._normaliser(images)
 
     def compter_batchs(self, batch_size: int, longueur: int = 1) -> int:
         """Prévoir le nombre de batchs d'un parcours."""

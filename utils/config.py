@@ -156,6 +156,8 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     melanges = reglage.get("episodes_melanges", 1)
     if type(melanges) is not int or melanges < 1:
         raise ValueError("entrainement.episodes_melanges doit être un entier positif")
+    if type(reglage.get("charger_en_memoire", False)) is not bool:
+        raise ValueError("entrainement.charger_en_memoire doit être true ou false")
     pas_latents = verifier_pas_latents(reglage.get("pas_latents", 0))
     if pas_latents == -1 and config.get("dynamique", {}).get("batch_size") != -1:
         raise ValueError("entrainement.pas_latents = -1 déroule des parties et "

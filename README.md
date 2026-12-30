@@ -299,6 +299,8 @@ Avec `--config chemin/pipeline.toml`, les dossiers de données et de résultats 
 
 Un batch de 64 points avec deux images d'historique contient 128 images, répétitions comprises. La longueur de l'historique vient du dataset préparé. À chaque époque, on mélange les épisodes puis les transitions de chacun. Un batch vient donc presque toujours d'un seul épisode. `entrainement.episodes_melanges = K` charge K épisodes ensemble et mélange toutes leurs transitions : les batchs sont plus variés, mais K épisodes occupent la mémoire. Ils viennent toujours de la partition d'entraînement. Un batch peut se terminer sur un autre groupe, chaque historique reste dans son match. L'AE reconstruit uniquement les historiques.
 
+Avec `entrainement.charger_en_memoire = true`, chaque partie d'entraînement et de validation reste en mémoire après sa première lecture, au lieu d'être relue à chaque époque. Les données et leur ordre ne changent pas. C'est utile si le dataset tient en mémoire : 280 Mo pour le pendule. Par défaut, `false`.
+
 La dynamique apprend ensuite à travers l'AE. Si l'encodeur et le décodeur ont un gel de 1, seuls ses poids changent. Voir [Équilibrer les losses](#équilibrer-les-losses).
 
 `mode` dit d'où viennent les poids de l'AE et de la dynamique, et [`gel`](#choisir-ce-qui-apprend) dit ce qui apprend.

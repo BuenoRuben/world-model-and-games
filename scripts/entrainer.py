@@ -293,6 +293,8 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
         # Réservé à l'entraînement : une évaluation lit tout, dans l'ordre.
         train.episodes_melanges = reglage.get("episodes_melanges", 1)
         validation = _partition(dossier, jeu, "validation")
+        for dataset in (train, validation):
+            dataset.charger_en_memoire = reglage.get("charger_en_memoire", False)
         if test_final:
             evaluation = _partition(dossier, jeu, "test")
     elif split is not None:

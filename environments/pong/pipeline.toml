@@ -55,6 +55,9 @@ device = "auto"  # auto, cpu ou cuda
 # Au-delà du nombre de parties, tout le dataset est mélangé. La validation et le test sont
 # des partitions séparées et ne sont jamais mélangés avec l'entraînement.
 episodes_melanges = 1
+# true : garder toutes les parties d'entraînement et de validation en mémoire après leur
+# première lecture. Plus rapide si le dataset tient en mémoire (280 Mo pour le pendule).
+charger_en_memoire = false
 # mode dit d'où viennent les poids de chaque modèle, gel dit quelles parties apprennent.
 # Chaque partie a son gel : encodeur, décodeur et dynamique. Son learning rate est
 # multiplié par 1 - gel. 0 : apprend normalement. 0.9 : 10 fois moins vite. 1 : figée.
