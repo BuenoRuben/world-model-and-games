@@ -18,6 +18,7 @@ Depuis la racine du dépôt, après `uv sync --locked`, choisir la portée de la
 | `uv run pytest tests/test_deroulement.py` | Pas enchaînés dans le latent ou passage par l'image pendant une simulation |
 | `uv run pytest tests/test_entrainer_latent.py` | Séquences de plusieurs pas et losses quand la dynamique repart de ses latents |
 | `uv run pytest tests/test_ponderation.py` | Importance de chaque pas dans la prédiction et la cohérence |
+| `uv run pytest tests/test_latent_2d.py` | Points dessinés par architecture, carte de la mémoire, flèche et modèles refusés |
 | `uv run pytest tests/test_latent_interactif.py` | Déplacement du point du latent, pause et niveaux de gris |
 | `uv run pytest tests/test_simulation.py` | Fenêtre glissante, arrondi et touches de la simulation autonome |
 | `uv run pytest tests/test_fenetre_simulation.py` | Clavier, fermeture et affichage de la fenêtre de simulation |

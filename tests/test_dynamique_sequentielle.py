@@ -146,3 +146,38 @@ def test_reglages_refuses(chemin, section, reglages, erreur):
     with pytest.raises(ValueError, match=erreur):
         entrainer(chemin)
     assert not (chemin.parent / "runs").exists()
+
+
+def test_memoire_apres_chaque_image():
+    """8. Donner 2 valeurs par image, égales à celles d'une lecture plus courte."""
+    torch.manual_seed(0)
+    modele = GRU(2, 3, 1, "separe", dimension=8, memoire=2)
+    latents = torch.rand(4, 3, 2)
+    memoires = modele.memoires(latents)
+    assert memoires.shape == (4, 3, 2)
+    # La mémoire après une image ne dépend ni des images suivantes ni de la touche.
+    torch.testing.assert_close(modele.memoires(latents[:, :1]), memoires[:, :1])
+    lues = []
+    modele.recurrence.register_forward_hook(lambda *appel: lues.append(appel[2][0]))
+    for touche in (0., 1.):
+        modele(latents, torch.full((4, 1), touche))
+        torch.testing.assert_close(lues[-1][:, :3], memoires)
+
+
+def test_memoire_selon_l_image_precedente():
+    """9. Séparer l'aller du retour, alors que la dernière image est la même."""
+    torch.manual_seed(0)
+    modele = GRU(2, 2, 1, "separe", dimension=8, memoire=2)
+    aller = torch.tensor([[[0., 1.], [1., 1.]]])
+    retour = torch.tensor([[[2., 1.], [1., 1.]]])
+    assert torch.equal(modele.latents_visibles(aller)[:, -1],
+                       modele.latents_visibles(retour)[:, -1])
+    ecart = modele.memoires(aller)[0, -1] - modele.memoires(retour)[0, -1]
+    assert ecart.norm() > 1e-3
+
+
+@pytest.mark.parametrize("classe", [RNN, GRU])
+def test_memoire_nulle_refusee(classe):
+    """10. Citer le réglage fautif."""
+    with pytest.raises(ValueError, match="memoire doit être un entier positif"):
+        classe(2, 2, 1, "separe", memoire=0)
