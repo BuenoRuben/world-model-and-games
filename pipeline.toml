@@ -25,6 +25,10 @@ episodes = 60
 [collecte.carre]
 # Durée maximale d'un déplacement dans la même direction, en pas.
 max_pas_maintien = 3
+# À chaque tirage, probabilité de lâcher les flèches pendant 1 à max_pas_pause pas, pour
+# apprendre à ne pas bouger. 0 : pas de pause. Ici, environ un quart des pas sans flèche.
+probabilite_pause = 0.05
+max_pas_pause = 20
 # 0 : directions au hasard, le carré reste souvent collé aux bords.
 # 1 : contre un bord, il repart toujours vers le centre au tirage suivant,
 # sauf si les deux flèches opposées sont tirées.
@@ -39,9 +43,9 @@ fraction_test = 0.1
 
 [entrainement]
 # Nom du dossier sous data/<jeu>/datasets/.
-dataset = "carre-5x5"
+dataset = "carre-5x5-pauses"
 graine = 42
-device = "auto"  # auto, cpu ou cuda
+device = "cpu"  # auto, cpu ou cuda. Ici, le CPU est environ 3 fois plus rapide.
 # Nombre K de parties d'entraînement chargées ensemble, dont toutes les transitions sont
 # mélangées avant de former les batchs. C'est un compromis :
 # - 1 : peu de mémoire, mais un batch vient presque toujours d'une seule partie ;
