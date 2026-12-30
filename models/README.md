@@ -17,7 +17,22 @@ Prenons deux images monochromes de 48 × 64 pixels par historique. Avec la dimen
 
 ## Choisir les activations
 
-Chaque couche accepte `relu`, `leaky_relu`, `gelu`, `tanh`, `sigmoid` ou `identity`.
+Chaque couche accepte `identity` et les
+[activations de PyTorch](https://docs.pytorch.org/docs/stable/nn.html#non-linear-activations-weighted-sum-nonlinearity),
+sauf `GLU`, qui change les dimensions, et `MultiheadAttention`, qui attend plusieurs
+entrées. Les majuscules et les `_` ne comptent pas : `leaky_relu` et `LeakyReLU` sont
+équivalents.
+
+Les paramètres s'ajoutent après des `:`, dans l'ordre de PyTorch ou par leur nom. Sans
+paramètre, PyTorch utilise ses valeurs par défaut.
+
+| TOML | PyTorch |
+|---|---|
+| `"relu"` | `nn.ReLU()` |
+| `"leaky_relu:0.2"` | `nn.LeakyReLU(0.2)` |
+| `"hardtanh:-2:2"` | `nn.Hardtanh(-2, 2)` |
+| `"softplus:threshold=10"` | `nn.Softplus(threshold=10)` |
+
 La projection finale de l'encodeur produit toujours `dimension_latente` valeurs.
 Garder `activation_linear = "identity"` pour laisser ces valeurs libres.
 Si une coordonnée vaut −2, une ReLU en sortie de la dynamique empêcherait de
@@ -37,7 +52,9 @@ elles valent toutes zéro. La sortie contient toujours 256 valeurs dans cet exem
 
 Avec `predict_delta = true` dans `[dynamique]`, le réseau prédit un changement, ajouté
 au latent courant. Pour ne pas bouger, il lui suffit de prédire 0, au lieu de recopier
-exactement son entrée. Le latent courant est celui de la fenêtre en conjoint, et celui de
+exactement son entrée. Avec `activation_sortie = "softshrink:0.1"`, un changement entre
+−0,1 et 0,1 devient exactement 0, ce qui évite une lente dérive au repos. Un seuil trop
+grand empêche d'apprendre : le changement reste à 0, où le gradient est nul. Le latent courant est celui de la fenêtre en conjoint, et celui de
 la dernière image en séparé.
 
 L'addition se trouve dans [Dynamique](dynamiques/base.py) et vaut pour toutes les
