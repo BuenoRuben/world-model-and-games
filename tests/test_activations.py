@@ -33,3 +33,11 @@ def test_activation_refusee(description):
     """3. Citer la couche et la description fautives dès la création."""
     with pytest.raises(ValueError, match=f"couche 2 : '{description}' refusée"):
         creer_activation(description, "couche 2")
+
+
+def test_seuillage_par_bloc():
+    """4. Raccourcir le vecteur entier, sans changer sa direction."""
+    vecteurs = torch.tensor([[3., 4.], [0.6, 0.6]])
+    sortie = creer_activation("block_softshrink:1", "couche")(vecteurs)
+    # (3, 4) a une longueur de 5, ramenée à 4. (0,6, 0,6) est plus court que le seuil.
+    torch.testing.assert_close(sortie, torch.tensor([[2.4, 3.2], [0., 0.]]))
