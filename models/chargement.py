@@ -14,7 +14,7 @@ from utils.config import CONFIG_DEFAUT
 from utils.experience import verifier_nom
 
 from .autoencoders import charger_autoencodeur
-from .dynamiques import MLP
+from .dynamiques import Dynamique, construire_dynamique
 from .sauvegarde import restaurer_poids
 from .world_model import WorldModel
 
@@ -34,7 +34,7 @@ def _dossier(jeu: str, categorie: str, nom: str, racine: Path) -> Path:
 def charger_dynamique(
     jeu: str, nom: str, device: str | torch.device = "cpu", *,
     racine: Path = CONFIG_DEFAUT.parent / "results",
-) -> tuple[MLP, dict]:
+) -> tuple[Dynamique, dict]:
     """Reconstruire une dynamique figée et renvoyer ses métadonnées."""
     dossier = _dossier(jeu, "dynamiques", nom, racine)
     with (dossier / "pipeline.toml").open("rb") as fichier:
@@ -44,7 +44,7 @@ def charger_dynamique(
         raise ValueError(f"Sauvegarde incomplète ou incompatible : {dossier}")
     if meta["jeu"] != jeu:
         raise ValueError("Jeu incompatible avec le modèle sauvegardé")
-    modele = MLP(
+    modele = construire_dynamique(
         meta["dimension_latente"], meta["longueur_historique"],
         len(meta["vocabulaire"]), meta["encodage"], config["dynamique"],
     )

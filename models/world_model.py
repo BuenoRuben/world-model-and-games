@@ -11,7 +11,7 @@ from utils.ponderation import calculer_poids, lire_ponderation, uniforme
 
 from .autoencoders import Auto_Encoder, AutoencodeurConvolutif
 from .base import Metrique, Modele
-from .dynamiques import MLP, Dynamique
+from .dynamiques import Dynamique, construire_dynamique
 
 
 class WorldModel(Modele):
@@ -47,7 +47,7 @@ class WorldModel(Modele):
         ae = AutoencodeurConvolutif(
             dataset.forme_image, config["autoencodeur"], longueur
         )
-        dynamique = MLP(
+        dynamique = construire_dynamique(
             ae.dimension_latente, longueur, len(dataset.vocabulaire),
             ae.encodage, config["dynamique"],
         )
