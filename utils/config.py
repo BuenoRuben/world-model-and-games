@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from utils.formats import config_ancienne
-from utils.losses import lire_losses
+from utils.losses import lire_loss_sequence, lire_losses
 from utils.optimisation import verifier_optimisation
 from utils.ponderation import calculer_poids, lire_ponderation
 
@@ -98,6 +98,9 @@ def analyser_config(contenu: bytes) -> dict:
         ae.setdefault("mode", "creation")
         ae.setdefault("nom", "_defaut")
         ae.setdefault("patience", 5)
+    if "sequence" in config:
+        config["sequence"].setdefault("nom", "_defaut")
+        config["sequence"].setdefault("patience", 5)
     if "dynamique" in config:
         config["dynamique"].setdefault("mode", "creation")
         config["dynamique"].setdefault("nom", "_defaut")
@@ -151,7 +154,10 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
         raise ValueError("entrainement.graine doit être un entier non signé de 64 bits")
     if reglage.get("device") not in ("auto", "cpu", "cuda"):
         raise ValueError("entrainement.device doit être auto, cpu ou cuda")
-    lire_losses(config)
+    if "sequence" in config:
+        lire_loss_sequence(config)
+    else:
+        lire_losses(config)
     gels = lire_gels(config)
     melanges = reglage.get("episodes_melanges", 1)
     if type(melanges) is not int or melanges < 1:
@@ -171,12 +177,20 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     if reglage.get("echelle_bruit", "commune") not in ("commune", "coordonnee"):
         raise ValueError("entrainement.echelle_bruit doit être commune ou coordonnee")
     # Les réglages d'optimisation ne concernent que les modèles à entraîner.
-    for section in ("autoencodeur", "dynamique"):
+    sections = ("autoencodeur", "dynamique")
+    if "sequence" in config:
+        # Ce modèle s'entraîne seul, même si le TOML décrit aussi un AE.
+        sections = ("sequence",)
+        if config["sequence"].get("batch_size") == -1:
+            raise ValueError("sequence.batch_size compte des parties entières et doit "
+                             "être un entier positif")
+    for section in sections:
         modele = config.get(section, {})
         # Un modèle chargé apprend encore si une de ses parties n'est pas figée. Les
         # réglages de la dynamique servent aussi à l'AE qui apprend avec elle.
         gel = min(gels) if section == "dynamique" else min(gels[:2])
-        if modele.get("mode", "creation") != "creation" and gel == 1:
+        if (section != "sequence" and gel == 1
+                and modele.get("mode", "creation") != "creation"):
             continue
         if modele.get("batch_size") == -1 and melanges > 1:
             raise ValueError(f"{section}.batch_size = -1 met une partie dans chaque "

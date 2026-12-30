@@ -25,3 +25,14 @@ Avec les réglages de [pipeline.toml](pipeline.toml), 2 latents suffisent. L'AE 
 | Prédiction et cohérence à 0,01 | 99,6 / 100 / 100 % |
 
 Le premier choix garde un AE qui reconstruit la dernière image dans 94 à 100 % des cas. Ces modèles repassent par une image à chaque pas. Entraînés sur un seul pas, ils ne savent pas rester dans le latent (`simulation.pas_latents` différent de 0).
+
+## Modèle à mémoire
+
+[pipeline_rnn.toml](pipeline_rnn.toml) entraîne un [modèle qui ne voit jamais d'image](../../README.md#entraîner-un-modèle-à-mémoire). **Ces réglages ne sont qu'un point de départ.** Partition de test, graine 42, mémoire de 2, 60 époques :
+
+| Classe | BCE | Images exactes |
+|---|---:|---:|
+| `GRU` | 0,078 | 18,5 % |
+| `RNN` | 0,060 | 25,8 % |
+
+Le score montait encore à la dernière époque. Une seule graine ne permet pas de dire laquelle est la meilleure.

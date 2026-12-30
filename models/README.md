@@ -216,6 +216,10 @@ prédite à l'image suivante. `WorldModel.entrainer()` entraîne d'abord un nouv
 si besoin, puis ensemble les parties dont le
 [`gel`](../README.md#choisir-ce-qui-apprend) est inférieur à 1.
 
+## Modèles à mémoire
+
+[ModeleSequence](../utils/sequence.py) hérite aussi de `Modele`, mais ne contient ni AE ni dynamique. Voir [Entraîner un modèle à mémoire](../README.md#entraîner-un-modèle-à-mémoire). Son décodeur et le MLP de la dynamique partagent [reseau_dense](denses.py).
+
 ## Recharger un world model
 
 ```python

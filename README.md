@@ -324,6 +324,31 @@ L’arrêt anticipé est systématique. L’époque 0 sert de référence. Dès 
 
 `dynamique.metrique_early_stopping` remplace la loss par une [métrique personnalisée](utils/custom/README.md) pour guider la patience et choisir l'époque gardée. Avec `utils.custom.metrique_simulation_exacte.simulation_exacte`, c'est la part d'images entièrement justes en rejouant les parties de validation. Son score s'ajoute à `metriques.csv`, et la loss départage les époques à égalité. Les gradients viennent toujours de `[losses]`. L'AE appris seul garde la loss.
 
+### Entraîner un modèle à mémoire
+
+Avec une section `[sequence]`, le lanceur entraîne un seul réseau à la place de l'AE et de la dynamique. Il reçoit les touches et dessine les images, sans jamais en voir une. Sa mémoire, 2 valeurs pour le pendule, doit donc retenir tout ce qui compte, comme le sens du mouvement.
+
+```text
+état de départ appris ──décodeur──> image 0
+mémoire + touche 0 ──GRU──> mémoire 1 ──décodeur──> image 1, etc.
+```
+
+Copier [environments/pendule/pipeline_rnn.toml](environments/pendule/pipeline_rnn.toml) à la place de `pipeline.toml`, puis lancer `uv run python -m scripts.entrainer`. Ces réglages de départ ne donnent pas encore un bon modèle, voir la [documentation du pendule](environments/pendule/README.md#modèle-à-mémoire). `--test-final` fonctionne aussi, mais pas encore `--validation`.
+
+- `classe` choisit l'architecture par son chemin, et `classe_params` lui donne ses paramètres. `RNN` et `GRU` sont fournis. Pour en ajouter une, voir [Écrire son modèle à mémoire](utils/custom/README.md#écrire-son-modèle-à-mémoire).
+- `batch_size` compte des parties entières. Elles doivent toutes avoir la même longueur, ce qui exclut Pong pour l'instant.
+- `[sequence.decodeur]` règle les couches denses qui dessinent l'image.
+- `losses.prediction.fonction` est la seule loss. Le bruit, les gels et les autres réglages de l'AE sont ignorés.
+
+Les résultats vont dans `results/<jeu>/sequences/<nom>/`. Pour recharger le modèle :
+
+```python
+from models.chargement import charger_sequence
+
+modele, meta = charger_sequence(jeu="pendule", nom="essai")
+images = modele(commandes)  # (parties, T, touches) -> (parties, T + 1, C, H, W)
+```
+
 ### Choisir ce qui apprend
 
 Un AE entraîné seul apprend à redessiner les images, sans savoir que la dynamique devra prédire ses latents. Avec 2 latents, l'AE du pendule reconstruisait très bien les images, mais la dynamique n'arrivait pas à prédire la suite. On peut donc faire apprendre plusieurs parties ensemble. Chacune a son `gel`, dans sa propre section : `[autoencodeur.encodeur]`, `[autoencodeur.decodeur]` et `[dynamique]`.
@@ -529,7 +554,7 @@ Le script utilise ensuite `config` pour ses calculs et écrit ses résultats dan
 | `scripts/` | Le lanceur `jouer.py` lit `experience.jeu` et délègue à l'environnement choisi. `relire.py` relit un match avec ou sans images archivées. `collecter.py` génère des épisodes hors écran. `simuler.py` permet de jouer dans les prédictions d'un modèle. |
 | [environments/](environments/README.md) | Interface commune et fonctionnement du [jeu de raquettes](environments/pong/README.md), du [pendule](environments/pendule/README.md) et du [carré](environments/carre/README.md). Chaque jeu testé garde ses réglages dans son `pipeline.toml`. |
 | [models/](models/README.md) | Autoencodeur, dynamique, boucles d'entraînement et world model |
-| `utils/` | Configuration, données, visionneuse et simulation autonome |
+| `utils/` | Configuration, données, visionneuse, simulation autonome et base des modèles à mémoire. [utils/custom/](utils/custom/README.md) réunit les fonctions et architectures choisies par leur chemin. |
 | `data/` | Enregistrements et partitions |
 | `results/` | Poids, configuration utilisée, mesures et rendus par expérience |
 | [tests/](tests/README.md) | Lancement des tests, découverte des jeux et configurations de référence. |

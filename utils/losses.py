@@ -60,6 +60,15 @@ class Losses(NamedTuple):
     fenetre_prediction: bool
 
 
+def lire_loss_sequence(config: dict) -> str:
+    """Lire la seule loss d'un modèle à mémoire, qui n'a ni AE ni latent à comparer."""
+    fonction = config.get("losses", {}).get("prediction", {}).get("fonction")
+    if fonction not in PIXELS:
+        raise ValueError("losses.prediction.fonction doit être binary_cross_entropy "
+                         "ou mse")
+    return fonction
+
+
 def lire_losses(config: dict) -> Losses:
     """Vérifier [losses] et compléter les réglages absents.
 

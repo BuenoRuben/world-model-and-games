@@ -1,4 +1,4 @@
-"""Sauvegarder les références d'un world model et recharger ses réseaux.
+"""Sauvegarder les références d'un world model et recharger les modèles.
 
 Un dossier de dynamique contient ses seuls poids. Un dossier de world model
 nomme l'AE et la dynamique à assembler, sans dupliquer leurs poids.
@@ -12,6 +12,7 @@ import torch
 
 from utils.config import CONFIG_DEFAUT
 from utils.experience import verifier_nom
+from utils.sequence import ModeleSequence, creer_sequence
 
 from .autoencoders import charger_autoencodeur
 from .dynamiques import MLP
@@ -31,12 +32,8 @@ def _dossier(jeu: str, categorie: str, nom: str, racine: Path) -> Path:
     return dossier
 
 
-def charger_dynamique(
-    jeu: str, nom: str, device: str | torch.device = "cpu", *,
-    racine: Path = CONFIG_DEFAUT.parent / "results",
-) -> tuple[MLP, dict]:
-    """Reconstruire une dynamique figée et renvoyer ses métadonnées."""
-    dossier = _dossier(jeu, "dynamiques", nom, racine)
+def _lire_archive(dossier: Path, jeu: str) -> tuple[dict, dict]:
+    """Lire la configuration et les métadonnées d'un réseau déjà entraîné."""
     with (dossier / "pipeline.toml").open("rb") as fichier:
         config = tomllib.load(fichier)
     meta = json.loads((dossier / "metadonnees.json").read_text(encoding="utf-8"))
@@ -44,6 +41,32 @@ def charger_dynamique(
         raise ValueError(f"Sauvegarde incomplète ou incompatible : {dossier}")
     if meta["jeu"] != jeu:
         raise ValueError("Jeu incompatible avec le modèle sauvegardé")
+    return config, meta
+
+
+def charger_sequence(
+    jeu: str, nom: str, device: str | torch.device = "cpu", *,
+    racine: Path = CONFIG_DEFAUT.parent / "results",
+) -> tuple[ModeleSequence, dict]:
+    """Reconstruire un modèle à mémoire figé et renvoyer ses métadonnées."""
+    dossier = _dossier(jeu, "sequences", nom, racine)
+    config, meta = _lire_archive(dossier, jeu)
+    modele = creer_sequence(
+        config["sequence"], tuple(meta["forme_image"]), len(meta["vocabulaire"])
+    )
+    restaurer_poids(modele, dossier)
+    modele.to(device)
+    modele.fige = True
+    return modele, meta
+
+
+def charger_dynamique(
+    jeu: str, nom: str, device: str | torch.device = "cpu", *,
+    racine: Path = CONFIG_DEFAUT.parent / "results",
+) -> tuple[MLP, dict]:
+    """Reconstruire une dynamique figée et renvoyer ses métadonnées."""
+    dossier = _dossier(jeu, "dynamiques", nom, racine)
+    config, meta = _lire_archive(dossier, jeu)
     modele = MLP(
         meta["dimension_latente"], meta["longueur_historique"],
         len(meta["vocabulaire"]), meta["encodage"], config["dynamique"],

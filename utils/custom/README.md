@@ -1,6 +1,6 @@
-# Fonctions personnalisées
+# Fonctions et modèles personnalisés
 
-Ajouter ici ses propres fonctions, puis donner leur chemin dans le TOML. Aucun autre fichier n'est à modifier.
+Ajouter ici ses propres fonctions ou architectures, puis donner leur chemin dans le TOML. Aucun autre fichier n'est à modifier.
 
 ## Choisir quand s'arrêter et quelle époque garder
 
@@ -45,6 +45,30 @@ def deux_derniers(nombre):
     return [0] * (nombre - 2) + [1, 1]
 ```
 
+## Écrire son modèle à mémoire
+
+`sequence.classe` désigne une classe qui hérite de [ModeleSequence](../sequence.py). La base fournit l'état de départ appris, le décodeur, l'entraînement et la sauvegarde. La classe décrit seulement comment la mémoire avance, comme dans [rnn.py](rnn.py) :
+
+```python
+class Cumul(ModeleSequence):
+    """Ajouter à la mémoire un vecteur appris par touche."""
+
+    def __init__(self, *arguments, **parametres):
+        super().__init__(*arguments, **parametres)
+        self.touches = nn.Linear(self.nombre_commandes, self.dimension_memoire)
+
+    def avancer(self, memoire, commandes):
+        # (B, D) et (B, T, touches) -> (B, T, D)
+        return memoire[:, None] + self.touches(commandes).cumsum(dim=1)
+```
+
+`avancer` reçoit toute la suite de touches en une fois. Sur GPU, c'est environ 4 fois plus rapide qu'une boucle Python touche par touche. La donner en plusieurs morceaux doit donner les mêmes mémoires.
+
+Pour choisir l'époque gardée, `sequence.metrique_early_stopping = "utils.custom.metrique_sequence_exacte.sequence_exacte"` compte les images entièrement justes. Le modèle ne reçoit jamais d'image, donc cette part est déjà celle d'une simulation. L'image de départ n'est pas comptée.
+
 ## À savoir
+
+Contrairement à une métrique, une classe de modèle reste nécessaire pour recharger ses poids : ne pas la renommer.
+
 
 La métrique n'entre pas dans les gradients, contrairement aux [losses](../../README.md#équilibrer-les-losses). Une fois l'entraînement terminé, elle ne sert plus : renommer le fichier n'empêche pas de recharger les modèles.

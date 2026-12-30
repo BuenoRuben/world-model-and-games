@@ -1,4 +1,7 @@
-"""Entraîner ou charger un AE puis une dynamique sur un dataset préparé."""
+"""Entraîner un AE et une dynamique, ou un modèle à mémoire, sur un dataset préparé.
+
+Une section [sequence] dans le TOML choisit le modèle à mémoire.
+"""
 
 import argparse
 import csv
@@ -23,7 +26,8 @@ from utils.custom import charger_fonction
 from utils.dataset import DatasetEpisodes
 from utils.device import choisir_device
 from utils.experience import demarrer_experience, dossier_nomme
-from utils.losses import lire_losses
+from utils.losses import lire_loss_sequence, lire_losses
+from utils.sequence import creer_sequence
 
 SECTIONS = ("autoencodeur", "dynamique")
 
@@ -228,8 +232,69 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
         terminer(courant, precedent)
 
 
+def _entrainer_sequence(chemin: Path, config: dict, test_final: bool) -> Path:
+    """Créer un modèle à mémoire et garder les poids de sa meilleure époque."""
+    reglages = config["sequence"]
+    communs = config["entrainement"]
+    jeu = config["experience"]["jeu"]
+    dossier = dossier_entrainement(config, chemin)
+    device = choisir_device(communs["device"])
+    metrique = _charger_metrique(reglages)
+    donnees = {}
+    for split in ("entrainement", "validation", *(["test"] if test_final else [])):
+        donnees[split] = _partition(dossier, jeu, split)
+        donnees[split].charger_en_memoire = communs.get("charger_en_memoire", False)
+        # Refuser des longueurs différentes avant de créer un dossier.
+        next(donnees[split].batchs_parties(1))
+    train, validation = donnees["entrainement"], donnees["validation"]
+    torch.manual_seed(communs["graine"])
+    modele = creer_sequence(
+        reglages, train.forme_image, len(train.vocabulaire)
+    ).to(device)
+    _, sortie = demarrer_experience(
+        chemin, nom=reglages["nom"], sous_dossier=Path(jeu) / "sequences",
+    )
+    _archiver_contexte(
+        sortie, train, modele, device, communs["graine"], test_final,
+        vocabulaire=train.vocabulaire,
+        metrique_early_stopping=reglages.get("metrique_early_stopping", "loss"),
+    )
+    loss = lire_loss_sequence(config)
+    print(f"--- {reglages['classe']} {reglages.get('classe_params', {})} | {loss} | "
+          f"lr {reglages['learning_rate']} | {device}\n"
+          f"Dataset {dossier.name} | {len(train.episodes)} parties d'entraînement, "
+          f"{len(validation.episodes)} de validation, {reglages['batch_size']} par "
+          f"batch\nRésultats dans {sortie}", flush=True)
+    # Seuls la graine et la loss sont communs : le bruit porte sur les latents d'un AE.
+    for bilan in modele.entrainer(
+        train, validation, reglages, {"graine": communs["graine"], "loss": loss},
+        metrique=metrique,
+    ):
+        _ecrire_bilan(sortie, bilan)
+        epoch = bilan["epoch"]
+        if epoch and epoch == bilan["meilleure_epoque"]:
+            sauvegarder_poids(modele, sortie, bilan)
+        score = "" if bilan["score"] is None else f" | score {bilan['score']:.4f}"
+        mesures = bilan["modele"]
+        print(f"Époque {epoch}/{reglages['epochs']} | {bilan['secondes']:.1f} s | "
+              f"train {_valeur(bilan['train_loss'])} | "
+              f"val BCE {_valeur(mesures['bce'])} | "
+              f"val MAE {_valeur(mesures['mae'])}{score}", flush=True)
+    if epoch < reglages["epochs"]:
+        print(f"Arrêt anticipé après {epoch} époques")
+    print(f"Meilleurs poids à l'époque {bilan['meilleure_epoque']}")
+    if test_final:
+        resultats = modele.evaluer(donnees["test"], reglages["batch_size"])
+        _afficher_mesures("Test modele", resultats["modele"])
+        if metrique is not None:
+            resultats["score"] = metrique(modele.eval(), donnees["test"])
+            print(f"Test score | {resultats['score']:.4f}")
+        _ecrire_json(sortie / "test.json", resultats)
+    return sortie
+
+
 def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
-              validation_seule: bool = False) -> Sorties:
+              validation_seule: bool = False) -> Sorties | Path:
     """Créer ou charger les deux réseaux, le test restant une demande explicite.
 
     `mode` dit d'où viennent les poids, `gel` dit quelles parties apprennent. Un
@@ -237,8 +302,15 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
     l'original reste intact. Si tout est chargé et gelé, rien n'est entraîné. Une
     dynamique chargée exige l'AE avec lequel elle a appris, sauf si l'AE est créé :
     sans apprentissage commun, cet assemblage donne un avertissement.
+
+    Avec une section [sequence], seul un modèle à mémoire est entraîné, et son
+    dossier est renvoyé.
     """
     config = charger_config(chemin)
+    if "sequence" in config:
+        if validation_seule:
+            raise ValueError("--validation ne prend pas encore en charge [sequence]")
+        return _entrainer_sequence(chemin, config, test_final)
     ae = config["autoencodeur"]
     dynamique = config["dynamique"]
     if test_final and validation_seule:

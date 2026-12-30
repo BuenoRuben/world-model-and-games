@@ -1,0 +1,83 @@
+# Pendule avec un modèle à mémoire (#7) : les touches en entrée, les images en sortie.
+# Réglages de départ, pas encore testés : la recherche des bons réglages vient ensuite.
+# Pour les utiliser, copier ce fichier à la place de pipeline.toml à la racine.
+[experience]
+jeu = "pendule"
+graine = 42
+dossier_donnees = "data"
+dossier_resultats = "results"
+
+[jeux.pendule]
+largeur = 64
+hauteur = 48
+fps = 10
+echelle = 10
+longueur_tige = 36
+rayon_boule = 4
+amplitude_degres = 45
+# Nombre d'images d'un aller-retour. Deux images de suite sont toujours différentes.
+periode = 40
+max_pas_episode = 200
+
+[enregistrement]
+sauvegarder_images = true
+
+[collecte]
+episodes = 500
+
+[collecte.pendule]
+# Chance d'appuyer sur espace à chaque pas.
+probabilite_reset = 0.02
+
+[dataset]
+longueur_historique = 2
+graine_split = 42
+fraction_entrainement = 0.8
+fraction_validation = 0.1
+fraction_test = 0.1
+
+[entrainement]
+# Nom du dossier sous data/<jeu>/datasets/.
+dataset = "pendule"
+graine = 42
+device = "auto"  # auto, cpu ou cuda
+# true : garder toutes les parties d'entraînement et de validation en mémoire après leur
+# première lecture. Plus rapide si le dataset tient en mémoire (280 Mo pour le pendule).
+charger_en_memoire = true
+
+[losses.prediction]
+# Compare toutes les images dessinées aux vraies, image de départ comprise.
+# binary_cross_entropy ou mse. C'est la seule loss de ce modèle.
+fonction = "binary_cross_entropy"
+
+# La présence de cette section remplace l'entraînement de l'AE et de la dynamique.
+[sequence]
+nom = "_defaut"  # horodatage, ou un nom
+# Chemin d'une classe qui hérite de utils.sequence.ModeleSequence. Fournies :
+# utils.custom.rnn.RNN et utils.custom.rnn.GRU.
+classe = "utils.custom.rnn.GRU"
+# Transmis à la classe. Avec 2 valeurs, la mémoire se dessine dans un plan.
+classe_params = { dimension_memoire = 2 }
+# Compte des parties entières, toutes de même longueur.
+batch_size = 16
+epochs = 60
+patience = 20  # époques consécutives sans amélioration
+# Choisit l'époque gardée et l'arrêt. "loss" : loss de validation. Sinon, chemin d'une
+# fonction (modele, dataset, reglages) -> float, plus grand = meilleur. Celle-ci donne la
+# part d'images entièrement justes. À égalité, la loss de validation décide.
+metrique_early_stopping = "utils.custom.metrique_sequence_exacte.sequence_exacte"
+# Mêmes choix que pour [autoencodeur] et [dynamique].
+optimizer = "adam"
+optimizer_params = {}
+learning_rate = 0.001
+lr_scheduler = "aucun"
+lr_scheduler_params = {}
+
+# Dessine une image à partir de la mémoire, avec des couches denses. Une valeur par
+# couche cachée.
+[sequence.decodeur]
+dimensions_cachees = [64, 256]
+activation = ["relu", "relu"]
+dropout = [0, 0]
+# sigmoid par défaut : la BCE attend une sortie entre 0 et 1.
+activation_sortie = "sigmoid"
