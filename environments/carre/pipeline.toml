@@ -202,11 +202,6 @@ dropout = [0]
 # relu exclurait toutes les valeurs négatives.
 activation_sortie = "softshrink:0.15"
 
-[dynamique.transformer]
-dimension_embedding = 128
-couches = 2
-tetes = 4
-
 # Pour jouer dans le modèle, voir son latent et choisir l'époque par une simulation.
 [simulation]
 # Pas enchaînés dans le latent avant de repasser par une image arrondie et réencodée.
