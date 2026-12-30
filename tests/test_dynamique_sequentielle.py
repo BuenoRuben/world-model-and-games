@@ -1,4 +1,4 @@
-"""Vérifier les dynamiques RNN et GRU, de la lecture de l'historique au lanceur."""
+"""Vérifier RNN, GRU et Transformer, de la lecture de l'historique au lanceur."""
 
 from unittest.mock import patch
 
@@ -13,6 +13,7 @@ from models.world_model import WorldModel
 from scripts.entrainer import entrainer
 from tests.test_lanceur_dynamique import regler
 from utils.custom.rnn import GRU, RNN
+from utils.custom.transformer import Transformer
 from utils.simulation import Simulation
 
 # Une cellule de PyTorch calcule un seul élément : référence indépendante de la couche.
@@ -79,10 +80,10 @@ def chemin(experience_ae):
     return chemin
 
 
-@pytest.mark.parametrize("classe", [RNN, GRU])
+@pytest.mark.parametrize("classe", [RNN, GRU, Transformer])
 def test_entrainement_et_rechargement(chemin, classe):
     """5. Retrouver sur disque la classe, sa taille et ses prédictions."""
-    regler(chemin, "dynamique", architecture=f"utils.custom.rnn.{classe.__name__}")
+    regler(chemin, "dynamique", architecture=f"{classe.__module__}.{classe.__name__}")
     entraines = []
     original = WorldModel.entrainer
 
@@ -142,6 +143,11 @@ def test_passages_par_l_encodeur(monkeypatch, pas_latents, attendus):
 ])
 def test_reglages_refuses(chemin, section, reglages, erreur):
     """7. Expliquer le refus avant de créer le moindre dossier de résultats."""
+    verifier_refus(chemin, section, reglages, erreur)
+
+
+def verifier_refus(chemin, section, reglages, erreur):
+    """Lancer l'entraînement et vérifier l'erreur et l'absence de résultats."""
     regler(chemin, section, **reglages)
     with pytest.raises(ValueError, match=erreur):
         entrainer(chemin)
@@ -181,3 +187,38 @@ def test_memoire_nulle_refusee(classe):
     """10. Citer le réglage fautif."""
     with pytest.raises(ValueError, match="memoire doit être un entier positif"):
         classe(2, 2, 1, "separe", memoire=0)
+
+
+def test_transformer_ordre_des_images():
+    """11. Distinguer les mêmes images lues dans l'autre sens."""
+    torch.manual_seed(0)
+    modele = Transformer(2, 3, 1, "separe").eval()
+    latents, touche = torch.tensor([[[1., 0.], [0., 2.], [-1., 1.]]]), torch.ones(1, 1)
+    ecart = modele(latents, touche) - modele(latents.flip(1), touche)
+    # Sans positions, l'écart se limiterait aux arrondis, vers 1e-7.
+    assert ecart.norm() > 1e-4
+
+
+def test_transformer_masque_causal():
+    """12. L'état d'une image ne dépend pas des suivantes, même avec 2 couches."""
+    torch.manual_seed(0)
+    modele = Transformer(2, 3, 1, "separe", couches=2).eval()
+    latents = torch.rand(1, 3, 2)
+    modifies = latents.clone()
+    modifies[:, 2] += 5
+    etats, autres = modele.memoires(latents), modele.memoires(modifies)
+    torch.testing.assert_close(autres[:, :2], etats[:, :2])
+    assert (autres[:, 2] - etats[:, 2]).norm() > 1e-2
+
+
+@pytest.mark.parametrize("section, reglages, erreur", [
+    ("dynamique", {"architecture_params": {"dimension": 30}}, "divisible.*tetes = 4"),
+    ("dynamique", {"architecture_params": {"couches": 0}}, "couches.*positif"),
+    ("dynamique", {"architecture_params": {"memoire": 2}}, "memoire"),
+    ("autoencodeur", {"encodage": "conjoint"}, '"separe"'),
+])
+def test_transformer_reglages_refuses(chemin, section, reglages, erreur):
+    """13. Expliquer le refus avant de créer le moindre dossier de résultats."""
+    regler(chemin, "dynamique", architecture="utils.custom.transformer.Transformer",
+           architecture_params={})
+    verifier_refus(chemin, section, reglages, erreur)
