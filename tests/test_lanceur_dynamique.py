@@ -170,7 +170,8 @@ def test_ae_charge_adapte(entraines):
     original = runs / "demo/autoencodeurs/ae"
     avant = contenu(original)
     regler(entraines, "dynamique", mode="creation", nom="adaptee")
-    regler(entraines, "entrainement", gel_autoencodeur=0.9)
+    regler(entraines, "autoencodeur.encodeur", gel=0.9)
+    regler(entraines, "autoencodeur.decodeur", gel=0.9)
     en_memoire = []
 
     def conserver(*reseaux):
@@ -198,8 +199,8 @@ def test_ae_charge_adapte(entraines):
 @pytest.mark.parametrize("gel", [1.5, -0.1])
 def test_gel_impossible(chemin, gel):
     """9. Refuser un gel hors de [0, 1] avant de créer un dossier."""
-    regler(chemin, "entrainement", gel_autoencodeur=gel)
-    with pytest.raises(ValueError, match="gel_autoencodeur"):
+    regler(chemin, "autoencodeur.encodeur", gel=gel)
+    with pytest.raises(ValueError, match="autoencodeur.encodeur.gel"):
         entrainer(chemin)
     assert not (chemin.parent / "runs").exists()
 

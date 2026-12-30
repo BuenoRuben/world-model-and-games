@@ -17,7 +17,7 @@ from models.dynamiques import MLP
 from models.sauvegarde import sauvegarder_poids
 from models.world_model import WorldModel
 from utils.config import (
-    CONFIG_DEFAUT, charger_config, dossier_dataset, dossier_entrainement,
+    CONFIG_DEFAUT, charger_config, dossier_dataset, dossier_entrainement, lire_gels,
 )
 from utils.custom import charger_fonction
 from utils.dataset import DatasetEpisodes
@@ -65,7 +65,7 @@ def _avertir_nouvel_ae(dynamique: str, autoencodeur: str) -> None:
         f"La dynamique {dynamique} a appris avec les latents de l'AE {autoencodeur}.",
         "Un nouvel AE organise ses latents autrement : les images prédites",
         "n'auront probablement aucun sens. La dynamique n'est pas réentraînée.",
-        "Pour l'entraîner avec ce nouvel AE, choisir dynamique.mode = creation.",
+        "Pour l'adapter à ce nouvel AE, choisir dynamique.gel = 0.",
         "=" * 72,
     )), flush=True)
 
@@ -166,8 +166,9 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
         print(f"Meilleurs poids à l'époque {dernier_bilan['meilleure_epoque']}")
 
     # Le world model n'est utilisable qu'avec les poids du dernier réseau entraîné.
-    final = "autoencodeur" if modele.dynamique.fige else "dynamique"
-    gel = config["entrainement"].get("gel_autoencodeur", 1)
+    gels = lire_gels(config)
+    final = "dynamique" if min(gels) < 1 else "autoencodeur"
+    ae_adapte = min(gels[:2]) < 1
     losses = lire_losses(config)
     fonctions = {"autoencodeur": losses.reconstruction, "dynamique": losses.prediction}
     precedent = None
@@ -193,14 +194,17 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
                 simulation = config.get("simulation", {}).get("pas_latents", 0)
                 print(f"pas_latents : {pas_latents} à l'entraînement, "
                       f"{simulation} en simulation", flush=True)
-            if composant == "dynamique" and gel < 1:
-                print(f"AE entraîné avec la dynamique, gel {gel}, sauvegardé dans "
-                      f"{sorties['autoencodeur']}", flush=True)
+                print("gel : " + ", ".join(
+                    f"{nom} {gel}" for nom, gel in gels._asdict().items()), flush=True)
+                if ae_adapte:
+                    print(f"AE sauvegardé dans {sorties['autoencodeur']}", flush=True)
         _ecrire_bilan(sortie, bilan)
         epoch = bilan["epoch"]
-        if epoch and epoch == bilan["meilleure_epoque"]:
+        # À l'époque 0, seule une reprise a déjà un score à battre.
+        if (epoch == bilan["meilleure_epoque"]
+                and bilan["meilleure_validation"] is not None):
             sauvegarder_poids(getattr(modele, composant), sortie, bilan)
-            if composant == "dynamique" and gel < 1:
+            if composant == "dynamique" and ae_adapte:
                 # Les deux réseaux ont changé, leurs poids vont ensemble.
                 sauvegarder_poids(modele.autoencodeur, sorties["autoencodeur"], bilan)
             if composant == final:
@@ -228,10 +232,11 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
               validation_seule: bool = False) -> Sorties:
     """Créer ou charger les deux réseaux, le test restant une demande explicite.
 
-    Un réseau en creation est entraîné. Un réseau chargé reste figé, sauf l'AE
-    si gel_autoencodeur < 1 : une copie est alors adaptée avec la dynamique. Une
-    dynamique chargée exige l'AE avec lequel elle a appris, sauf si l'AE est
-    créé : cet assemblage est permis avec un avertissement.
+    `mode` dit d'où viennent les poids, `gel` dit quelles parties apprennent. Un
+    réseau chargé dont le gel est inférieur à 1 continue d'apprendre dans une copie,
+    l'original reste intact. Si tout est chargé et gelé, rien n'est entraîné. Une
+    dynamique chargée exige l'AE avec lequel elle a appris, sauf si l'AE est créé :
+    sans apprentissage commun, cet assemblage donne un avertissement.
     """
     config = charger_config(chemin)
     ae = config["autoencodeur"]
@@ -243,9 +248,12 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
             raise ValueError(f"{section}.mode doit être creation ou chargement")
     creer_ae = ae["mode"] == "creation"
     creer_dynamique = dynamique["mode"] == "creation"
-    creation = creer_ae or creer_dynamique
-    if validation_seule and creation:
+    if validation_seule and (creer_ae or creer_dynamique):
         raise ValueError("--validation exige les deux modèles en mode chargement")
+    gels = lire_gels(config)
+    # Phase où l'encodeur, le décodeur et la dynamique non gelés apprennent ensemble.
+    commun = not validation_seule and min(gels) < 1
+    entrainement = creer_ae or commun
     split = "validation" if validation_seule else "test" if test_final else None
 
     jeu = config["experience"]["jeu"]
@@ -255,7 +263,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
 
     metrique = (
         _charger_metrique({**dynamique, **config.get("simulation", {})})
-        if creer_dynamique else None
+        if commun else None
     )
     # Charger et vérifier avant de réserver le moindre dossier de résultats.
     sorties = {}
@@ -271,14 +279,15 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
             jeu, dynamique["nom"], device, racine=racine
         )
         if creer_ae:
-            _avertir_nouvel_ae(dynamique["nom"], meta["autoencodeur"])
+            if not commun:
+                _avertir_nouvel_ae(dynamique["nom"], meta["autoencodeur"])
         elif meta["autoencodeur"] != ae["nom"]:
             raise ValueError(f"Cette dynamique attend l'AE {meta['autoencodeur']}")
         sorties["dynamique"] = racine / jeu / "dynamiques" / dynamique["nom"]
         print(f"Dynamique chargée depuis {sorties['dynamique']} sur {device}")
 
     train = validation = evaluation = None
-    if creation:
+    if entrainement:
         dossier = dossier_entrainement(config, chemin)
         train = _partition(dossier, jeu, "entrainement")
         # Réservé à l'entraînement : une évaluation lit tout, dans l'ordre.
@@ -301,8 +310,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
 
     world_model = None
     crees = {section for section in SECTIONS if config[section]["mode"] == "creation"}
-    if creation:
-        gel = reglage.get("gel_autoencodeur", 1)
+    if entrainement:
         torch.manual_seed(reglage["graine"])
         if creer_ae:
             reseaux["autoencodeur"] = AutoencodeurConvolutif(
@@ -319,7 +327,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
                 sorties["autoencodeur"], train, reseaux["autoencodeur"], device,
                 reglage["graine"], test_final,
             )
-        elif gel < 1:
+        elif min(gels[:2]) < 1:
             # Adapter une copie, l'AE chargé reste intact.
             origine = sorties["autoencodeur"]
             _, sorties["autoencodeur"] = demarrer_experience(
@@ -330,31 +338,43 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
             _archiver_contexte(
                 sorties["autoencodeur"], train, reseaux["autoencodeur"], device,
                 reglage["graine"], test_final, autoencodeur_origine=origine.name,
-                gel_autoencodeur=gel,
+                gels=gels._asdict(),
             )
             crees.add("autoencodeur")
-        if creer_dynamique:
+        if commun:
+            origine = sorties.get("dynamique")
             _, sorties["dynamique"] = demarrer_experience(
                 chemin, nom=dynamique["nom"], sous_dossier=Path(jeu) / "dynamiques",
                 racine_associee=racine / jeu / "world_models",
             )
             world_model = racine / jeu / "world_models" / sorties["dynamique"].name
-            # Même initialisation, que l'AE soit créé ou chargé.
-            torch.manual_seed(reglage["graine"])
+            details = {}
             encodeur = reseaux["autoencodeur"]
-            reseaux["dynamique"] = MLP(
-                encodeur.dimension_latente, train.longueur_historique,
-                len(train.vocabulaire), encodeur.encodage, dynamique,
-            ).to(device)
+            if creer_dynamique:
+                # Même initialisation, que l'AE soit créé ou chargé.
+                torch.manual_seed(reglage["graine"])
+                reseaux["dynamique"] = MLP(
+                    encodeur.dimension_latente, train.longueur_historique,
+                    len(train.vocabulaire), encodeur.encodage, dynamique,
+                ).to(device)
+            else:
+                # Le rechargement lit l'architecture dans pipeline.toml : reprendre
+                # celle d'origine et garder à côté les réglages de cette reprise.
+                sortie = sorties["dynamique"]
+                (sortie / "pipeline.toml").replace(sortie / "pipeline-reprise.toml")
+                shutil.copy(origine / "pipeline.toml", sortie)
+                details["dynamique_origine"] = origine.name
+                crees.add("dynamique")
             _archiver_contexte(
                 sorties["dynamique"], train, reseaux["dynamique"], device,
                 reglage["graine"], test_final,
                 vocabulaire=train.vocabulaire, encodage=encodeur.encodage,
                 dimension_latente=encodeur.dimension_latente,
-                autoencodeur=sorties["autoencodeur"].name, gel_autoencodeur=gel,
+                autoencodeur=sorties["autoencodeur"].name, gels=gels._asdict(),
                 metrique_early_stopping=dynamique.get(
                     "metrique_early_stopping", "loss"
                 ),
+                **details,
             )
         else:
             world_model = dossier_nomme(
@@ -362,7 +382,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
             )
 
     modele = WorldModel(reseaux["autoencodeur"], reseaux["dynamique"])
-    if creation:
+    if entrainement:
         print(f"Dataset {train.dossier.name} | historique {train.longueur_historique}"
               f" | {device}")
         print(f"Entraînement {len(train)} | validation {len(validation)} transitions",
@@ -370,7 +390,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
         _entrainer(modele, train, validation, config, sorties, world_model, metrique)
 
     if evaluation is not None:
-        nom_split = "test" if creation else split
+        nom_split = "test" if entrainement else split
         evaluateurs = {"autoencodeur": modele.autoencodeur, "dynamique": modele}
         for composant, evaluateur in evaluateurs.items():
             resultats = evaluateur.evaluer(
@@ -383,7 +403,7 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
             for nom, mesures in resultats.items():
                 _afficher_mesures(f"{nom_split.capitalize()} {nom}", mesures)
 
-    if creer_ae and not creer_dynamique:
+    if creer_ae and not commun:
         # Le premier message est loin après un entraînement complet.
         _avertir_nouvel_ae(dynamique["nom"], meta["autoencodeur"])
     return Sorties(sorties["autoencodeur"], sorties["dynamique"], world_model)

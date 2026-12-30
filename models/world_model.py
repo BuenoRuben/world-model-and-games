@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator
 import torch
 from torch import Tensor
 
+from utils.config import Gels, lire_gels
 from utils.losses import PIXELS, lire_losses
 from utils.ponderation import calculer_poids, lire_ponderation, uniforme
 
@@ -33,6 +34,7 @@ class WorldModel(Modele):
         self.autoencodeur = autoencodeur
         self.dynamique = dynamique
         self._taux_autoencodeur = 0.0
+        self._gels = Gels(1, 1, 0)
         self._pas_latents = 0
         self._ponderation = uniforme
         # Remplacées par celles du TOML au début de l'entraînement.
@@ -69,12 +71,13 @@ class WorldModel(Modele):
         progression: Callable[[int], None] | None = None,
         metrique: Metrique | None = None,
     ) -> Iterator[tuple[str, dict]]:
-        """Entraîner chaque composant non figé, l'AE puis la dynamique.
+        """Entraîner un nouvel AE seul si besoin, puis les parties non gelées ensemble.
 
-        `entrainement.gel_autoencodeur` règle la phase de la dynamique. À 1,
-        l'AE est figé. En dessous, il apprend avec elle et son learning rate
-        est multiplié par 1 - gel. À 0, un nouvel AE n'est pas entraîné seul
-        avant. Un AE reçu figé est donc adapté dès que le gel est inférieur à 1.
+        L'encodeur, le décodeur et la dynamique ont chacun leur `gel`, qui multiplie
+        leur learning rate par 1 - gel. À 1, la partie est figée. Un réseau reçu figé,
+        donc chargé, apprend dès que son gel est inférieur à 1. Un nouvel AE apprend
+        d'abord seul, sauf si ses deux gels sont à 0. Si tout est gelé, il n'y a pas
+        de phase commune.
 
         `metrique` choisit l'époque gardée pour la dynamique. L'AE appris seul ne
         peut rien simuler et garde toujours la loss.
@@ -86,39 +89,41 @@ class WorldModel(Modele):
         self._losses = losses = lire_losses(config)
         self._pas_latents = communs.get("pas_latents", 0)
         self._ponderation = lire_ponderation(communs)
-        gel = communs.get("gel_autoencodeur", 1)
-        if not self.autoencodeur.fige and (gel > 0 or self.dynamique.fige):
+        self._gels = gels = lire_gels(config)
+        # Les réseaux chargés arrivent figés.
+        reprise = self.autoencodeur.fige and self.dynamique.fige
+        if not self.autoencodeur.fige and max(gels[:2]) > 0:
             for bilan in self.autoencodeur.entrainer(
                 entrainement, validation, config["autoencodeur"],
                 {**communs, "loss": losses.reconstruction}, progression,
             ):
                 yield "autoencodeur", bilan
             self.autoencodeur.fige = True
-        if not self.dynamique.fige:
+        if min(gels) < 1:
             # Même figé, l'AE est traversé par le gradient de la dynamique.
-            self.autoencodeur.fige = gel == 1
-            if gel < 1:
-                taux = config["autoencodeur"]["learning_rate"]
-                self._taux_autoencodeur = taux * (1 - gel)
+            self.autoencodeur.figer_parties(gels.encodeur == 1, gels.decodeur == 1)
+            self.dynamique.fige = gels.dynamique == 1
+            self._taux_autoencodeur = config["autoencodeur"].get("learning_rate", 0)
             for bilan in super().entrainer(
                 entrainement, validation, config["dynamique"],
-                {**communs, "loss": losses.prediction}, progression, metrique,
+                {**communs, "loss": losses.prediction}, progression, metrique, reprise,
             ):
                 yield "dynamique", bilan
             self.autoencodeur.fige = True
 
     def _groupes(self, reglages):
-        """Ralentir l'AE par son learning rate.
+        """Ralentir chaque partie par son learning rate et omettre les parties figées.
 
-        Réduire ses gradients n'aurait presque aucun effet avec Adam, qui
-        les normalise.
+        Réduire les gradients n'aurait presque aucun effet avec Adam, qui les
+        normalise.
         """
-        groupes = [{"params": list(self.dynamique.parameters()),
-                    "lr": reglages["learning_rate"]}]
-        if not self.autoencodeur.fige:
-            groupes.append({"params": list(self.autoencodeur.parameters()),
-                            "lr": self._taux_autoencodeur})
-        return groupes
+        parties = (
+            (self.dynamique, reglages["learning_rate"], self._gels.dynamique),
+            (self.autoencodeur.encodeur, self._taux_autoencodeur, self._gels.encodeur),
+            (self.autoencodeur.decodeur, self._taux_autoencodeur, self._gels.decodeur),
+        )
+        return [{"params": list(partie.parameters()), "lr": taux * (1 - gel)}
+                for partie, taux, gel in parties if gel < 1]
 
     def _perte(self, batch, critere):
         """Additionner les losses dont le lambda n'est pas nul.

@@ -168,14 +168,15 @@ class Modele(nn.Module):
     def entrainer(
         self, entrainement, validation, reglages: dict, communs: dict,
         progression: Callable[[int], None] | None = None,
-        metrique: Metrique | None = None,
+        metrique: Metrique | None = None, reprise: bool = False,
     ) -> Iterator[dict]:
         """Produire un bilan initial puis un bilan par époque, sans consulter le test.
 
         `reglages` est la section du modèle dans le TOML, `communs` la section
         `[entrainement]`. À la fin, le modèle retrouve ses meilleurs poids.
         `metrique` les choisit et guide la patience. Sans elle, ou à score égal,
-        la plus petite loss de validation décide.
+        la plus petite loss de validation décide. Avec `reprise`, les poids de départ
+        ont déjà appris et peuvent rester les meilleurs.
         """
         critere = PIXELS[communs["loss"]]()
         optimizer = creer_optimiseur(reglages, self._groupes(reglages))
@@ -202,8 +203,9 @@ class Modele(nn.Module):
                 validation, reglages["batch_size"], references=epoch == 0
             )
             score = None if metrique is None else self._noter(metrique, validation)
-            # Le bilan initial décrit les poids aléatoires, jamais candidats.
-            if epoch:
+            # Hors reprise, le bilan initial décrit des poids aléatoires, jamais
+            # candidats.
+            if epoch or reprise:
                 valeur = mesures["modele"][cle_loss]
                 if valeur is None or not math.isfinite(valeur):
                     raise FloatingPointError(f"Validation {cle_loss} indisponible")

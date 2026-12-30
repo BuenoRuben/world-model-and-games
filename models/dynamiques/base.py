@@ -8,11 +8,16 @@ from ..base import Modele
 
 
 class Dynamique(Modele, ABC):
-    """Prédire un vecteur latent par historique et commande courante."""
+    """Prédire un vecteur latent par historique et commande courante.
+
+    Chaque architecture code seulement `_calculer`. Avec `predict_delta`, sa sortie
+    est un changement, ajouté ici au latent courant : celui de la fenêtre en
+    conjoint, celui de la dernière image en séparé.
+    """
 
     def __init__(
         self, dimension_latente: int, longueur_historique: int,
-        nombre_commandes: int, encodage: str,
+        nombre_commandes: int, encodage: str, predict_delta: bool = False,
     ):
         """Décrire les entrées de la dynamique indépendamment du réseau choisi."""
         super().__init__()
@@ -25,11 +30,32 @@ class Dynamique(Modele, ABC):
                 raise ValueError(f"{nom} doit être un entier positif")
         if encodage not in ("conjoint", "separe"):
             raise ValueError("encodage doit valoir conjoint ou separe")
+        if type(predict_delta) is not bool:
+            raise ValueError("dynamique.predict_delta doit être true ou false")
         self.dimension_latente = dimension_latente
         self.longueur_historique = longueur_historique
         self.nombre_commandes = nombre_commandes
         self.encodage = encodage
+        self.predict_delta = predict_delta
+        self.forme_latents = (dimension_latente,)
+        if encodage == "separe":
+            self.forme_latents = (longueur_historique, dimension_latente)
+
+    def forward(self, latents: Tensor, commandes: Tensor) -> Tensor:
+        """Transformer les latents et commandes d'un batch en vecteurs (B, D).
+
+        À l'entraînement, le changement s'ajoute au latent bruité reçu. Pour tomber
+        juste, le réseau doit donc aussi corriger ce bruit.
+        """
+        if latents.shape[1:] != self.forme_latents:
+            raise ValueError(f"Latents attendus par exemple : {self.forme_latents}")
+        if commandes.shape != (latents.shape[0], self.nombre_commandes):
+            raise ValueError("Taille du batch ou nombre de commandes incompatible")
+        sortie = self._calculer(latents, commandes)
+        if not self.predict_delta:
+            return sortie
+        return sortie + (latents if self.encodage == "conjoint" else latents[:, -1])
 
     @abstractmethod
-    def forward(self, latents: Tensor, commandes: Tensor) -> Tensor:
-        """Transformer les latents et commandes d'un batch en vecteurs (B, D)."""
+    def _calculer(self, latents: Tensor, commandes: Tensor) -> Tensor:
+        """Donner la sortie brute du réseau : le prochain latent ou son changement."""
