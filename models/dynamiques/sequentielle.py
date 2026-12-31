@@ -37,6 +37,7 @@ class DynamiqueSequentielle(Dynamique):
     def __init__(self, dimension_latente: int, longueur_historique: int,
                  nombre_commandes: int, encodage: str, predict_delta: bool = False, *,
                  dimension: int = 64, memoire: int | None = None,
+                 initialisation_memoire: str = "zero",
                  activation_sortie: str = "identity"):
         """Projeter latents et commande vers `dimension`, puis revenir au latent."""
         super().__init__(dimension_latente, longueur_historique, nombre_commandes,
@@ -61,6 +62,22 @@ class DynamiqueSequentielle(Dynamique):
         self.activation_sortie = creer_activation(
             activation_sortie, "activation_sortie"
         )
+
+        if initialisation_memoire not in ("zero", "mlp"):
+            raise ValueError("initialisation_memoire attend zero ou mlp")
+        self.initialiseur = None
+        if initialisation_memoire == "mlp":
+            self.initialiseur = nn.Sequential(
+                nn.Linear(dimension_latente, dimension), nn.ReLU(),
+                nn.Linear(dimension, self.couches_memoire * self.memoire),
+                nn.Unflatten(1, (self.couches_memoire, self.memoire)),
+            )
+
+    couches_memoire = 1
+
+    def _initialiser(self, visibles: Tensor) -> Tensor | None:
+        """Initialiser toutes les couches depuis le seul latent courant, sans action."""
+        return None if self.initialiseur is None else self.initialiseur(visibles[:, -1])
 
     @abstractmethod
     def _lire(self, sequence: Tensor,
@@ -92,6 +109,8 @@ class DynamiqueSequentielle(Dynamique):
         latents = self.latents_visibles(latents)
         if memoire is not None:
             latents = latents[:, -1:]
+        else:
+            memoire = self._initialiser(latents)
         sequence = self._sequence(latents, commandes)
         etats, memoire = self._lire(sequence, memoire)
         sortie = self._sortir(etats[:, -1], sequence[:, -1])
@@ -114,4 +133,5 @@ class DynamiqueSequentielle(Dynamique):
         """Donner la mémoire après chaque image, si aucune touche n'est appuyée."""
         commandes = latents.new_zeros(len(latents), self.nombre_commandes)
         visibles = self.latents_visibles(self._normaliser(latents))
-        return self._lire(self._sequence(visibles, commandes))[0]
+        sequence = self._sequence(visibles, commandes)
+        return self._lire(sequence, self._initialiser(visibles))[0]

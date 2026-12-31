@@ -11,10 +11,11 @@ class RNN(DynamiqueSequentielle):
     reseau = nn.RNN
 
     def __init__(self, *arguments, couches: int = 1, **parametres):
-        """Empiler `couches` couches récurrentes, dont la mémoire part de zéro."""
-        super().__init__(*arguments, **parametres)
+        """Empiler `couches` couches récurrentes, avec une mémoire par couche."""
         if type(couches) is not int or couches < 1:
             raise ValueError("couches doit être un entier positif")
+        self.couches_memoire = couches
+        super().__init__(*arguments, **parametres)
         self.recurrence = self.reseau(
             self.dimension, self.memoire, couches, batch_first=True
         )
