@@ -247,7 +247,8 @@ class WorldModel(Modele):
 
     def _validation(self, dataset, batch_size, references):
         """Avancer sur les observations réelles, avec une mémoire par épisode."""
-        if not getattr(self.dynamique, "a_une_memoire", False):
+        if not (getattr(self.dynamique, "a_une_memoire", False)
+                or getattr(self.dynamique, "garde_contexte", False)):
             yield from super()._validation(dataset, batch_size, references)
             return
         episodes = iter(dataset.batchs_sequences(-1, -1))

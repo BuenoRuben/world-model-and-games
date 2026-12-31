@@ -32,6 +32,7 @@ class DynamiqueSequentielle(Dynamique):
 
     # Faux si l'architecture relit tout au lieu de résumer ce qu'elle a lu.
     a_une_memoire = True
+    garde_contexte = False
 
     def __init__(self, dimension_latente: int, longueur_historique: int,
                  nombre_commandes: int, encodage: str, predict_delta: bool = False, *,
@@ -79,7 +80,7 @@ class DynamiqueSequentielle(Dynamique):
     def avancer(self, latents: Tensor, commandes: Tensor,
                 memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
         """Garder la mémoire d'un pas à l'autre, si l'architecture en a une."""
-        if not self.a_une_memoire:
+        if not (self.a_une_memoire or self.garde_contexte):
             return super().avancer(latents, commandes)
         self._verifier(latents, commandes)
         sortie, memoire = self._suivre(latents, commandes, memoire)

@@ -44,7 +44,7 @@ L est `pas_latents` : le nombre de pas enchaînés dans le latent avant de repas
 
 Avec `encodage = "conjoint"`, chaque architecture reçoit un latent pour les H images de la fenêtre. Pour H = 3, la commande associée à [0, 1, 2] sert à prédire le latent de [1, 2, 3]. Le delta se rapporte à la fenêtre courante et la cohérence à la fenêtre suivante. Le décodeur restitue les trois images, dont la dernière est la nouvelle observation. La durée d’apprentissage et la fréquence de réencodage restent indépendantes de H.
 
-**La mémoire `h` est gardée du début à la fin de la partie.** Au départ, le modèle lit tout l'historique. Ensuite, chaque pas lit seulement le dernier latent, la touche et `h`. L dit seulement d'où vient ce latent : de l'encodeur, ou de la prédiction précédente. Le modèle peut donc retenir plus que les `dataset.longueur_historique` dernières images. `Transformer` n'a pas de `h` et relit l'historique à chaque pas.
+**La mémoire `h` est gardée du début à la fin de la partie.** Au départ, le modèle lit tout l'historique. Ensuite, chaque pas lit seulement le dernier latent, la touche et `h`. L dit seulement d'où vient ce latent : de l'encodeur, ou de la prédiction précédente. Le modèle peut donc retenir plus que les `dataset.longueur_historique` dernières images. Le Transformer relit son contexte de latents à chaque pas.
 
 ### Apprendre à garder sa mémoire
 
@@ -94,7 +94,7 @@ architecture = "utils.custom.transformer.Transformer"
 architecture_params = { dimension = 32, couches = 1, tetes = 4, cachees = 64 }
 ```
 
-Un RNN met à jour une mémoire à chaque image, puis oublie l'image. Un Transformer n'a pas de mémoire : il garde toutes les images de l'historique et les relit à chaque prédiction. `latent_2d` montre donc ses latents, mais refuse `--memoire`.
+Dans `[dynamique.architecture_params]`, `longueur_contexte = 8` garde les huit derniers couples latent-commande, y compris le courant. Chaque prédiction relit ce contexte causal. Au démarrage, les commandes antérieures indisponibles en séparé valent zéro. Un réencodage ne vide pas le contexte. Sans réglage, le mode séparé relit comme avant les H images avec la seule commande courante. Le mode conjoint démarre avec une fenêtre et utilise par défaut un contexte de taille 1. Le Transformer ne possède pas de mémoire récurrente. `latent_2d` montre donc ses latents, mais refuse `--memoire`.
 
 - `dimension` est la largeur interne, à ne pas confondre avec `dimension_latente`. Elle doit être divisible par `tetes`, le nombre de lectures faites en parallèle.
 - `cachees` est la taille de la couche cachée qui suit chaque attention.

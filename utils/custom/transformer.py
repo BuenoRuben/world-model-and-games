@@ -17,6 +17,7 @@ class Transformer(DynamiqueSequentielle):
 
     def __init__(self, *arguments, dimension: int = 32, couches: int = 1,
                  tetes: int = 4, cachees: int = 64,
+                 longueur_contexte: int | None = None,
                  activation_sortie: str = "identity"):
         """Empiler `couches` blocs d'attention à `tetes` têtes.
 
@@ -31,9 +32,15 @@ class Transformer(DynamiqueSequentielle):
         if dimension % tetes:
             raise ValueError(f"dimension = {dimension} doit être divisible par "
                              f"tetes = {tetes}")
+        self.garde_contexte = longueur_contexte is not None or self.encodage == "conjoint"
+        if longueur_contexte is None:
+            longueur_contexte = self.longueur_historique if self.encodage == "separe" else 1
+        if type(longueur_contexte) is not int or longueur_contexte < 1:
+            raise ValueError("longueur_contexte doit être un entier positif")
+        self.longueur_contexte = longueur_contexte
         # Sans repère de position, l'attention ignorerait l'ordre des images.
         self.positions = nn.Parameter(
-            0.02 * torch.randn(self.longueur_historique, dimension)
+            0.02 * torch.randn(self.longueur_contexte, dimension)
         )
         bloc = nn.TransformerEncoderLayer(
             dimension, tetes, cachees, dropout=0.0, batch_first=True, norm_first=True,
@@ -41,6 +48,20 @@ class Transformer(DynamiqueSequentielle):
         self.attention = nn.TransformerEncoder(
             bloc, couches, enable_nested_tensor=False
         )
+
+    def _suivre(self, latents, commandes, memoire):
+        """Conserver les couples projetés, sans réintroduire les fenêtres déjà lues."""
+        if not self.garde_contexte:
+            return super()._suivre(latents, commandes, memoire)
+        visibles = self.latents_visibles(latents)
+        if memoire is None:
+            contexte = self._sequence(visibles[:, -self.longueur_contexte:], commandes)
+        else:
+            courant = self._sequence(visibles[:, -1:], commandes)
+            contexte = torch.cat((memoire, courant), dim=1)[:, -self.longueur_contexte:]
+        etats, _ = self._lire(contexte)
+        sortie = self._sortir(etats[:, -1], contexte[:, -1])
+        return self.activation_sortie(sortie), contexte
 
     def _lire(self, sequence: Tensor, memoire: None = None) -> tuple[Tensor, None]:
         """Laisser chaque élément regarder lui-même et ceux d'avant."""
