@@ -83,7 +83,7 @@ class DynamiqueSequentielle(Dynamique):
         if not (self.a_une_memoire or self.garde_contexte):
             return super().avancer(latents, commandes)
         self._verifier(latents, commandes)
-        sortie, memoire = self._suivre(latents, commandes, memoire)
+        sortie, memoire = self._suivre(self._normaliser(latents), commandes, memoire)
         return self._ajouter(latents, sortie), memoire
 
     def _suivre(self, latents: Tensor, commandes: Tensor,
@@ -113,5 +113,5 @@ class DynamiqueSequentielle(Dynamique):
     def memoires(self, latents: Tensor) -> Tensor:
         """Donner la mémoire après chaque image, si aucune touche n'est appuyée."""
         commandes = latents.new_zeros(len(latents), self.nombre_commandes)
-        visibles = self.latents_visibles(latents)
+        visibles = self.latents_visibles(self._normaliser(latents))
         return self._lire(self._sequence(visibles, commandes))[0]

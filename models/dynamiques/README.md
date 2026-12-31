@@ -46,6 +46,10 @@ Avec `encodage = "conjoint"`, chaque architecture reçoit un latent pour les H i
 
 **La mémoire `h` est gardée du début à la fin de la partie.** Au départ, le modèle lit tout l'historique. Ensuite, chaque pas lit seulement le dernier latent, la touche et `h`. L dit seulement d'où vient ce latent : de l'encodeur, ou de la prédiction précédente. Le modèle peut donc retenir plus que les `dataset.longueur_historique` dernières images. Le Transformer relit son contexte de latents à chaque pas.
 
+### Normaliser les latents
+
+Dans `[dynamique]`, `normalisation_latents = "standard"` standardise chaque coordonnée avant la dynamique. Le défaut `"none"` garde les valeurs originales. Chaque départ du train compte une fois (image courante en séparé, fenêtre en conjoint). L’écart-type de population est borné en dessous par 0,000001. Le modèle enregistre ces statistiques dans ses poids. Une reprise retrouve celles du modèle chargé. Si l’encodeur apprend, une passe supplémentaire les actualise après chaque époque avant la validation. Le décodeur et la cohérence restent dans l’espace original. Pour un delta, seule l’échelle est rétablie avant addition au latent courant.
+
 ### Apprendre à garder sa mémoire
 
 ```toml

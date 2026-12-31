@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 
+import torch
 from torch import Tensor
 
 from ..base import Modele
@@ -44,9 +45,29 @@ class Dynamique(Modele, ABC):
         self.nombre_commandes = nombre_commandes
         self.encodage = encodage
         self.predict_delta = predict_delta
+        self.configurer_normalisation("none")
         self.forme_latents = (dimension_latente,)
         if encodage == "separe":
             self.forme_latents = (longueur_historique, dimension_latente)
+
+    moyenne_latents: Tensor | None
+    ecart_latents: Tensor | None
+
+    def configurer_normalisation(self, mode: str) -> None:
+        """Sauvegarder les statistiques avec les poids uniquement en mode standard."""
+        if mode not in ("none", "standard"):
+            raise ValueError("dynamique.normalisation_latents attend none ou standard")
+        actif = mode == "standard"
+        self.register_buffer("moyenne_latents",
+                             torch.zeros(self.dimension_latente) if actif else None)
+        self.register_buffer("ecart_latents",
+                             torch.ones(self.dimension_latente) if actif else None)
+
+    def _normaliser(self, latents: Tensor) -> Tensor:
+        """Standardiser chaque coordonnée à l'entrée de la dynamique."""
+        if self.moyenne_latents is None:
+            return latents
+        return (latents - self.moyenne_latents) / self.ecart_latents
 
     def forward(self, latents: Tensor, commandes: Tensor) -> Tensor:
         """Prédire un seul pas, sans mémoire des pas d'avant : vecteurs (B, D).
@@ -55,7 +76,7 @@ class Dynamique(Modele, ABC):
         juste, le réseau doit donc aussi corriger ce bruit.
         """
         self._verifier(latents, commandes)
-        return self._ajouter(latents, self._calculer(latents, commandes))
+        return self._ajouter(latents, self._calculer(self._normaliser(latents), commandes))
 
     def avancer(self, latents: Tensor, commandes: Tensor,
                 memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
@@ -75,6 +96,10 @@ class Dynamique(Modele, ABC):
 
     def _ajouter(self, latents: Tensor, sortie: Tensor) -> Tensor:
         """Ajouter la sortie au latent courant si c'est un changement."""
+        if self.moyenne_latents is not None:
+            sortie = sortie * self.ecart_latents
+            if not self.predict_delta:
+                sortie = sortie + self.moyenne_latents
         if not self.predict_delta:
             return sortie
         return sortie + (latents if self.encodage == "conjoint" else latents[:, -1])

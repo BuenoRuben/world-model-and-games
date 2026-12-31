@@ -107,12 +107,51 @@ class WorldModel(Modele):
             self.autoencodeur.figer_parties(gels.encodeur == 1, gels.decodeur == 1)
             self.dynamique.fige = gels.dynamique == 1
             self._taux_autoencodeur = config["autoencodeur"].get("learning_rate", 0)
+            if self.dynamique.moyenne_latents is not None and not reprise:
+                self._statistiques(entrainement, config["dynamique"]["batch_size"])
             for bilan in super().entrainer(
                 entrainement, validation, config["dynamique"],
                 {**communs, "loss": losses.prediction}, progression, metrique, reprise,
             ):
                 yield "dynamique", bilan
             self.autoencodeur.fige = True
+
+    @torch.no_grad()
+    def _statistiques(self, dataset, batch_size):
+        """Combiner les variances des lots du train sans stocker tous les latents."""
+        ae, dynamique = self.autoencodeur, self.dynamique
+        mode = ae.training
+        ae.eval()
+        nombre = 0
+        device = dynamique.moyenne_latents.device
+        try:
+            for images in dataset.batchs_historiques(batch_size):
+                if dynamique.encodage == "separe":
+                    # Chaque instant réel compte une fois, même au début de la partie.
+                    images = images[:, -1:]
+                z = ae.encoder(images.to(device)).flatten(0, -2).double()
+                variance, centre = torch.var_mean(z, dim=0, correction=0)
+                n = len(z)
+                if nombre == 0:
+                    moyenne, somme = centre, variance * n
+                else:
+                    delta = centre - moyenne
+                    somme += variance * n + delta.square() * (nombre * n / (nombre + n))
+                    moyenne += delta * (n / (nombre + n))
+                nombre += n
+        finally:
+            ae.train(mode)
+        if not nombre:
+            raise ValueError("Normalisation impossible sur un entraînement vide")
+        dynamique.moyenne_latents.copy_(moyenne)
+        dynamique.ecart_latents.copy_((somme / nombre).sqrt().clamp_min(1e-6))
+
+    def _entrainer_epoque(self, dataset, batch_size, *args, **kwargs):
+        """Actualiser les statistiques avant de valider et sauvegarder le nouvel AE."""
+        bilan = super()._entrainer_epoque(dataset, batch_size, *args, **kwargs)
+        if self.dynamique.moyenne_latents is not None and self._gels.encodeur < 1:
+            self._statistiques(dataset, batch_size)
+        return bilan
 
     def _groupes(self, reglages):
         """Ralentir chaque partie par son learning rate et omettre les parties figées.
