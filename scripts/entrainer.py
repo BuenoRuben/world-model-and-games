@@ -128,6 +128,7 @@ def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
             csv_sortie.writerow(["epoch", "train_loss", "val_bce", "val_mse",
                                  "val_mae", "secondes", "learning_rate",
                                  "train_reconstruction", "train_consistency",
+                                 "train_portes",
                                  *([] if bilan["score"] is None else ["score"])])
         mesures = bilan["modele"]
         csv_sortie.writerow([bilan["epoch"], bilan["train_loss"], mesures["bce"],
@@ -135,6 +136,7 @@ def _ecrire_bilan(sortie: Path, bilan: dict) -> None:
                              bilan["learning_rate"],
                              bilan.get("train_reconstruction"),
                              bilan.get("train_consistency"),
+                             bilan.get("train_portes"),
                              *([] if bilan["score"] is None else [bilan["score"]])])
 
 
@@ -319,11 +321,17 @@ def entrainer(chemin: Path = CONFIG_DEFAUT, *, test_final: bool = False,
     if commun and creer_dynamique:
         # Refuser une mauvaise architecture avant de créer un dossier.
         charge = reseaux.get("autoencodeur")
-        construire_dynamique(
+        essai = construire_dynamique(
             ae["dimension_latente"] if charge is None else charge.dimension_latente,
             train.longueur_historique, len(train.vocabulaire),
             ae["encodage"] if charge is None else charge.encodage, dynamique,
         )
+    if commun:
+        essai = essai if creer_dynamique else reseaux["dynamique"]
+        if lire_losses(config).lambda_portes and not essai.a_des_portes:
+            raise ValueError("losses.portes exige une dynamique avec des portes, comme "
+                             "utils.custom.gatel0rd.GateL0RD, ici "
+                             f"{type(essai).__name__}. Mettre son lambda à 0")
     if entrainement:
         torch.manual_seed(reglage["graine"])
         if creer_ae:

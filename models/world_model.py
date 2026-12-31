@@ -155,7 +155,7 @@ class WorldModel(Modele):
         latents, entree, prochains = propres[:nombre], bruites[:nombre], []
         cycle = pas if self._pas_latents == -1 else self._pas_latents + 1
         reels = self._encoder_departs(historique, cibles) if pas > cycle else None
-        memoire = None
+        memoire, ouvertures = None, []
         for i in range(pas):
             if i:
                 if i % cycle == 0:
@@ -165,6 +165,8 @@ class WorldModel(Modele):
                 entree, commandes[:, i], memoire
             )
             prochains.append(prochain)
+            if self.dynamique.a_des_portes:
+                ouvertures.append(self.dynamique.ouvertures)
             latents = self._glisser(latents, prochain)
         prochains = torch.stack(prochains, dim=1)
 
@@ -197,6 +199,11 @@ class WorldModel(Modele):
             coherence = poids @ torch.stack([ecarts[:, i].mean() for i in range(pas)])
             suivies["train_consistency"] = coherence
             loss = loss + losses.lambda_consistency * coherence
+        if ouvertures:
+            # Part de portes ouvertes, suivie même si elle n'est pas pénalisée.
+            portes = torch.cat(ouvertures, dim=1).mean()
+            suivies["train_portes"] = portes
+            loss = loss + losses.lambda_portes * portes
         return loss, suivies, cibles.numel()
 
     @staticmethod

@@ -6,6 +6,7 @@ Une dynamique prédit le prochain latent à partir des latents de l'historique e
 |---|---|
 | `"mlp"` | Tous les latents et la touche d'un coup, collés bout à bout |
 | `"utils.custom.rnn.RNN"` ou `"utils.custom.rnn.GRU"` | Les latents un par un, du plus ancien au plus récent, la touche collée au dernier |
+| `"utils.custom.gatel0rd.GateL0RD"` | Comme un RNN, mais chaque valeur de la mémoire ne change que si sa porte s'ouvre |
 | `"utils.custom.transformer.Transformer"` | Tous les latents, la touche collée au dernier, en choisissant par attention lesquels regarder |
 
 ```toml
@@ -54,6 +55,34 @@ longueur_sequence = 6  # 6 prédictions à la suite, avec la même mémoire
 Sans `longueur_sequence`, L = 0 donne une seule prédiction par exemple : le modèle n'apprend pas à réutiliser `h`, et un avertissement le signale. Voir [Apprendre à enchaîner des pas](../../README.md#apprendre-à-enchaîner-des-pas-dans-le-latent).
 
 Le schéma montre la simulation, qui réencode les images prédites. À l'entraînement, ce sont les vraies images qui sont réencodées.
+
+## GateL0RD
+
+```toml
+[dynamique]
+architecture = "utils.custom.gatel0rd.GateL0RD"
+architecture_params = { dimension = 32, bruit_portes = 0.1 }
+
+[losses.portes]
+lambda = 0.001
+```
+
+Un RNN ou un GRU recalcule un peu toute sa mémoire à chaque pas. Dans GateL0RD ([Gumbsch, Butz et Martius, 2021](https://arxiv.org/abs/2110.15949)), chaque valeur de `h` a une porte :
+
+```text
+ z + touche ──┬───────────────────────────┐
+              ▼                           ▼
+ h avant ─► [porte] ──► h après ───► [ sortie ] ──► prochain z
+            fermée : h est recopiée exactement
+            ouverte : h va vers une nouvelle valeur
+```
+
+- **Sortie.** Elle lit aussi le latent et la touche, car une porte fermée les empêche d'entrer dans `h`. Dans RNN et GRU, elle lit seulement `h`.
+- **Pénalité.** `losses.portes` ajoute `lambda` fois la part de portes ouvertes, entre 0 et 1. Trop grand, `lambda` ferme toutes les portes et le modèle ne retient plus rien. Suivre `train_portes` dans `metriques.csv`. Un `lambda` non nul est refusé avec une dynamique sans portes.
+- **`bruit_portes`** est l'écart-type du bruit ajouté avant l'ouverture, à l'entraînement seulement. Il aide une porte presque fermée à se rouvrir.
+- **Taille.** `dimension = 32` donne 12 738 paramètres sur le pendule, contre 12 962 pour le GRU avec 36.
+
+La cellule suit le [code des auteurs](https://github.com/martius-lab/GateL0RD), avec une couche par réseau. Ici, le latent et la touche passent d'abord par une projection, et une dernière couche donne le prochain latent.
 
 ## Transformer
 

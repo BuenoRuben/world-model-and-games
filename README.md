@@ -384,6 +384,7 @@ Trois losses peuvent s'additionner, chacune avec son coefficient `lambda`. À 0,
 | `losses.prediction` | L'image prédite et la vraie image suivante | 1 |
 | `losses.reconstruction` | L'historique et sa version encodée puis décodée | 1 |
 | `losses.consistency` | Le latent prédit et celui de la vraie image suivante | 0 |
+| `losses.portes` | Rien : part de portes ouvertes, pour [GateL0RD](models/dynamiques/README.md#gatel0rd) seulement | 0 |
 
 - **Reconstruction.** Elle ne compte que si l'AE apprend avec la dynamique. Un AE appris seul n'a que cette loss. Sur le carré en 10 × 10, la retirer a donné des simulations parfaites sur trois graines, mais l'AE ne sait alors plus encoder puis décoder une image.
 - **Cohérence.** Elle rapproche le latent prédit de ceux que produit l'encodeur, une idée inspirée d'[Embed to Control](https://arxiv.org/abs/1506.07365). La cible est encodée sans bruit ni dropout. Le gradient passe des deux côtés : avec une cible détachée, tous les latents dérivaient ensemble et le modèle n'apprenait plus. Commencer avec un `lambda` faible, comme 0,01 : à 0,1 ou 1, le carré en 10 × 10 apprend bien plus lentement. Elle fonctionne aussi avec un AE figé. Elle ajoute un passage dans l'encodeur par batch.

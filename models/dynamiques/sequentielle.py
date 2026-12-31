@@ -93,8 +93,14 @@ class DynamiqueSequentielle(Dynamique):
         """Ne lire que la dernière image si la mémoire contient déjà les autres."""
         if memoire is not None:
             latents = latents[:, -1:]
-        etats, memoire = self._lire(self._sequence(latents, commandes), memoire)
-        return self.activation_sortie(self.sortie(etats[:, -1])), memoire
+        sequence = self._sequence(latents, commandes)
+        etats, memoire = self._lire(sequence, memoire)
+        sortie = self._sortir(etats[:, -1], sequence[:, -1])
+        return self.activation_sortie(sortie), memoire
+
+    def _sortir(self, etat: Tensor, element: Tensor) -> Tensor:
+        """Passer du dernier état au latent, ici sans relire le dernier élément."""
+        return self.sortie(etat)
 
     def _sequence(self, latents: Tensor, commandes: Tensor) -> Tensor:
         """Coller la commande au dernier latent, et des zéros aux précédents."""

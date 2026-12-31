@@ -18,6 +18,10 @@ class Dynamique(Modele, ABC):
     d'un pas à l'autre redéfinit `avancer`, les autres n'ont rien à faire.
     """
 
+    # Vrai si l'architecture range dans `ouvertures` les portes de sa dernière lecture,
+    # 1 si elles sont ouvertes et 0 sinon, pour la loss `losses.portes`.
+    a_des_portes = False
+
     def __init__(
         self, dimension_latente: int, longueur_historique: int,
         nombre_commandes: int, encodage: str, predict_delta: bool = False,
