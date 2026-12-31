@@ -113,6 +113,11 @@ class Modele(nn.Module):
         device = next(self.parameters()).device
         return tuple(tenseur.to(device) for tenseur in batch)
 
+    def _validation(self, dataset, batch_size, references):
+        """Produire les comparaisons à agréger pour chaque lot."""
+        for batch in self._batchs(dataset, batch_size):
+            yield self._comparaisons(self._vers_device(batch), references)
+
     @torch.inference_mode()
     def evaluer(
         self, dataset, batch_size: int, *, references: bool = False,
@@ -123,8 +128,7 @@ class Modele(nn.Module):
         mode = self.training
         self.eval()
         try:
-            for batch in self._batchs(dataset, batch_size):
-                comparaisons = self._comparaisons(self._vers_device(batch), references)
+            for comparaisons in self._validation(dataset, batch_size, references):
                 for nom, (prediction, cible) in comparaisons.items():
                     mesures.setdefault(nom, Mesures(device)).ajouter(prediction, cible)
         finally:

@@ -13,6 +13,17 @@ def construire_dynamique(
     dimension_latente: int, longueur_historique: int, nombre_commandes: int,
     encodage: str, config: dict,
 ) -> Dynamique:
+    """Appliquer le même réglage de normalisation à toutes les architectures."""
+    modele = _construire(dimension_latente, longueur_historique, nombre_commandes,
+                         encodage, config)
+    modele.configurer_normalisation(config.get("normalisation_latents", "none"))
+    return modele
+
+
+def _construire(
+    dimension_latente: int, longueur_historique: int, nombre_commandes: int,
+    encodage: str, config: dict,
+) -> Dynamique:
     """Construire l'architecture de la section [dynamique] : mlp ou une classe."""
     dimensions = dimension_latente, longueur_historique, nombre_commandes, encodage
     chemin = config.get("architecture")

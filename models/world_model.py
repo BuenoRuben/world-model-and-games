@@ -1,6 +1,7 @@
 """Prédiction d'une image à partir d'un historique et de la commande courante."""
 
 from collections.abc import Callable, Iterator
+from itertools import islice
 
 import torch
 from torch import Tensor
@@ -106,12 +107,51 @@ class WorldModel(Modele):
             self.autoencodeur.figer_parties(gels.encodeur == 1, gels.decodeur == 1)
             self.dynamique.fige = gels.dynamique == 1
             self._taux_autoencodeur = config["autoencodeur"].get("learning_rate", 0)
+            if self.dynamique.moyenne_latents is not None and not reprise:
+                self._statistiques(entrainement, config["dynamique"]["batch_size"])
             for bilan in super().entrainer(
                 entrainement, validation, config["dynamique"],
                 {**communs, "loss": losses.prediction}, progression, metrique, reprise,
             ):
                 yield "dynamique", bilan
             self.autoencodeur.fige = True
+
+    @torch.no_grad()
+    def _statistiques(self, dataset, batch_size):
+        """Combiner les variances des lots du train sans stocker tous les latents."""
+        ae, dynamique = self.autoencodeur, self.dynamique
+        mode = ae.training
+        ae.eval()
+        nombre = 0
+        device = dynamique.moyenne_latents.device
+        try:
+            for images in dataset.batchs_historiques(batch_size):
+                if dynamique.encodage == "separe":
+                    # Chaque instant réel compte une fois, même au début de la partie.
+                    images = images[:, -1:]
+                z = ae.encoder(images.to(device)).flatten(0, -2).double()
+                variance, centre = torch.var_mean(z, dim=0, correction=0)
+                n = len(z)
+                if nombre == 0:
+                    moyenne, somme = centre, variance * n
+                else:
+                    delta = centre - moyenne
+                    somme += variance * n + delta.square() * (nombre * n / (nombre + n))
+                    moyenne += delta * (n / (nombre + n))
+                nombre += n
+        finally:
+            ae.train(mode)
+        if not nombre:
+            raise ValueError("Normalisation impossible sur un entraînement vide")
+        dynamique.moyenne_latents.copy_(moyenne)
+        dynamique.ecart_latents.copy_((somme / nombre).sqrt().clamp_min(1e-6))
+
+    def _entrainer_epoque(self, dataset, batch_size, *args, **kwargs):
+        """Actualiser les statistiques avant de valider et sauvegarder le nouvel AE."""
+        bilan = super()._entrainer_epoque(dataset, batch_size, *args, **kwargs)
+        if self.dynamique.moyenne_latents is not None and self._gels.encodeur < 1:
+            self._statistiques(dataset, batch_size)
+        return bilan
 
     def _groupes(self, reglages):
         """Ralentir chaque partie par son learning rate et omettre les parties figées.
@@ -244,10 +284,46 @@ class WorldModel(Modele):
             return dataset.batchs_transitions(batch_size, rng)
         return dataset.batchs_sequences(batch_size, self._longueur, rng)
 
+    def _validation(self, dataset, batch_size, references):
+        """Avancer sur les observations réelles, avec une mémoire par épisode."""
+        if not (getattr(self.dynamique, "a_une_memoire", False)
+                or getattr(self.dynamique, "garde_contexte", False)):
+            yield from super()._validation(dataset, batch_size, references)
+            return
+        episodes = iter(dataset.batchs_sequences(-1, -1))
+        taille = 1 if batch_size == -1 else batch_size
+        while parties := list(islice(episodes, taille)):
+            # Les parties terminées quittent la fin du lot, sans permuter les états.
+            parties.sort(key=lambda partie: partie[1].size(1), reverse=True)
+            historique = torch.cat([p[0] for p in parties])
+            commandes, cibles = (
+                torch.nn.utils.rnn.pad_sequence([p[i][0] for p in parties])
+                for i in (1, 2)
+            )
+            historique, commandes, cibles = self._vers_device(
+                (historique, commandes, cibles)
+            )
+            memoire = None
+            for pas in range(len(commandes)):
+                n = sum(p[1].size(1) > pas for p in parties)
+                historique = historique[:n]
+                cible = cibles[pas, :n]
+                _, images, memoire = self.predire(
+                    self.autoencodeur.encoder(historique), commandes[pas, :n],
+                    None if memoire is None else memoire[:n],
+                )
+                yield self._comparer(images[:, -1], historique, cible, references)
+                historique = torch.cat((historique[:, 1:], cible[:, None]), dim=1)
+
     def _comparaisons(self, batch, references):
         """Comparer la prédiction à la nouvelle image réelle et à deux repères."""
         historique, commandes, cible = batch
-        comparaisons = {"modele": (self(historique, commandes), cible)}
+        prediction = self(historique, commandes)
+        return self._comparer(prediction, historique, cible, references)
+
+    def _comparer(self, prediction, historique, cible, references):
+        """Garder les mêmes repères en validation chronologique et indépendante."""
+        comparaisons = {"modele": (prediction, cible)}
         if references:
             comparaisons["copie"] = (historique[:, -1], cible)
             # La fenêtre décalée d'un pas convient aux deux modes d'encodage.

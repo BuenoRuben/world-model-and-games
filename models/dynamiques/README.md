@@ -11,7 +11,7 @@ Une dynamique prédit le prochain latent à partir des latents de l'historique e
 
 ```toml
 [autoencodeur]
-encodage = "separe"  # un latent par image, exigé par RNN, GRU et Transformer
+encodage = "separe"  # un latent par image, ou "conjoint" pour un latent par fenêtre
 
 [dynamique]
 architecture = "utils.custom.rnn.GRU"
@@ -42,7 +42,21 @@ L est `pas_latents` : le nombre de pas enchaînés dans le latent avant de repas
 | Image réencodée | La dernière, tous les 6 pas | Aucune après le départ |
 | Erreurs du latent | L'arrondi peut les effacer au pas 7, puis 13, etc. | Elles s'accumulent jusqu'à la fin |
 
-**La mémoire `h` est gardée du début à la fin de la partie.** Au départ, le modèle lit tout l'historique. Ensuite, chaque pas lit seulement le dernier latent, la touche et `h`. L dit seulement d'où vient ce latent : de l'encodeur, ou de la prédiction précédente. Le modèle peut donc retenir plus que les `dataset.longueur_historique` dernières images. `Transformer` n'a pas de `h` et relit l'historique à chaque pas.
+Avec `encodage = "conjoint"`, chaque architecture reçoit un latent pour les H images de la fenêtre. Pour H = 3, la commande associée à [0, 1, 2] sert à prédire le latent de [1, 2, 3]. Le delta se rapporte à la fenêtre courante et la cohérence à la fenêtre suivante. Le décodeur restitue les trois images, dont la dernière est la nouvelle observation. La durée d’apprentissage et la fréquence de réencodage restent indépendantes de H.
+
+**La mémoire `h` est gardée du début à la fin de la partie.** Au départ, le modèle lit tout l'historique. Ensuite, chaque pas lit seulement le dernier latent, la touche et `h`. L dit seulement d'où vient ce latent : de l'encodeur, ou de la prédiction précédente. Le modèle peut donc retenir plus que les `dataset.longueur_historique` dernières images. Le Transformer relit son contexte de latents à chaque pas.
+
+### Choisir les entrées de la prédiction
+
+Pour RNN et GRU, `entree_sortie = "latent_action_memoire"` dans `[dynamique.architecture_params]` donne au MLP de sortie le latent courant, la commande et la dernière couche de mémoire mise à jour. Avec un latent de 32, deux commandes et `memoire = 8`, il reçoit 42 valeurs. Sa largeur cachée reste `dimension`. Le défaut `"memoire"` conserve le réseau d’origine. Les deux variantes appliquent `activation_sortie` avant l’addition éventuelle du delta.
+
+### Initialiser la mémoire
+
+Pour RNN, GRU et GateL0RD, `initialisation_memoire = "mlp"` dans `[dynamique.architecture_params]` remplace le défaut `"zero"`. Un MLP à une couche cachée ReLU de largeur `dimension` lit le dernier latent disponible avant la première commande. Il produit une mémoire par couche. En séparé, la lecture de l’historique suit cette initialisation. Le MLP intervient une fois par séquence d’apprentissage ou épisode, même si les images sont réencodées entre deux prédictions.
+
+### Normaliser les latents
+
+Dans `[dynamique]`, `normalisation_latents = "standard"` standardise chaque coordonnée avant la dynamique. Le défaut `"none"` garde les valeurs originales. Chaque départ du train compte une fois (image courante en séparé, fenêtre en conjoint). L’écart-type de population est borné en dessous par 0,000001. Le modèle enregistre ces statistiques dans ses poids. Une reprise retrouve celles du modèle chargé. Si l’encodeur apprend, une passe supplémentaire les actualise après chaque époque avant la validation. Le décodeur et la cohérence restent dans l’espace original. Pour un delta, seule l’échelle est rétablie avant addition au latent courant.
 
 ### Apprendre à garder sa mémoire
 
@@ -92,7 +106,7 @@ architecture = "utils.custom.transformer.Transformer"
 architecture_params = { dimension = 32, couches = 1, tetes = 4, cachees = 64 }
 ```
 
-Un RNN met à jour une mémoire à chaque image, puis oublie l'image. Un Transformer n'a pas de mémoire : il garde toutes les images de l'historique et les relit à chaque prédiction. `latent_2d` montre donc ses latents, mais refuse `--memoire`.
+Dans `[dynamique.architecture_params]`, `longueur_contexte = 8` garde les huit derniers couples latent-commande, y compris le courant. Chaque prédiction relit ce contexte causal. Au démarrage, les commandes antérieures indisponibles en séparé valent zéro. Un réencodage ne vide pas le contexte. Sans réglage, le mode séparé relit comme avant les H images avec la seule commande courante. Le mode conjoint démarre avec une fenêtre et utilise par défaut un contexte de taille 1. Le Transformer ne possède pas de mémoire récurrente. `latent_2d` montre donc ses latents, mais refuse `--memoire`.
 
 - `dimension` est la largeur interne, à ne pas confondre avec `dimension_latente`. Elle doit être divisible par `tetes`, le nombre de lectures faites en parallèle.
 - `cachees` est la taille de la couche cachée qui suit chaque attention.

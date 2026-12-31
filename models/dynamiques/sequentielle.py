@@ -10,7 +10,7 @@ from .base import Dynamique
 
 
 class DynamiqueSequentielle(Dynamique):
-    """Donner à un modèle de séquence un élément par image : son latent et sa touche.
+    """Donner à un modèle de séquence un élément par image ou fenêtre.
 
     Le latent et la commande sont concaténés, comme pour le MLP. La commande courante
     accompagne la dernière image. Celles des images d'avant ne sont pas dans les
@@ -32,17 +32,17 @@ class DynamiqueSequentielle(Dynamique):
 
     # Faux si l'architecture relit tout au lieu de résumer ce qu'elle a lu.
     a_une_memoire = True
+    garde_contexte = False
+    sortie_directe = False
 
     def __init__(self, dimension_latente: int, longueur_historique: int,
                  nombre_commandes: int, encodage: str, predict_delta: bool = False, *,
                  dimension: int = 64, memoire: int | None = None,
+                 initialisation_memoire: str = "zero",
                  activation_sortie: str = "identity"):
         """Projeter latents et commande vers `dimension`, puis revenir au latent."""
         super().__init__(dimension_latente, longueur_historique, nombre_commandes,
                          encodage, predict_delta)
-        if encodage != "separe":
-            raise ValueError('Une dynamique séquentielle exige autoencodeur.encodage = '
-                             '"separe", soit un latent par image')
         for nom, valeur in (("dimension", dimension), ("memoire", memoire)):
             if nom == "memoire" and valeur is None:
                 continue
@@ -64,6 +64,22 @@ class DynamiqueSequentielle(Dynamique):
             activation_sortie, "activation_sortie"
         )
 
+        if initialisation_memoire not in ("zero", "mlp"):
+            raise ValueError("initialisation_memoire attend zero ou mlp")
+        self.initialiseur = None
+        if initialisation_memoire == "mlp":
+            self.initialiseur = nn.Sequential(
+                nn.Linear(dimension_latente, dimension), nn.ReLU(),
+                nn.Linear(dimension, self.couches_memoire * self.memoire),
+                nn.Unflatten(1, (self.couches_memoire, self.memoire)),
+            )
+
+    couches_memoire = 1
+
+    def _initialiser(self, visibles: Tensor) -> Tensor | None:
+        """Initialiser toutes les couches depuis le seul latent courant, sans action."""
+        return None if self.initialiseur is None else self.initialiseur(visibles[:, -1])
+
     @abstractmethod
     def _lire(self, sequence: Tensor,
               memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
@@ -82,20 +98,26 @@ class DynamiqueSequentielle(Dynamique):
     def avancer(self, latents: Tensor, commandes: Tensor,
                 memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
         """Garder la mémoire d'un pas à l'autre, si l'architecture en a une."""
-        if not self.a_une_memoire:
+        if not (self.a_une_memoire or self.garde_contexte):
             return super().avancer(latents, commandes)
         self._verifier(latents, commandes)
-        sortie, memoire = self._suivre(latents, commandes, memoire)
+        sortie, memoire = self._suivre(self._normaliser(latents), commandes, memoire)
         return self._ajouter(latents, sortie), memoire
 
     def _suivre(self, latents: Tensor, commandes: Tensor,
                 memoire: Tensor | None) -> tuple[Tensor, Tensor | None]:
         """Ne lire que la dernière image si la mémoire contient déjà les autres."""
+        latents = self.latents_visibles(latents)
         if memoire is not None:
             latents = latents[:, -1:]
+        else:
+            memoire = self._initialiser(latents)
         sequence = self._sequence(latents, commandes)
         etats, memoire = self._lire(sequence, memoire)
-        sortie = self._sortir(etats[:, -1], sequence[:, -1])
+        etat = etats[:, -1]
+        if self.sortie_directe:
+            etat = torch.cat((latents[:, -1], commandes, etat), dim=-1)
+        sortie = self._sortir(etat, sequence[:, -1])
         return self.activation_sortie(sortie), memoire
 
     def _sortir(self, etat: Tensor, element: Tensor) -> Tensor:
@@ -108,10 +130,12 @@ class DynamiqueSequentielle(Dynamique):
         return self.activation(self.entree(torch.cat((latents, touches), dim=-1)))
 
     def latents_visibles(self, latents: Tensor) -> Tensor:
-        """Donner un point par image de l'historique."""
-        return latents
+        """Donner un point par fenêtre en conjoint ou par image en séparé."""
+        return latents.reshape(len(latents), -1, self.dimension_latente)
 
     def memoires(self, latents: Tensor) -> Tensor:
         """Donner la mémoire après chaque image, si aucune touche n'est appuyée."""
         commandes = latents.new_zeros(len(latents), self.nombre_commandes)
-        return self._lire(self._sequence(latents, commandes))[0]
+        visibles = self.latents_visibles(self._normaliser(latents))
+        sequence = self._sequence(visibles, commandes)
+        return self._lire(sequence, self._initialiser(visibles))[0]
