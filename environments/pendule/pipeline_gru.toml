@@ -1,5 +1,6 @@
-# Pendule avec une dynamique GRU (#7), en repassant par l'image à chaque pas. Une ancienne
-# version, qui oubliait sa mémoire à chaque pas, donnait 100 % d'images exactes. À remesurer.
+# Pendule avec une dynamique GRU (#7), en repassant par l'image à chaque pas. Réglage encore
+# à améliorer : 50,7 % d'images exactes sur 200 pas (test, une graine). Tout est juste sur les
+# 20 premiers pas, puis la mémoire, entraînée sur 6 pas seulement, dérive.
 # Pour les reprendre, copier ce fichier à la place de pipeline.toml à la racine.
 [experience]
 jeu = "pendule"
