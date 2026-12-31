@@ -19,6 +19,17 @@ architecture_params = { dimension = 64, couches = 1 }
 
 `dimension` est la taille de la mémoire et `couches` le nombre de couches empilées. Pour une petite mémoire, ajouter `memoire = 2` : `dimension` règle alors les couches cachées placées avant et après elle. Pour garder les 13 000 paramètres du MLP du pendule, prendre `dimension = 88` avec `GRU` et `90` avec `RNN`. `[dynamique.mlp]` ne sert alors plus. La touche passe par la mémoire comme une image : elle peut ainsi tout effacer, comme espace qui remet le pendule au départ.
 
+## Prédire un changement et ignorer les plus petits
+
+```toml
+[dynamique]
+architecture = "utils.custom.rnn.GRU"
+predict_delta = true
+architecture_params = { dimension = 36, activation_sortie = "softshrink:0.1" }
+```
+
+`activation_sortie` marche comme dans `[dynamique.mlp]`, avec les mêmes noms, et vaut `"identity"` par défaut. Elle s'applique à la sortie du réseau, avant l'addition au latent de la dernière image. Ici, un changement entre −0,1 et 0,1 devient 0 et le latent ne bouge pas. Voir [Prédire le changement du latent](../README.md#prédire-le-changement-du-latent).
+
 ## Ce que lit un RNN avec L = 5 et L = -1
 
 L est `pas_latents` : le nombre de pas enchaînés dans le latent avant de repasser par une image.

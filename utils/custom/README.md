@@ -59,7 +59,7 @@ class Moyenne(DynamiqueSequentielle):
         return sequence.tanh().cumsum(dim=1) / nombres
 ```
 
-`architecture_params` est transmis à la classe. `dimension` est commun à toutes, `couches` est propre à `RNN` et `GRU`. Sans lecture dans l'ordre, hériter directement de [Dynamique](../../models/dynamiques/base.py), et coder `_calculer` et `latents_visibles`, les points que montre `latent_2d`.
+`architecture_params` est transmis à la classe. `dimension` et `activation_sortie` sont communs à toutes, `couches` est propre à `RNN` et `GRU`. Sans lecture dans l'ordre, hériter directement de [Dynamique](../../models/dynamiques/base.py), et coder `_calculer` et `latents_visibles`, les points que montre `latent_2d`.
 
 Contrairement à une métrique, la classe reste nécessaire pour recharger le modèle : ne pas la renommer.
 

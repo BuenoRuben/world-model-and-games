@@ -16,12 +16,14 @@ class Transformer(DynamiqueSequentielle):
     a_une_memoire = False
 
     def __init__(self, *arguments, dimension: int = 32, couches: int = 1,
-                 tetes: int = 4, cachees: int = 64):
+                 tetes: int = 4, cachees: int = 64,
+                 activation_sortie: str = "identity"):
         """Empiler `couches` blocs d'attention à `tetes` têtes.
 
         `cachees` est la taille de la couche cachée placée après chaque attention.
         """
-        super().__init__(*arguments, dimension=dimension)
+        super().__init__(*arguments, dimension=dimension,
+                         activation_sortie=activation_sortie)
         for nom, valeur in (("couches", couches), ("tetes", tetes),
                             ("cachees", cachees)):
             if type(valeur) is not int or valeur < 1:

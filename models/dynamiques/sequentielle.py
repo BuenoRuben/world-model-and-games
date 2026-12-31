@@ -5,6 +5,7 @@ from abc import abstractmethod
 import torch
 from torch import Tensor, nn
 
+from ..activations import creer_activation
 from .base import Dynamique
 
 
@@ -19,6 +20,9 @@ class DynamiqueSequentielle(Dynamique):
     défaut. Avec une petite mémoire, deux couches cachées de taille `dimension` font le
     reste du calcul : une avant la lecture et une après. Une mémoire de 2 se
     dessine dans un plan.
+
+    `activation_sortie` s'applique à la toute fin, comme pour le MLP. Avec
+    `predict_delta`, elle agit donc sur le changement, avant l'addition.
     """
 
     # Faux si l'architecture relit tout au lieu de résumer ce qu'elle a lu.
@@ -26,7 +30,8 @@ class DynamiqueSequentielle(Dynamique):
 
     def __init__(self, dimension_latente: int, longueur_historique: int,
                  nombre_commandes: int, encodage: str, predict_delta: bool = False, *,
-                 dimension: int = 64, memoire: int | None = None):
+                 dimension: int = 64, memoire: int | None = None,
+                 activation_sortie: str = "identity"):
         """Projeter latents et commande vers `dimension`, puis revenir au latent."""
         super().__init__(dimension_latente, longueur_historique, nombre_commandes,
                          encodage, predict_delta)
@@ -51,6 +56,9 @@ class DynamiqueSequentielle(Dynamique):
                 nn.Linear(memoire, dimension), nn.ReLU(),
                 nn.Linear(dimension, dimension_latente),
             )
+        self.activation_sortie = creer_activation(
+            activation_sortie, "activation_sortie"
+        )
 
     @abstractmethod
     def _lire(self, sequence: Tensor) -> Tensor:
@@ -65,7 +73,8 @@ class DynamiqueSequentielle(Dynamique):
         sequence = torch.cat((
             self.entree_latents(latents), self.entree_commande(commandes)[:, None],
         ), dim=1)
-        return self.sortie(self._lire(self.activation(sequence))[:, -1])
+        derniere = self._lire(self.activation(sequence))[:, -1]
+        return self.activation_sortie(self.sortie(derniere))
 
     def latents_visibles(self, latents: Tensor) -> Tensor:
         """Donner un point par image de l'historique."""

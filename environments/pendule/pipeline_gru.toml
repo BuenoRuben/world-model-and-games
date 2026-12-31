@@ -166,9 +166,11 @@ mode = "creation"  # creation ou chargement
 architecture = "utils.custom.rnn.GRU"
 # Transmis à la classe. dimension : taille de la mémoire. couches : couches empilées.
 # 36 donne autant de paramètres que le MLP du pendule (13 000). Pour RNN, prendre 53.
+# activation_sortie : comme dans [dynamique.mlp], "identity" par défaut. Avec
+# predict_delta = true, "softshrink:0.1" met à 0 les changements entre -0.1 et 0.1.
 architecture_params = { dimension = 36, couches = 1 }
 # false : le réseau prédit le prochain latent. true : il prédit le changement à ajouter
-# au latent courant, donc 0 pour ne pas bouger. Garder alors activation_sortie = "identity" :
+# au latent courant, donc 0 pour ne pas bouger. Voir activation_sortie ci-dessus :
 # relu interdirait les changements négatifs.
 predict_delta = false
 patience = 10
