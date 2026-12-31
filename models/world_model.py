@@ -318,7 +318,8 @@ class WorldModel(Modele):
     def _comparaisons(self, batch, references):
         """Comparer la prédiction à la nouvelle image réelle et à deux repères."""
         historique, commandes, cible = batch
-        return self._comparer(self(historique, commandes), historique, cible, references)
+        prediction = self(historique, commandes)
+        return self._comparer(prediction, historique, cible, references)
 
     def _comparer(self, prediction, historique, cible, references):
         """Garder les mêmes repères en validation chronologique et indépendante."""

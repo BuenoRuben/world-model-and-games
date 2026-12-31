@@ -32,9 +32,10 @@ class Transformer(DynamiqueSequentielle):
         if dimension % tetes:
             raise ValueError(f"dimension = {dimension} doit être divisible par "
                              f"tetes = {tetes}")
-        self.garde_contexte = longueur_contexte is not None or self.encodage == "conjoint"
+        conjoint = self.encodage == "conjoint"
+        self.garde_contexte = longueur_contexte is not None or conjoint
         if longueur_contexte is None:
-            longueur_contexte = self.longueur_historique if self.encodage == "separe" else 1
+            longueur_contexte = 1 if conjoint else self.longueur_historique
         if type(longueur_contexte) is not int or longueur_contexte < 1:
             raise ValueError("longueur_contexte doit être un entier positif")
         self.longueur_contexte = longueur_contexte

@@ -76,7 +76,8 @@ class Dynamique(Modele, ABC):
         juste, le réseau doit donc aussi corriger ce bruit.
         """
         self._verifier(latents, commandes)
-        return self._ajouter(latents, self._calculer(self._normaliser(latents), commandes))
+        sortie = self._calculer(self._normaliser(latents), commandes)
+        return self._ajouter(latents, sortie)
 
     def avancer(self, latents: Tensor, commandes: Tensor,
                 memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
