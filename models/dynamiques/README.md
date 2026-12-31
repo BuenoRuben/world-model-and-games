@@ -11,7 +11,7 @@ Une dynamique prédit le prochain latent à partir des latents de l'historique e
 
 ```toml
 [autoencodeur]
-encodage = "separe"  # un latent par image, exigé par RNN, GRU et Transformer
+encodage = "separe"  # un latent par image, ou "conjoint" pour un latent par fenêtre
 
 [dynamique]
 architecture = "utils.custom.rnn.GRU"
@@ -41,6 +41,8 @@ L est `pas_latents` : le nombre de pas enchaînés dans le latent avant de repas
 |---|---|---|
 | Image réencodée | La dernière, tous les 6 pas | Aucune après le départ |
 | Erreurs du latent | L'arrondi peut les effacer au pas 7, puis 13, etc. | Elles s'accumulent jusqu'à la fin |
+
+Avec `encodage = "conjoint"`, chaque architecture reçoit un latent pour les H images de la fenêtre. Pour H = 3, la commande associée à [0, 1, 2] sert à prédire le latent de [1, 2, 3]. Le delta se rapporte à la fenêtre courante et la cohérence à la fenêtre suivante. Le décodeur restitue les trois images, dont la dernière est la nouvelle observation. La durée d’apprentissage et la fréquence de réencodage restent indépendantes de H.
 
 **La mémoire `h` est gardée du début à la fin de la partie.** Au départ, le modèle lit tout l'historique. Ensuite, chaque pas lit seulement le dernier latent, la touche et `h`. L dit seulement d'où vient ce latent : de l'encodeur, ou de la prédiction précédente. Le modèle peut donc retenir plus que les `dataset.longueur_historique` dernières images. `Transformer` n'a pas de `h` et relit l'historique à chaque pas.
 

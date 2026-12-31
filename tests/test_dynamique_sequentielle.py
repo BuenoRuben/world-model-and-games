@@ -12,12 +12,41 @@ from models.dynamiques import MLP
 from models.world_model import WorldModel
 from scripts.entrainer import entrainer
 from tests.test_lanceur_dynamique import regler
+from utils.custom.gatel0rd import GateL0RD
 from utils.custom.rnn import GRU, RNN
 from utils.custom.transformer import Transformer
 from utils.simulation import Simulation
 
 # Une cellule de PyTorch calcule un seul élément : référence indépendante de la couche.
 CELLULES = [(RNN, nn.RNNCell), (GRU, nn.GRUCell)]
+
+
+@pytest.mark.parametrize("classe", [MLP, RNN, GRU, GateL0RD, Transformer])
+def test_un_latent_par_fenetre(classe):
+    """Les trois pixels successifs occupent les trois premières coordonnées de z."""
+    bloc = dict(canaux=[], kernel_size=[], stride=[], padding=[], activation=[])
+    ae = AutoencodeurConvolutif((1, 1, 1), dict(
+        architecture="conv", encodage="conjoint", dimension_latente=64,
+        encodeur=bloc, decodeur=bloc,
+    ), 3)
+    for couche in ae.encodeur.modules():
+        if isinstance(couche, nn.Linear):
+            nn.init.eye_(couche.weight)
+            nn.init.zeros_(couche.bias)
+    options = {}
+    if classe is MLP:
+        options["config"] = dict(architecture="mlp", mlp=dict(
+            dimensions_cachees=[], activation=[],
+        ))
+    dynamique = classe(64, 3, 1, "conjoint", **options)
+    modele = WorldModel(ae, dynamique).eval()
+    pixels = torch.arange(12).reshape(4, 3).float() / 12
+    attendu = torch.zeros(4, 64)
+    attendu[:, :3] = pixels
+    with patch.object(dynamique, "avancer", wraps=dynamique.avancer) as avancer:
+        modele(pixels.reshape(4, 3, 1, 1, 1), torch.ones(4, 1))
+    avancer.assert_called_once()
+    torch.testing.assert_close(avancer.call_args.args[0], attendu)
 
 
 def test_mlp_refuse_une_autre_architecture():
@@ -140,7 +169,6 @@ def test_passages_par_l_encodeur(monkeypatch, pas_latents, attendus):
     ("dynamique", {"architecture": "torch.nn.GRU"}, "doit hériter de Dynamique"),
     ("dynamique", {"architecture_params": {"taille": 4}}, "taille"),
     ("dynamique", {"architecture_params": {"dimension": 0}}, "dimension.*positif"),
-    ("autoencodeur", {"encodage": "conjoint"}, '"separe"'),
 ])
 def test_reglages_refuses(chemin, section, reglages, erreur):
     """7. Expliquer le refus avant de créer le moindre dossier de résultats."""
@@ -219,7 +247,6 @@ def test_transformer_masque_causal():
     ("dynamique", {"architecture_params": {"dimension": 30}}, "divisible.*tetes = 4"),
     ("dynamique", {"architecture_params": {"couches": 0}}, "couches.*positif"),
     ("dynamique", {"architecture_params": {"memoire": 2}}, "memoire"),
-    ("autoencodeur", {"encodage": "conjoint"}, '"separe"'),
 ])
 def test_transformer_reglages_refuses(chemin, section, reglages, erreur):
     """13. Expliquer le refus avant de créer le moindre dossier de résultats."""

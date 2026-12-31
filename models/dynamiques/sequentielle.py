@@ -10,7 +10,7 @@ from .base import Dynamique
 
 
 class DynamiqueSequentielle(Dynamique):
-    """Donner à un modèle de séquence un élément par image : son latent et sa touche.
+    """Donner à un modèle de séquence un élément par image ou fenêtre.
 
     Le latent et la commande sont concaténés, comme pour le MLP. La commande courante
     accompagne la dernière image. Celles des images d'avant ne sont pas dans les
@@ -40,9 +40,6 @@ class DynamiqueSequentielle(Dynamique):
         """Projeter latents et commande vers `dimension`, puis revenir au latent."""
         super().__init__(dimension_latente, longueur_historique, nombre_commandes,
                          encodage, predict_delta)
-        if encodage != "separe":
-            raise ValueError('Une dynamique séquentielle exige autoencodeur.encodage = '
-                             '"separe", soit un latent par image')
         for nom, valeur in (("dimension", dimension), ("memoire", memoire)):
             if nom == "memoire" and valeur is None:
                 continue
@@ -91,6 +88,7 @@ class DynamiqueSequentielle(Dynamique):
     def _suivre(self, latents: Tensor, commandes: Tensor,
                 memoire: Tensor | None) -> tuple[Tensor, Tensor | None]:
         """Ne lire que la dernière image si la mémoire contient déjà les autres."""
+        latents = self.latents_visibles(latents)
         if memoire is not None:
             latents = latents[:, -1:]
         sequence = self._sequence(latents, commandes)
@@ -108,10 +106,11 @@ class DynamiqueSequentielle(Dynamique):
         return self.activation(self.entree(torch.cat((latents, touches), dim=-1)))
 
     def latents_visibles(self, latents: Tensor) -> Tensor:
-        """Donner un point par image de l'historique."""
-        return latents
+        """Donner un point par fenêtre en conjoint ou par image en séparé."""
+        return latents.reshape(len(latents), -1, self.dimension_latente)
 
     def memoires(self, latents: Tensor) -> Tensor:
         """Donner la mémoire après chaque image, si aucune touche n'est appuyée."""
         commandes = latents.new_zeros(len(latents), self.nombre_commandes)
-        return self._lire(self._sequence(latents, commandes))[0]
+        visibles = self.latents_visibles(latents)
+        return self._lire(self._sequence(visibles, commandes))[0]
