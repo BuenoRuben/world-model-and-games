@@ -49,6 +49,23 @@ def test_un_latent_par_fenetre(classe):
     torch.testing.assert_close(avancer.call_args.args[0], attendu)
 
 
+@pytest.mark.parametrize("classe", [RNN, GRU])
+def test_sortie_directe_sans_memoire(classe):
+    """Transmettre le latent même quand la récurrence ne peut rien retenir."""
+    modele = classe(1, 1, 1, "conjoint", dimension=4, memoire=2,
+                    entree_sortie="latent_action_memoire")
+    with torch.no_grad():
+        for parametre in modele.parameters():
+            parametre.zero_()
+        # Seule la coordonnée du latent traverse les deux projections.
+        modele.sortie[0].weight[0, 0] = 1
+        modele.sortie[2].weight[0, 0] = 1
+    latents = torch.tensor([[1.], [3.]])
+    sortie, memoire = modele.avancer(latents, torch.ones(2, 1))
+    torch.testing.assert_close(memoire, torch.zeros(2, 1, 2))
+    torch.testing.assert_close(sortie, latents)
+
+
 def test_mlp_refuse_une_autre_architecture():
     """1. Citer l'architecture reçue et celle attendue."""
     with pytest.raises(ValueError, match="\"mlp\", ici 'utils.custom.rnn.GRU'"):

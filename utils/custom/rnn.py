@@ -10,7 +10,8 @@ class RNN(DynamiqueSequentielle):
 
     reseau = nn.RNN
 
-    def __init__(self, *arguments, couches: int = 1, **parametres):
+    def __init__(self, *arguments, couches: int = 1,
+                 entree_sortie: str = "memoire", **parametres):
         """Empiler `couches` couches récurrentes, avec une mémoire par couche."""
         if type(couches) is not int or couches < 1:
             raise ValueError("couches doit être un entier positif")
@@ -19,6 +20,16 @@ class RNN(DynamiqueSequentielle):
         self.recurrence = self.reseau(
             self.dimension, self.memoire, couches, batch_first=True
         )
+
+        if entree_sortie not in ("memoire", "latent_action_memoire"):
+            raise ValueError("entree_sortie attend memoire ou latent_action_memoire")
+        self.sortie_directe = entree_sortie == "latent_action_memoire"
+        if self.sortie_directe:
+            taille = self.dimension_latente + self.nombre_commandes + self.memoire
+            self.sortie = nn.Sequential(
+                nn.Linear(taille, self.dimension), nn.ReLU(),
+                nn.Linear(self.dimension, self.dimension_latente),
+            )
 
     def _lire(self, sequence: Tensor,
               memoire: Tensor | None = None) -> tuple[Tensor, Tensor]:

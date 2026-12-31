@@ -33,6 +33,7 @@ class DynamiqueSequentielle(Dynamique):
     # Faux si l'architecture relit tout au lieu de résumer ce qu'elle a lu.
     a_une_memoire = True
     garde_contexte = False
+    sortie_directe = False
 
     def __init__(self, dimension_latente: int, longueur_historique: int,
                  nombre_commandes: int, encodage: str, predict_delta: bool = False, *,
@@ -113,7 +114,10 @@ class DynamiqueSequentielle(Dynamique):
             memoire = self._initialiser(latents)
         sequence = self._sequence(latents, commandes)
         etats, memoire = self._lire(sequence, memoire)
-        sortie = self._sortir(etats[:, -1], sequence[:, -1])
+        etat = etats[:, -1]
+        if self.sortie_directe:
+            etat = torch.cat((latents[:, -1], commandes, etat), dim=-1)
+        sortie = self._sortir(etat, sequence[:, -1])
         return self.activation_sortie(sortie), memoire
 
     def _sortir(self, etat: Tensor, element: Tensor) -> Tensor:

@@ -46,6 +46,10 @@ Avec `encodage = "conjoint"`, chaque architecture reçoit un latent pour les H i
 
 **La mémoire `h` est gardée du début à la fin de la partie.** Au départ, le modèle lit tout l'historique. Ensuite, chaque pas lit seulement le dernier latent, la touche et `h`. L dit seulement d'où vient ce latent : de l'encodeur, ou de la prédiction précédente. Le modèle peut donc retenir plus que les `dataset.longueur_historique` dernières images. Le Transformer relit son contexte de latents à chaque pas.
 
+### Choisir les entrées de la prédiction
+
+Pour RNN et GRU, `entree_sortie = "latent_action_memoire"` dans `[dynamique.architecture_params]` donne au MLP de sortie le latent courant, la commande et la dernière couche de mémoire mise à jour. Avec un latent de 32, deux commandes et `memoire = 8`, il reçoit 42 valeurs. Sa largeur cachée reste `dimension`. Le défaut `"memoire"` conserve le réseau d’origine. Les deux variantes appliquent `activation_sortie` avant l’addition éventuelle du delta.
+
 ### Initialiser la mémoire
 
 Pour RNN, GRU et GateL0RD, `initialisation_memoire = "mlp"` dans `[dynamique.architecture_params]` remplace le défaut `"zero"`. Un MLP à une couche cachée ReLU de largeur `dimension` lit le dernier latent disponible avant la première commande. Il produit une mémoire par couche. En séparé, la lecture de l’historique suit cette initialisation. Le MLP intervient une fois par séquence d’apprentissage ou épisode, même si les images sont réencodées entre deux prédictions.
