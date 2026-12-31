@@ -29,6 +29,7 @@ ATTENDUS = [
 def perte(ponderation, consistency="mse"):
     """Calculer les losses d'une dynamique qui ajoute 0,1 à chaque pas."""
     modele = creer_modele([[1., 0.]], [0.1])
+    modele._pas_latents = -1
     modele._ponderation = ponderation
     modele._losses = lire_losses({"losses": {
         "prediction": {"fonction": "mse"},

@@ -15,8 +15,11 @@ class DynamiqueSequentielle(Dynamique):
     Le latent et la commande sont concaténés, comme pour le MLP. La commande courante
     accompagne la dernière image. Celles des images d'avant ne sont pas dans les
     batchs : elles valent 0, comme si rien n'était appuyé.
-    Une architecture code seulement `_lire`. Rien n'est gardé d'une prédiction à la
-    suivante : l'historique contient tout ce que le modèle connaît du passé.
+    Une architecture code seulement `_lire`.
+
+    Au départ, le modèle lit tout l'historique. Ensuite, avec une mémoire, il ne lit
+    que la dernière image et garde sa mémoire d'une prédiction à la suivante. Sans
+    mémoire, il relit tout l'historique à chaque fois.
 
     `memoire` fixe la taille de chaque mémoire renvoyée par `_lire`, `dimension` par
     défaut. Avec une petite mémoire, deux couches cachées de taille `dimension` font le
@@ -62,17 +65,36 @@ class DynamiqueSequentielle(Dynamique):
         )
 
     @abstractmethod
-    def _lire(self, sequence: Tensor) -> Tensor:
-        """Donner l'état, ou la mémoire, après chaque élément.
+    def _lire(self, sequence: Tensor,
+              memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
+        """Donner l'état après chaque élément, puis la mémoire à garder.
 
-        L'entrée a la forme (B, N, dimension) et la sortie (B, N, memoire). Une
-        sortie ne doit dépendre que des éléments déjà lus.
+        L'entrée a la forme (B, N, dimension) et les états (B, N, memoire). Un état
+        ne doit dépendre que des éléments déjà lus. La mémoire reçue vaut None au
+        départ. Celle à garder a la forme (B, couches, memoire), la dernière couche
+        étant celle à dessiner, ou vaut None si `a_une_memoire` est faux.
         """
 
     def _calculer(self, latents: Tensor, commandes: Tensor) -> Tensor:
-        """Lire les images de la plus ancienne à la plus récente."""
-        derniere = self._lire(self._sequence(latents, commandes))[:, -1]
-        return self.activation_sortie(self.sortie(derniere))
+        """Lire tout l'historique, de la plus ancienne image à la plus récente."""
+        return self._suivre(latents, commandes, None)[0]
+
+    def avancer(self, latents: Tensor, commandes: Tensor,
+                memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
+        """Garder la mémoire d'un pas à l'autre, si l'architecture en a une."""
+        if not self.a_une_memoire:
+            return super().avancer(latents, commandes)
+        self._verifier(latents, commandes)
+        sortie, memoire = self._suivre(latents, commandes, memoire)
+        return self._ajouter(latents, sortie), memoire
+
+    def _suivre(self, latents: Tensor, commandes: Tensor,
+                memoire: Tensor | None) -> tuple[Tensor, Tensor | None]:
+        """Ne lire que la dernière image si la mémoire contient déjà les autres."""
+        if memoire is not None:
+            latents = latents[:, -1:]
+        etats, memoire = self._lire(self._sequence(latents, commandes), memoire)
+        return self.activation_sortie(self.sortie(etats[:, -1])), memoire
 
     def _sequence(self, latents: Tensor, commandes: Tensor) -> Tensor:
         """Coller la commande au dernier latent, et des zéros aux précédents."""
@@ -86,4 +108,4 @@ class DynamiqueSequentielle(Dynamique):
     def memoires(self, latents: Tensor) -> Tensor:
         """Donner la mémoire après chaque image, si aucune touche n'est appuyée."""
         commandes = latents.new_zeros(len(latents), self.nombre_commandes)
-        return self._lire(self._sequence(latents, commandes))
+        return self._lire(self._sequence(latents, commandes))[0]

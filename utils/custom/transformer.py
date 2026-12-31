@@ -42,11 +42,11 @@ class Transformer(DynamiqueSequentielle):
             bloc, couches, enable_nested_tensor=False
         )
 
-    def _lire(self, sequence: Tensor) -> Tensor:
+    def _lire(self, sequence: Tensor, memoire: None = None) -> tuple[Tensor, None]:
         """Laisser chaque élément regarder lui-même et ceux d'avant."""
         nombre = sequence.shape[1]
         # Vrai interdit de regarder : ici, tout ce qui vient après.
         masque = torch.ones(
             nombre, nombre, dtype=torch.bool, device=sequence.device
         ).triu(1)
-        return self.attention(sequence + self.positions[:nombre], mask=masque)
+        return self.attention(sequence + self.positions[:nombre], mask=masque), None

@@ -36,10 +36,11 @@ class FauxModele(torch.nn.Module):
         self.commandes.append(commandes[0].tolist())
         return self.sortie(historique)
 
-    def predire(self, historique, commandes):
+    def predire(self, historique, commandes, memoire=None):
         """Faire glisser la fenêtre comme le ferait un encodage séparé."""
         image = self(historique, commandes)
-        return torch.cat((historique[:, 1:], image[:, None]), dim=1), image[:, None]
+        image = image[:, None]
+        return torch.cat((historique[:, 1:], image), dim=1), image, None
 
 
 def constante(*pixels):

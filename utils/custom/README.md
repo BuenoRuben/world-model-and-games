@@ -50,14 +50,19 @@ def deux_derniers(nombre):
 `dynamique.architecture` désigne une classe, comme celles de [rnn.py](rnn.py). Pour lire les latents dans l'ordre, hériter de [DynamiqueSequentielle](../../models/dynamiques/sequentielle.py) et coder `_lire` :
 
 ```python
-class Moyenne(DynamiqueSequentielle):
-    """Faire la moyenne de tout ce qui a déjà été lu, sans tenir compte de l'ordre."""
+class Cumul(DynamiqueSequentielle):
+    """Additionner tout ce qui a été lu depuis le début de la partie."""
 
-    def _lire(self, sequence):
-        # (parties, éléments, dimension) -> une mémoire après chaque élément
-        nombres = torch.arange(1, sequence.shape[1] + 1)[:, None]
-        return sequence.tanh().cumsum(dim=1) / nombres
+    def _lire(self, sequence, memoire=None):
+        # sequence : (parties, éléments, dimension), un état après chaque élément
+        etats = sequence.tanh().cumsum(dim=1)
+        if memoire is not None:
+            etats = etats + memoire
+        # À garder pour le pas suivant : (parties, couches, dimension), ici une couche
+        return etats, etats[:, -1:]
 ```
+
+Si l'architecture n'a pas de mémoire, comme `Transformer`, écrire `a_une_memoire = False` dans la classe et renvoyer `None` à la place de la mémoire.
 
 `architecture_params` est transmis à la classe. `dimension` et `activation_sortie` sont communs à toutes, `couches` est propre à `RNN` et `GRU`. Sans lecture dans l'ordre, hériter directement de [Dynamique](../../models/dynamiques/base.py), et coder `_calculer` et `latents_visibles`, les points que montre `latent_2d`.
 

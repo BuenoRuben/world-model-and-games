@@ -153,9 +153,9 @@ La simulation est à gauche et se joue au clavier. À droite, chaque point est u
 uv run python -m utils.latent_2d --modele essai --memoire
 ```
 
-Une seconde carte apparaît à droite. Elle montre la mémoire de la [dynamique séquentielle](models/dynamiques/README.md) après chaque image de l'historique, avant la prochaine touche. Une même image a toujours le même latent, mais peut donner plusieurs mémoires selon l'image d'avant, par exemple à l'aller et au retour du pendule.
+Une seconde carte apparaît à droite. Elle montre la mémoire de la [dynamique séquentielle](models/dynamiques/README.md), gardée depuis le début de la partie. Une flèche relie la mémoire d'avant à la nouvelle. L'image affichée vient d'être prédite et n'y est pas encore entrée. Les points de la carte sont calculés sur l'historique seul, sans touche, donc la vraie mémoire peut s'en écarter. Une même image a toujours le même latent, mais peut donner plusieurs mémoires selon l'image d'avant, par exemple à l'aller et au retour du pendule.
 
-La mémoire doit avoir 2 valeurs, avec `memoire = 2` dans `dynamique.architecture_params`. Les autres tailles sont refusées, comme les MLP et les Transformer, qui n'ont pas de mémoire. La souris ne déplace que le latent, la mémoire suit.
+La mémoire doit avoir 2 valeurs, avec `memoire = 2` dans `dynamique.architecture_params`. Les autres tailles sont refusées, comme les MLP et les Transformer, qui n'ont pas de mémoire. La souris ne déplace que le latent : la mémoire repart alors de zéro et relit l'historique.
 
 **Déplacer le point à la souris**
 
@@ -397,10 +397,11 @@ Trois losses peuvent s'additionner, chacune avec son coefficient `lambda`. À 0,
 
 | Valeur | Ce qui est appris |
 |---:|---|
-| 0 (par défaut) | Une seule prédiction par départ |
-| L > 0 | L + 1 prédictions enchaînées. Un départ trop proche de la fin de sa partie est écarté |
+| 0 (par défaut) | Chaque prédiction part d'une vraie image |
+| L > 0 | L + 1 prédictions enchaînées, avant de repartir d'une vraie image. Un départ trop proche de la fin de sa partie est écarté |
 | -1 | La partie entière, avec `dynamique.batch_size = -1`. Sinon, le lancement est refusé |
 
+- **Nombre de prédictions.** `entrainement.longueur_sequence` le fixe à part. Par défaut, il vaut L + 1, ou toute la partie avec L = -1. Il sert surtout aux [dynamiques RNN et GRU](models/dynamiques/README.md#apprendre-à-garder-sa-mémoire), qui gardent leur mémoire d'une prédiction à la suivante : avec L = 0 et une longueur de 6, elles voient 6 vraies images à la suite.
 - **Losses.** La prédiction et la cohérence sont des moyennes sur tous les pas. `poids_pas` leur donne plus ou moins d'importance : `"uniforme"` par défaut, ou le chemin d'une fonction qui renvoie un poids par pas, comme `utils.custom.poids_pas.croissant` (1, 2, 3, etc.) ou `decroissant`. On divise par la somme des poids, donc `range(1, 6)` et `range(10, 60, 10)` sont équivalents. La reconstruction porte sur les images de départ. Avec L = -1, elle porte sur toutes celles de la partie.
 - **Gradient.** Il traverse tous les pas : le premier apprend aussi à ne pas gêner les suivants.
 - **Bruit.** `bruit_latent` s'ajoute à chaque pas. Le baisser si l'apprentissage marche mal.

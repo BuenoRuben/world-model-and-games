@@ -55,6 +55,20 @@ def verifier_pas_latents(valeur: int) -> int:
     return valeur
 
 
+def lire_longueur_sequence(entrainement: dict) -> int:
+    """Donner le nombre de prédictions enchaînées par exemple, -1 pour une partie.
+
+    Par défaut, rester L pas dans le latent demande L + 1 prédictions.
+    """
+    pas_latents = verifier_pas_latents(entrainement.get("pas_latents", 0))
+    defaut = -1 if pas_latents == -1 else pas_latents + 1
+    longueur = entrainement.get("longueur_sequence", defaut)
+    if type(longueur) is not int or (longueur < 1 and longueur != -1):
+        raise ValueError("entrainement.longueur_sequence doit être un entier positif "
+                         f"ou -1 : {longueur}")
+    return longueur
+
+
 def ajouter_options_simulation(analyseur: ArgumentParser) -> None:
     """Permettre de remplacer [simulation] en ligne de commande."""
     analyseur.add_argument("--pas-latents", type=int,
@@ -156,12 +170,13 @@ def dossier_entrainement(config: dict, chemin: Path = CONFIG_DEFAUT) -> Path:
     melanges = reglage.get("episodes_melanges", 1)
     if type(melanges) is not int or melanges < 1:
         raise ValueError("entrainement.episodes_melanges doit être un entier positif")
-    pas_latents = verifier_pas_latents(reglage.get("pas_latents", 0))
-    if pas_latents == -1 and config.get("dynamique", {}).get("batch_size") != -1:
-        raise ValueError("entrainement.pas_latents = -1 déroule des parties et "
+    longueur = lire_longueur_sequence(reglage)
+    if longueur == -1 and config.get("dynamique", {}).get("batch_size") != -1:
+        cause = "longueur_sequence" if "longueur_sequence" in reglage else "pas_latents"
+        raise ValueError(f"entrainement.{cause} = -1 déroule des parties et "
                          "exige dynamique.batch_size = -1, soit une partie par batch")
     # Avec -1, le nombre de pas dépend de la partie : en essayer un petit.
-    nombre = 2 if pas_latents == -1 else pas_latents + 1
+    nombre = 2 if longueur == -1 else longueur
     calculer_poids(lire_ponderation(reglage), nombre)
     bruit = reglage.get("bruit_latent", 0)
     if type(bruit) not in (int, float) or not math.isfinite(bruit) or bruit < 0:

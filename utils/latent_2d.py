@@ -295,6 +295,7 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
         if interact:
             _avertir(modele, carte, pas_latents)
         image = simulation.reinitialiser(depart)[-1]
+        etats = None
         while True:
             # Les vrais latents du prochain pas, même s'ils sortent de la carte.
             latents = simulation.latent[None]
@@ -306,7 +307,9 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
             ecran.blit(police.render(f"Latent z = ({x:.1f}, {y:.1f})   Échap : quitter",
                                      True, "white"), (cadre.width + MARGE, CARTE + 8))
             if memoire:
-                etats = lire_memoires(modele, latents)[0]
+                # Avant le premier pas, montrer ce que donnerait l'historique.
+                if etats is None:
+                    etats = lire_memoires(modele, latents)[0]
                 gauche = cadre.width + CARTE
                 ecran.blit(trace_memoire.dessiner(etats)[0], (gauche, 0))
                 pygame.draw.line(ecran, "#41516B", (gauche, 0), (gauche, CARTE))
@@ -330,8 +333,15 @@ def visualiser(jeu: str, nom: str, *, episodes: int = 100,
             if cible is not None:
                 point = carte.latent((cible[0] - cadre.width, cible[1]))
                 image = simulation.placer(point)
+                etats = None
             if controles.jeu_en_cours:
                 image = simulation.step(touches)
+                if memoire:
+                    # La mémoire d'avant et la nouvelle, reliées par une flèche.
+                    if etats is not None:
+                        etats = etats[-1:]
+                    nouvelle = simulation.memoire[None]
+                    etats = nouvelle if etats is None else torch.cat((etats, nouvelle))
     finally:
         pygame.font.quit()
         pygame.display.quit()

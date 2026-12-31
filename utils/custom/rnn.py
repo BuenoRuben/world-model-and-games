@@ -19,9 +19,14 @@ class RNN(DynamiqueSequentielle):
             self.dimension, self.memoire, couches, batch_first=True
         )
 
-    def _lire(self, sequence: Tensor) -> Tensor:
-        """Garder la mémoire de la dernière couche après chaque élément."""
-        return self.recurrence(sequence)[0]
+    def _lire(self, sequence: Tensor,
+              memoire: Tensor | None = None) -> tuple[Tensor, Tensor]:
+        """Donner la mémoire de la dernière couche, puis garder celle de toutes."""
+        if memoire is not None:
+            # PyTorch place l'axe des couches avant celui du batch.
+            memoire = memoire.transpose(0, 1).contiguous()
+        etats, memoire = self.recurrence(sequence, memoire)
+        return etats, memoire.transpose(0, 1)
 
 
 class GRU(RNN):

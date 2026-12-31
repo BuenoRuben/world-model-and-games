@@ -18,6 +18,7 @@ from models.sauvegarde import sauvegarder_poids
 from models.world_model import WorldModel
 from utils.config import (
     CONFIG_DEFAUT, charger_config, dossier_dataset, dossier_entrainement, lire_gels,
+    lire_longueur_sequence,
 )
 from utils.custom import charger_fonction
 from utils.dataset import DatasetEpisodes
@@ -184,7 +185,7 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
             pas_latents = config["entrainement"].get("pas_latents", 0)
             longueur = 1
             if composant == "dynamique":
-                longueur = -1 if pas_latents == -1 else pas_latents + 1
+                longueur = lire_longueur_sequence(config["entrainement"])
             total = train.compter_batchs(reglages["batch_size"], longueur)
             print(f"--- {composant} | {reglages['optimizer']} | "
                   f"{fonctions[composant]} | lr {reglages['learning_rate']}"
@@ -194,6 +195,11 @@ def _entrainer(modele: WorldModel, train, validation, config: dict,
                 simulation = config.get("simulation", {}).get("pas_latents", 0)
                 print(f"pas_latents : {pas_latents} à l'entraînement, "
                       f"{simulation} en simulation", flush=True)
+                if longueur == 1 and getattr(modele.dynamique, "a_une_memoire", False):
+                    print("ATTENTION : avec une seule prédiction par exemple, le "
+                          "modèle n'apprend pas à garder sa mémoire d'un pas à "
+                          "l'autre. Régler entrainement.longueur_sequence, par "
+                          "exemple à 6.", flush=True)
                 print("gel : " + ", ".join(
                     f"{nom} {gel}" for nom, gel in gels._asdict().items()), flush=True)
                 if ae_adapte:

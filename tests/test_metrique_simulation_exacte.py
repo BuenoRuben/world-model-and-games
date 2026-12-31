@@ -21,7 +21,7 @@ class Avance(nn.Module):
         # L'historique tient lieu de latent.
         self.autoencodeur = SimpleNamespace(encoder=lambda historique: historique)
 
-    def predire(self, historique, commandes):
+    def predire(self, historique, commandes, memoire=None):
         """Partir de la dernière image et faire glisser la fenêtre."""
         image = historique[:, -1]
         suivante = image.roll(1, dims=-1)
@@ -29,7 +29,7 @@ class Avance(nn.Module):
             reste = image[..., self.bloquee].flatten(1).any(1)
             suivante[reste] = image[reste]
         suivante = suivante[:, None]
-        return torch.cat((historique[:, 1:], suivante), dim=1), suivante
+        return torch.cat((historique[:, 1:], suivante), dim=1), suivante, None
 
 
 def dataset(*longueurs):

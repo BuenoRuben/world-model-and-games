@@ -1,5 +1,5 @@
-# Pendule avec une dynamique GRU (#7) : 100 % d'images exactes sur 200 pas, trois graines,
-# en repassant par l'image à chaque pas (simulation.pas_latents = 0).
+# Pendule avec une dynamique GRU (#7), en repassant par l'image à chaque pas. Une ancienne
+# version, qui oubliait sa mémoire à chaque pas, donnait 100 % d'images exactes. À remesurer.
 # Pour les reprendre, copier ce fichier à la place de pipeline.toml à la racine.
 [experience]
 jeu = "pendule"
@@ -65,6 +65,9 @@ echelle_bruit = "coordonnee"
 # s'ajoute à chaque pas, donc le baisser si l'apprentissage marche mal.
 # -1 : parties entières, avec dynamique.batch_size = -1. Pour la simulation, voir [simulation].
 pas_latents = 0
+# Prédictions à la suite par exemple, avec la même mémoire. Par défaut pas_latents + 1. Avec
+# 1, le GRU n'apprendrait pas à garder sa mémoire d'un pas à l'autre.
+longueur_sequence = 6
 # Importance de chaque pas dans la prédiction et la cohérence. "uniforme", ou chemin d'une
 # fonction qui reçoit le nombre de pas et renvoie un poids par pas, comme
 # "utils.custom.poids_pas.croissant" (1, 2, 3, etc.). Seuls les rapports comptent.

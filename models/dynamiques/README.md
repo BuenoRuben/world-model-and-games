@@ -34,16 +34,26 @@ architecture_params = { dimension = 36, activation_sortie = "softshrink:0.1" }
 
 L est `pas_latents` : le nombre de pas enchaînés dans le latent avant de repasser par une image.
 
-![Avec L = 5, le pas 1 part des images de départ, les pas 2 à 6 lisent des latents prédits, puis les images 5 et 6 sont arrondies et réencodées pour le pas 7. Avec L = -1, seule l'image de départ est encodée et le RNN ne lit plus que ses prédictions dès le pas 3.](../../Schemas/dynamique_rnn.svg)
+![Avec L = 5, le pas 1 part des images de départ, les pas 2 à 6 lisent des latents prédits, puis l'image 6 est arrondie et réencodée pour le pas 7, tandis que la mémoire continue. Avec L = -1, seule l'image de départ est encodée et le RNN ne lit plus que ses prédictions dès le pas 2.](../../Schemas/dynamique_rnn.svg)
 
 | | L = 5 | L = -1 |
 |---|---|---|
-| Images réencodées | Les 2 dernières, tous les 6 pas | Aucune après le départ |
+| Image réencodée | La dernière, tous les 6 pas | Aucune après le départ |
 | Erreurs du latent | L'arrondi peut les effacer au pas 7, puis 13, etc. | Elles s'accumulent jusqu'à la fin |
 
-**Deux mémoires à ne pas confondre.** La mémoire `h` du RNN repart de zéro à chaque pas, même avec L = -1. Ce qui passe d'un pas au suivant, ce sont les latents de l'historique. Le modèle ne connaît donc que les `dataset.longueur_historique` dernières images, 2 dans le schéma. En garder plus demande de préparer un nouveau dataset.
+**La mémoire `h` est gardée du début à la fin de la partie.** Au départ, le modèle lit tout l'historique. Ensuite, chaque pas lit seulement le dernier latent, la touche et `h`. L dit seulement d'où vient ce latent : de l'encodeur, ou de la prédiction précédente. Le modèle peut donc retenir plus que les `dataset.longueur_historique` dernières images. `Transformer` n'a pas de `h` et relit l'historique à chaque pas.
 
-Le schéma montre la simulation (`simulation.pas_latents`). À l'entraînement, `entrainement.pas_latents` enchaîne les pas de la même façon, mais sans jamais réencoder : avec L = 5, chaque exemple s'arrête après le pas 6 et toutes ses images sont comparées aux vraies. Les deux réglages sont indépendants, voir [Apprendre à enchaîner des pas](../../README.md#apprendre-à-enchaîner-des-pas-dans-le-latent).
+### Apprendre à garder sa mémoire
+
+```toml
+[entrainement]
+pas_latents = 0        # repartir d'une vraie image à chaque pas
+longueur_sequence = 6  # 6 prédictions à la suite, avec la même mémoire
+```
+
+Sans `longueur_sequence`, L = 0 donne une seule prédiction par exemple : le modèle n'apprend pas à réutiliser `h`, et un avertissement le signale. Voir [Apprendre à enchaîner des pas](../../README.md#apprendre-à-enchaîner-des-pas-dans-le-latent).
+
+Le schéma montre la simulation, qui réencode les images prédites. À l'entraînement, ce sont les vraies images qui sont réencodées.
 
 ## Transformer
 

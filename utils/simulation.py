@@ -30,6 +30,9 @@ class Deroulement:
     En encodage conjoint, le décodeur redonne toute la fenêtre. Par défaut, on ne
     garde que sa dernière image, à la suite des images déjà prédites. Avec
     `fenetre_decodee`, on réencode la fenêtre redonnée par le dernier latent.
+
+    `memoire` est celle de la dynamique, None au départ ou si elle n'en a pas. Elle
+    est gardée du début à la fin, même quand on repasse par une image.
     """
 
     def __init__(self, modele: WorldModel, historique: Tensor, pixel_min: int,
@@ -43,6 +46,7 @@ class Deroulement:
         self.fenetre_decodee = fenetre_decodee
         # Dernières images avant l'arrondi, entre 0 et 1.
         self.sortie = self._normaliser(historique[:, -1])
+        self.memoire = None
         self._latents = None
         self._enchaines = 0
 
@@ -64,17 +68,24 @@ class Deroulement:
         self.historique = self.historique[:nombre]
         if self._latents is not None:
             self._latents = self._latents[:nombre]
+        if self.memoire is not None:
+            self.memoire = self.memoire[:nombre]
 
     def placer(self, latents: Tensor) -> None:
-        """Repartir de latents choisis et reprendre toutes les images redonnées."""
+        """Repartir de latents choisis et reprendre toutes les images redonnées.
+
+        La mémoire est effacée : le prochain pas relit tout l'historique.
+        """
         sortie = self.modele.autoencodeur.decoder(latents)
         self.sortie = sortie[:, -1]
         self.historique = arrondir_pixels(sortie, self.pixel_min, self.pixel_max)
-        self._latents, self._enchaines = latents, 0
+        self._latents, self._enchaines, self.memoire = latents, 0, None
 
     def avancer(self, commandes: Tensor) -> Tensor:
         """Prédire l'image suivante de chaque partie, arrondie aux pixels du jeu."""
-        latents, sortie = self.modele.predire(self.latents, commandes)
+        latents, sortie, self.memoire = self.modele.predire(
+            self.latents, commandes, self.memoire
+        )
         self.sortie = sortie[:, -1]
         images = arrondir_pixels(sortie, self.pixel_min, self.pixel_max)
         if self.fenetre_decodee and images.shape == self.historique.shape:
@@ -130,6 +141,12 @@ class Simulation:
     def latent(self) -> Tensor:
         """Donner le latent d'où partira le prochain pas, un par image en séparé."""
         return self._deroulement.latents[0]
+
+    @property
+    def memoire(self) -> Tensor | None:
+        """Donner la mémoire de la dernière couche, None avant le premier pas."""
+        memoire = self._deroulement.memoire
+        return None if memoire is None else memoire[0, -1]
 
     @property
     def sortie(self) -> Tensor:
