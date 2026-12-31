@@ -1,24 +1,33 @@
-"""Dynamique qui lit les latents dans l'ordre, puis la touche."""
+"""Dynamique qui lit les latents dans l'ordre, chacun avec sa touche."""
 
 from abc import abstractmethod
 
 import torch
 from torch import Tensor, nn
 
+from ..activations import creer_activation
 from .base import Dynamique
 
 
 class DynamiqueSequentielle(Dynamique):
-    """Donner à un modèle de séquence un élément par image, puis la commande.
+    """Donner à un modèle de séquence un élément par image : son latent et sa touche.
 
-    Avec un historique de H images, la séquence compte H + 1 éléments de même taille.
-    Une architecture code seulement `_lire`. Rien n'est gardé d'une prédiction à la
-    suivante : l'historique contient tout ce que le modèle connaît du passé.
+    Le latent et la commande sont concaténés, comme pour le MLP. La commande courante
+    accompagne la dernière image. Celles des images d'avant ne sont pas dans les
+    batchs : elles valent 0, comme si rien n'était appuyé.
+    Une architecture code seulement `_lire`.
+
+    Au départ, le modèle lit tout l'historique. Ensuite, avec une mémoire, il ne lit
+    que la dernière image et garde sa mémoire d'une prédiction à la suivante. Sans
+    mémoire, il relit tout l'historique à chaque fois.
 
     `memoire` fixe la taille de chaque mémoire renvoyée par `_lire`, `dimension` par
     défaut. Avec une petite mémoire, deux couches cachées de taille `dimension` font le
     reste du calcul : une avant la lecture et une après. Une mémoire de 2 se
     dessine dans un plan.
+
+    `activation_sortie` s'applique à la toute fin, comme pour le MLP. Avec
+    `predict_delta`, elle agit donc sur le changement, avant l'addition.
     """
 
     # Faux si l'architecture relit tout au lieu de résumer ce qu'elle a lu.
@@ -26,7 +35,8 @@ class DynamiqueSequentielle(Dynamique):
 
     def __init__(self, dimension_latente: int, longueur_historique: int,
                  nombre_commandes: int, encodage: str, predict_delta: bool = False, *,
-                 dimension: int = 64, memoire: int | None = None):
+                 dimension: int = 64, memoire: int | None = None,
+                 activation_sortie: str = "identity"):
         """Projeter latents et commande vers `dimension`, puis revenir au latent."""
         super().__init__(dimension_latente, longueur_historique, nombre_commandes,
                          encodage, predict_delta)
@@ -40,8 +50,7 @@ class DynamiqueSequentielle(Dynamique):
                 raise ValueError(f"{nom} doit être un entier positif")
         self.dimension = dimension
         self.memoire = dimension if memoire is None else memoire
-        self.entree_latents = nn.Linear(dimension_latente, dimension)
-        self.entree_commande = nn.Linear(nombre_commandes, dimension)
+        self.entree = nn.Linear(dimension_latente + nombre_commandes, dimension)
         # Deux projections linéaires de suite n'en valent qu'une : sans ReLU,
         # `dimension` n'apporterait rien autour d'une petite mémoire.
         self.activation = nn.Identity() if memoire is None else nn.ReLU()
@@ -51,26 +60,58 @@ class DynamiqueSequentielle(Dynamique):
                 nn.Linear(memoire, dimension), nn.ReLU(),
                 nn.Linear(dimension, dimension_latente),
             )
+        self.activation_sortie = creer_activation(
+            activation_sortie, "activation_sortie"
+        )
 
     @abstractmethod
-    def _lire(self, sequence: Tensor) -> Tensor:
-        """Donner l'état, ou la mémoire, après chaque élément.
+    def _lire(self, sequence: Tensor,
+              memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
+        """Donner l'état après chaque élément, puis la mémoire à garder.
 
-        L'entrée a la forme (B, N, dimension) et la sortie (B, N, memoire). Une
-        sortie ne doit dépendre que des éléments déjà lus.
+        L'entrée a la forme (B, N, dimension) et les états (B, N, memoire). Un état
+        ne doit dépendre que des éléments déjà lus. La mémoire reçue vaut None au
+        départ. Celle à garder a la forme (B, couches, memoire), la dernière couche
+        étant celle à dessiner, ou vaut None si `a_une_memoire` est faux.
         """
 
     def _calculer(self, latents: Tensor, commandes: Tensor) -> Tensor:
-        """Ranger les images de la plus ancienne à la plus récente, puis la commande."""
-        sequence = torch.cat((
-            self.entree_latents(latents), self.entree_commande(commandes)[:, None],
-        ), dim=1)
-        return self.sortie(self._lire(self.activation(sequence))[:, -1])
+        """Lire tout l'historique, de la plus ancienne image à la plus récente."""
+        return self._suivre(latents, commandes, None)[0]
+
+    def avancer(self, latents: Tensor, commandes: Tensor,
+                memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
+        """Garder la mémoire d'un pas à l'autre, si l'architecture en a une."""
+        if not self.a_une_memoire:
+            return super().avancer(latents, commandes)
+        self._verifier(latents, commandes)
+        sortie, memoire = self._suivre(latents, commandes, memoire)
+        return self._ajouter(latents, sortie), memoire
+
+    def _suivre(self, latents: Tensor, commandes: Tensor,
+                memoire: Tensor | None) -> tuple[Tensor, Tensor | None]:
+        """Ne lire que la dernière image si la mémoire contient déjà les autres."""
+        if memoire is not None:
+            latents = latents[:, -1:]
+        sequence = self._sequence(latents, commandes)
+        etats, memoire = self._lire(sequence, memoire)
+        sortie = self._sortir(etats[:, -1], sequence[:, -1])
+        return self.activation_sortie(sortie), memoire
+
+    def _sortir(self, etat: Tensor, element: Tensor) -> Tensor:
+        """Passer du dernier état au latent, ici sans relire le dernier élément."""
+        return self.sortie(etat)
+
+    def _sequence(self, latents: Tensor, commandes: Tensor) -> Tensor:
+        """Coller la commande au dernier latent, et des zéros aux précédents."""
+        touches = nn.functional.pad(commandes[:, None], (0, 0, latents.shape[1] - 1, 0))
+        return self.activation(self.entree(torch.cat((latents, touches), dim=-1)))
 
     def latents_visibles(self, latents: Tensor) -> Tensor:
         """Donner un point par image de l'historique."""
         return latents
 
     def memoires(self, latents: Tensor) -> Tensor:
-        """Donner la mémoire après chaque image, avant de lire la touche."""
-        return self._lire(self.activation(self.entree_latents(latents)))
+        """Donner la mémoire après chaque image, si aucune touche n'est appuyée."""
+        commandes = latents.new_zeros(len(latents), self.nombre_commandes)
+        return self._lire(self._sequence(latents, commandes))[0]

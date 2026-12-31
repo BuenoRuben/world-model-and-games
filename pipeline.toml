@@ -99,6 +99,11 @@ fonction = "binary_cross_entropy"
 lambda = 0.01
 fonction = "mse_normalisee_commune"
 
+[losses.portes]
+# Part de portes ouvertes dans la mémoire. Seulement avec utils.custom.gatel0rd.GateL0RD :
+# commencer autour de 0.001. Laisser 0 avec une autre dynamique.
+lambda = 0
+
 [autoencodeur]
 nom = "_defaut"  # horodatage en création, nom exact en chargement
 mode = "creation"  # creation ou chargement

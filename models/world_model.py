@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator
 import torch
 from torch import Tensor
 
-from utils.config import Gels, lire_gels
+from utils.config import Gels, lire_gels, lire_longueur_sequence
 from utils.losses import PIXELS, lire_losses
 from utils.ponderation import calculer_poids, lire_ponderation, uniforme
 
@@ -36,6 +36,7 @@ class WorldModel(Modele):
         self._taux_autoencodeur = 0.0
         self._gels = Gels(1, 1, 0)
         self._pas_latents = 0
+        self._longueur = 1
         self._ponderation = uniforme
         # Remplacées par celles du TOML au début de l'entraînement.
         self._losses = lire_losses({"entrainement": {"loss": "binary_cross_entropy"}})
@@ -88,6 +89,7 @@ class WorldModel(Modele):
         communs = config["entrainement"]
         self._losses = losses = lire_losses(config)
         self._pas_latents = communs.get("pas_latents", 0)
+        self._longueur = lire_longueur_sequence(communs)
         self._ponderation = lire_ponderation(communs)
         self._gels = gels = lire_gels(config)
         # Les réseaux chargés arrivent figés.
@@ -128,11 +130,13 @@ class WorldModel(Modele):
     def _perte(self, batch, critere):
         """Additionner les losses dont le lambda n'est pas nul.
 
-        Un batch peut contenir plusieurs pas : la dynamique repart alors de ses
-        propres latents, et la prédiction comme la cohérence sont des moyennes de
-        tous les pas, pondérées par `poids_pas`. La reconstruction porte sur les
-        images de départ et ne compte que si l'AE apprend. La cohérence compare le
-        latent prédit, avant le bruit, à celui de la vraie image suivante.
+        Un batch peut contenir plusieurs pas. La dynamique garde sa mémoire de l'un à
+        l'autre et repart de ses propres latents, sauf tous les `pas_latents` + 1 pas,
+        où elle repart de ceux des vraies images. La prédiction comme la cohérence
+        sont des moyennes de tous les pas, pondérées par `poids_pas`. La
+        reconstruction porte sur les images de départ et ne compte que si l'AE
+        apprend. La cohérence compare le latent prédit, avant le bruit, à celui de la
+        vraie image suivante.
         """
         losses = self._losses
         historique, commandes, cibles = batch
@@ -149,11 +153,21 @@ class WorldModel(Modele):
         bruites = self._bruiter(propres)
 
         latents, entree, prochains = propres[:nombre], bruites[:nombre], []
+        cycle = pas if self._pas_latents == -1 else self._pas_latents + 1
+        reels = self._encoder_departs(historique, cibles) if pas > cycle else None
+        memoire, ouvertures = None, []
         for i in range(pas):
             if i:
+                if i % cycle == 0:
+                    latents = reels[:, i]
                 entree = self._bruiter(latents, propres)
-            prochains.append(self.dynamique(entree, commandes[:, i]))
-            latents = self._glisser(latents, prochains[-1])
+            prochain, memoire = self.dynamique.avancer(
+                entree, commandes[:, i], memoire
+            )
+            prochains.append(prochain)
+            if self.dynamique.a_des_portes:
+                ouvertures.append(self.dynamique.ouvertures)
+            latents = self._glisser(latents, prochain)
         prochains = torch.stack(prochains, dim=1)
 
         images = self._decoder_prochain(prochains, propres)
@@ -185,6 +199,11 @@ class WorldModel(Modele):
             coherence = poids @ torch.stack([ecarts[:, i].mean() for i in range(pas)])
             suivies["train_consistency"] = coherence
             loss = loss + losses.lambda_consistency * coherence
+        if ouvertures:
+            # Part de portes ouvertes, suivie même si elle n'est pas pénalisée.
+            portes = torch.cat(ouvertures, dim=1).mean()
+            suivies["train_portes"] = portes
+            loss = loss + losses.lambda_portes * portes
         return loss, suivies, cibles.numel()
 
     @staticmethod
@@ -192,6 +211,14 @@ class WorldModel(Modele):
         """Donner la vraie fenêtre de départ puis celle qui suit chaque pas."""
         images = torch.cat((historique, cibles), dim=1)
         return images.unfold(1, historique.shape[1], 1).movedim(-1, 2)
+
+    def _encoder_departs(self, historique: Tensor, cibles: Tensor) -> Tensor:
+        """Donner les latents de la vraie fenêtre lue à chaque pas."""
+        if self.dynamique.encodage == "conjoint":
+            return self.autoencodeur.encoder(self._fenetres(historique, cibles))
+        # Encoder chaque image une seule fois, puis former les fenêtres.
+        latents = self.autoencodeur.encoder(torch.cat((historique, cibles), dim=1))
+        return latents.unfold(1, historique.shape[1], 1).movedim(-1, 2)
 
     def _encoder_prochaines(self, historique: Tensor, cibles: Tensor) -> Tensor:
         """Encoder les vraies images qui suivent, sans bruit ni dropout.
@@ -213,11 +240,9 @@ class WorldModel(Modele):
 
     def _batchs(self, dataset, batch_size, rng=None):
         """Lire des séquences en entraînement, un seul pas en évaluation."""
-        if rng is None or self._pas_latents == 0:
+        if rng is None or self._longueur == 1:
             return dataset.batchs_transitions(batch_size, rng)
-        # Rester L pas dans le latent demande L + 1 prédictions.
-        longueur = -1 if self._pas_latents == -1 else self._pas_latents + 1
-        return dataset.batchs_sequences(batch_size, longueur, rng)
+        return dataset.batchs_sequences(batch_size, self._longueur, rng)
 
     def _comparaisons(self, batch, references):
         """Comparer la prédiction à la nouvelle image réelle et à deux repères."""
@@ -236,19 +261,23 @@ class WorldModel(Modele):
         forme = (self.dynamique.longueur_historique, *self.autoencodeur.forme_image)
         if historique.shape[1:] != forme:
             raise ValueError(f"Historique attendu par exemple : {forme}")
-        _, images = self.predire(self.autoencodeur.encoder(historique), commandes)
+        _, images, _ = self.predire(self.autoencodeur.encoder(historique), commandes)
         return images[:, -1]
 
-    def predire(self, latents: Tensor, commandes: Tensor) -> tuple[Tensor, Tensor]:
-        """Renvoyer les latents d'où partir au pas suivant et les images décodées.
+    def predire(
+        self, latents: Tensor, commandes: Tensor, memoire: Tensor | None = None,
+    ) -> tuple[Tensor, Tensor, Tensor | None]:
+        """Donner les latents et la mémoire du pas suivant, et les images décodées.
 
         La nouvelle image est la dernière. En conjoint, le latent prédit décrit
         déjà la fenêtre décalée, décodée en entier. En séparé, il remplace celui
         de la plus ancienne image et ne donne qu'une image.
         """
-        prochain = self.dynamique(self._bruiter(latents), commandes)
+        prochain, memoire = self.dynamique.avancer(
+            self._bruiter(latents), commandes, memoire
+        )
         images = self._decoder_prochain(prochain, latents)
-        return self._glisser(latents, prochain), images
+        return self._glisser(latents, prochain), images, memoire
 
     def _glisser(self, latents: Tensor, prochain: Tensor) -> Tensor:
         """Donner les latents d'où partir après une prédiction."""

@@ -1,5 +1,6 @@
-# Pendule avec une dynamique GRU (#7) : 100 % d'images exactes sur 200 pas, trois graines,
-# en repassant par l'image à chaque pas (simulation.pas_latents = 0).
+# Pendule avec une dynamique GRU (#7), en repassant par l'image à chaque pas. Réglage encore
+# à améliorer : 50,7 % d'images exactes sur 200 pas (test, une graine). Tout est juste sur les
+# 20 premiers pas, puis la mémoire, entraînée sur 6 pas seulement, dérive.
 # Pour les reprendre, copier ce fichier à la place de pipeline.toml à la racine.
 [experience]
 jeu = "pendule"
@@ -65,6 +66,9 @@ echelle_bruit = "coordonnee"
 # s'ajoute à chaque pas, donc le baisser si l'apprentissage marche mal.
 # -1 : parties entières, avec dynamique.batch_size = -1. Pour la simulation, voir [simulation].
 pas_latents = 0
+# Prédictions à la suite par exemple, avec la même mémoire. Par défaut pas_latents + 1. Avec
+# 1, le GRU n'apprendrait pas à garder sa mémoire d'un pas à l'autre.
+longueur_sequence = 6
 # Importance de chaque pas dans la prédiction et la cohérence. "uniforme", ou chemin d'une
 # fonction qui reçoit le nombre de pas et renvoie un poids par pas, comme
 # "utils.custom.poids_pas.croissant" (1, 2, 3, etc.). Seuls les rapports comptent.
@@ -162,13 +166,15 @@ nom = "_defaut"
 mode = "creation"  # creation ou chargement
 # "mlp", ou chemin d'une classe qui hérite de models.dynamiques.Dynamique. Fournies :
 # utils.custom.rnn.RNN et utils.custom.rnn.GRU. Elles lisent les latents de l'historique
-# dans l'ordre, puis la touche.
+# dans l'ordre, la touche collée au dernier.
 architecture = "utils.custom.rnn.GRU"
 # Transmis à la classe. dimension : taille de la mémoire. couches : couches empilées.
 # 36 donne autant de paramètres que le MLP du pendule (13 000). Pour RNN, prendre 53.
+# activation_sortie : comme dans [dynamique.mlp], "identity" par défaut. Avec
+# predict_delta = true, "softshrink:0.1" met à 0 les changements entre -0.1 et 0.1.
 architecture_params = { dimension = 36, couches = 1 }
 # false : le réseau prédit le prochain latent. true : il prédit le changement à ajouter
-# au latent courant, donc 0 pour ne pas bouger. Garder alors activation_sortie = "identity" :
+# au latent courant, donc 0 pour ne pas bouger. Voir activation_sortie ci-dessus :
 # relu interdirait les changements négatifs.
 predict_delta = false
 patience = 10

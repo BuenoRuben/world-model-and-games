@@ -16,12 +16,14 @@ class Transformer(DynamiqueSequentielle):
     a_une_memoire = False
 
     def __init__(self, *arguments, dimension: int = 32, couches: int = 1,
-                 tetes: int = 4, cachees: int = 64):
+                 tetes: int = 4, cachees: int = 64,
+                 activation_sortie: str = "identity"):
         """Empiler `couches` blocs d'attention à `tetes` têtes.
 
         `cachees` est la taille de la couche cachée placée après chaque attention.
         """
-        super().__init__(*arguments, dimension=dimension)
+        super().__init__(*arguments, dimension=dimension,
+                         activation_sortie=activation_sortie)
         for nom, valeur in (("couches", couches), ("tetes", tetes),
                             ("cachees", cachees)):
             if type(valeur) is not int or valeur < 1:
@@ -31,7 +33,7 @@ class Transformer(DynamiqueSequentielle):
                              f"tetes = {tetes}")
         # Sans repère de position, l'attention ignorerait l'ordre des images.
         self.positions = nn.Parameter(
-            0.02 * torch.randn(self.longueur_historique + 1, dimension)
+            0.02 * torch.randn(self.longueur_historique, dimension)
         )
         bloc = nn.TransformerEncoderLayer(
             dimension, tetes, cachees, dropout=0.0, batch_first=True, norm_first=True,
@@ -40,11 +42,11 @@ class Transformer(DynamiqueSequentielle):
             bloc, couches, enable_nested_tensor=False
         )
 
-    def _lire(self, sequence: Tensor) -> Tensor:
+    def _lire(self, sequence: Tensor, memoire: None = None) -> tuple[Tensor, None]:
         """Laisser chaque élément regarder lui-même et ceux d'avant."""
         nombre = sequence.shape[1]
         # Vrai interdit de regarder : ici, tout ce qui vient après.
         masque = torch.ones(
             nombre, nombre, dtype=torch.bool, device=sequence.device
         ).triu(1)
-        return self.attention(sequence + self.positions[:nombre], mask=masque)
+        return self.attention(sequence + self.positions[:nombre], mask=masque), None

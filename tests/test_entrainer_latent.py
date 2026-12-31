@@ -78,7 +78,8 @@ def test_une_partie_par_batch(dataset, longueur, attendu):
 
 
 def preparer(modele, *, reconstruction=0, fenetre=False):
-    """Choisir une MSE, plus simple à calculer à la main que la BCE."""
+    """Choisir une MSE, simple à calculer à la main, et rester dans le latent."""
+    modele._pas_latents = -1
     modele._losses = lire_losses({"losses": {
         "prediction": {"fonction": "mse", "fenetre": fenetre},
         "reconstruction": {"fonction": "mse", "lambda": reconstruction},

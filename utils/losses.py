@@ -58,6 +58,16 @@ class Losses(NamedTuple):
     consistency: Callable[[Tensor, Tensor], Tensor]
     lambda_consistency: float
     fenetre_prediction: bool
+    lambda_portes: float
+
+
+def _lire_lambda(nom: str, section: dict, defaut: float) -> float:
+    """Vérifier le coefficient placé devant une loss."""
+    coefficient = section.get("lambda", defaut)
+    if (type(coefficient) not in (int, float) or not math.isfinite(coefficient)
+            or coefficient < 0):
+        raise ValueError(f"losses.{nom}.lambda doit être fini, positif ou nul")
+    return coefficient
 
 
 def lire_losses(config: dict) -> Losses:
@@ -67,7 +77,8 @@ def lire_losses(config: dict) -> Losses:
     pour les deux losses de pixels.
     """
     sections = config.get("losses", {})
-    inconnues = set(sections) - {"prediction", "reconstruction", "consistency"}
+    connues = {"prediction", "reconstruction", "consistency", "portes"}
+    inconnues = set(sections) - connues
     if inconnues:
         raise ValueError(f"losses inconnues : {', '.join(sorted(inconnues))}")
     ancienne = config.get("entrainement", {}).get("loss")
@@ -85,15 +96,12 @@ def lire_losses(config: dict) -> Losses:
                 f"losses.{nom}.fonction (ou entrainement.loss) doit être "
                 "binary_cross_entropy ou mse"
             )
-        coefficient = section.get("lambda", coefficient)
-        if (type(coefficient) not in (int, float) or not math.isfinite(coefficient)
-                or coefficient < 0):
-            raise ValueError(f"losses.{nom}.lambda doit être fini, positif ou nul")
-        valeurs += [fonction, coefficient]
+        valeurs += [fonction, _lire_lambda(nom, section, coefficient)]
     fenetre = sections.get("prediction", {}).get("fenetre", False)
     if type(fenetre) is not bool:
         raise ValueError("losses.prediction.fenetre doit être true ou false")
-    losses = Losses(*valeurs, fenetre)
+    portes = _lire_lambda("portes", sections.get("portes", {}), 0)
+    losses = Losses(*valeurs, fenetre, portes)
     if not losses.lambda_prediction and not losses.lambda_consistency:
         raise ValueError("losses : la dynamique a besoin d'un lambda non nul pour "
                          "prediction ou consistency")

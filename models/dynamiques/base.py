@@ -13,7 +13,14 @@ class Dynamique(Modele, ABC):
     Chaque architecture code `_calculer` et `latents_visibles`. Avec `predict_delta`, la
     sortie de `_calculer` est un changement, ajouté ici au latent courant : celui de la
     fenêtre en conjoint, celui de la dernière image en séparé.
+
+    `avancer` enchaîne les pas d'une partie. Une architecture qui garde une mémoire
+    d'un pas à l'autre redéfinit `avancer`, les autres n'ont rien à faire.
     """
+
+    # Vrai si l'architecture range dans `ouvertures` les portes de sa dernière lecture,
+    # 1 si elles sont ouvertes et 0 sinon, pour la loss `losses.portes`.
+    a_des_portes = False
 
     def __init__(
         self, dimension_latente: int, longueur_historique: int,
@@ -42,16 +49,32 @@ class Dynamique(Modele, ABC):
             self.forme_latents = (longueur_historique, dimension_latente)
 
     def forward(self, latents: Tensor, commandes: Tensor) -> Tensor:
-        """Transformer les latents et commandes d'un batch en vecteurs (B, D).
+        """Prédire un seul pas, sans mémoire des pas d'avant : vecteurs (B, D).
 
         À l'entraînement, le changement s'ajoute au latent bruité reçu. Pour tomber
         juste, le réseau doit donc aussi corriger ce bruit.
         """
+        self._verifier(latents, commandes)
+        return self._ajouter(latents, self._calculer(latents, commandes))
+
+    def avancer(self, latents: Tensor, commandes: Tensor,
+                memoire: Tensor | None = None) -> tuple[Tensor, Tensor | None]:
+        """Prédire un pas et donner la mémoire à fournir au suivant, ici aucune.
+
+        La mémoire vaut None au départ. Son premier axe est celui du batch. L'appelant
+        la garde : le réseau peut ainsi suivre plusieurs parties sans les mélanger.
+        """
+        return self(latents, commandes), None
+
+    def _verifier(self, latents: Tensor, commandes: Tensor) -> None:
+        """Refuser des entrées qui n'ont pas la forme attendue."""
         if latents.shape[1:] != self.forme_latents:
             raise ValueError(f"Latents attendus par exemple : {self.forme_latents}")
         if commandes.shape != (latents.shape[0], self.nombre_commandes):
             raise ValueError("Taille du batch ou nombre de commandes incompatible")
-        sortie = self._calculer(latents, commandes)
+
+    def _ajouter(self, latents: Tensor, sortie: Tensor) -> Tensor:
+        """Ajouter la sortie au latent courant si c'est un changement."""
         if not self.predict_delta:
             return sortie
         return sortie + (latents if self.encodage == "conjoint" else latents[:, -1])
