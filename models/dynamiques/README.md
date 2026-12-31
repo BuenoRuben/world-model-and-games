@@ -5,8 +5,8 @@ Une dynamique prédit le prochain latent à partir des latents de l'historique e
 | Architecture | Comment elle lit l'historique |
 |---|---|
 | `"mlp"` | Tous les latents et la touche d'un coup, collés bout à bout |
-| `"utils.custom.rnn.RNN"` ou `"utils.custom.rnn.GRU"` | Les latents un par un, du plus ancien au plus récent, puis la touche |
-| `"utils.custom.transformer.Transformer"` | Tous les latents et la touche, en choisissant par attention lesquels regarder |
+| `"utils.custom.rnn.RNN"` ou `"utils.custom.rnn.GRU"` | Les latents un par un, du plus ancien au plus récent, la touche collée au dernier |
+| `"utils.custom.transformer.Transformer"` | Tous les latents, la touche collée au dernier, en choisissant par attention lesquels regarder |
 
 ```toml
 [autoencodeur]
@@ -17,7 +17,7 @@ architecture = "utils.custom.rnn.GRU"
 architecture_params = { dimension = 64, couches = 1 }
 ```
 
-`dimension` est la taille de la mémoire et `couches` le nombre de couches empilées. Pour une petite mémoire, ajouter `memoire = 2` : `dimension` règle alors les couches cachées placées avant et après elle. Pour garder les 13 000 paramètres du MLP du pendule, prendre `dimension = 88` avec `GRU` et `90` avec `RNN`. `[dynamique.mlp]` ne sert alors plus. La touche passe par la mémoire comme une image : elle peut ainsi tout effacer, comme espace qui remet le pendule au départ.
+`dimension` est la taille de la mémoire et `couches` le nombre de couches empilées. Pour une petite mémoire, ajouter `memoire = 2` : `dimension` règle alors les couches cachées placées avant et après elle. Pour garder les 13 000 paramètres du MLP du pendule, prendre `dimension = 88` avec `GRU` et `90` avec `RNN`. `[dynamique.mlp]` ne sert alors plus. La touche entre dans la mémoire en même temps que l'image : elle peut ainsi tout effacer, comme espace qui remet le pendule au départ.
 
 ## Prédire un changement et ignorer les plus petits
 

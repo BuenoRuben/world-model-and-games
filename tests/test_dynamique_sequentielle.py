@@ -28,7 +28,7 @@ def test_mlp_refuse_une_autre_architecture():
 
 @pytest.mark.parametrize("classe, cellule", CELLULES)
 def test_ordre_de_lecture(classe, cellule):
-    """2. Lire les images de la plus ancienne à la plus récente, puis la touche."""
+    """2. Lire les images dans l'ordre, la touche collée à la dernière."""
     torch.manual_seed(0)
     modele = classe(2, 3, 1, "separe", dimension=4)
     reference = cellule(4, 4)
@@ -40,8 +40,9 @@ def test_ordre_de_lecture(classe, cellule):
     touche = torch.tensor([1.])
 
     memoire = torch.zeros(1, 4)
-    for element in (modele.entree_latents(ancienne), modele.entree_latents(milieu),
-                    modele.entree_latents(recente), modele.entree_commande(touche)):
+    for latent, commande in ((ancienne, 0 * touche), (milieu, 0 * touche),
+                             (recente, touche)):
+        element = modele.entree(torch.cat((latent, commande)))
         memoire = reference(element[None], memoire)
 
     historique = torch.stack((ancienne, milieu, recente))[None]
@@ -161,13 +162,16 @@ def test_memoire_apres_chaque_image():
     latents = torch.rand(4, 3, 2)
     memoires = modele.memoires(latents)
     assert memoires.shape == (4, 3, 2)
-    # La mémoire après une image ne dépend ni des images suivantes ni de la touche.
+    # La mémoire après une image ne dépend pas des images suivantes.
     torch.testing.assert_close(modele.memoires(latents[:, :1]), memoires[:, :1])
     lues = []
     modele.recurrence.register_forward_hook(lambda *appel: lues.append(appel[2][0]))
     for touche in (0., 1.):
         modele(latents, torch.full((4, 1), touche))
-        torch.testing.assert_close(lues[-1][:, :3], memoires)
+        # La touche n'est lue qu'avec la dernière image.
+        torch.testing.assert_close(lues[-1][:, :2], memoires[:, :2])
+    torch.testing.assert_close(lues[0], memoires)
+    assert not torch.allclose(lues[1][:, 2], memoires[:, 2])
 
 
 def test_memoire_selon_l_image_precedente():

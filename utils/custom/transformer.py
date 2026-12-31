@@ -33,7 +33,7 @@ class Transformer(DynamiqueSequentielle):
                              f"tetes = {tetes}")
         # Sans repère de position, l'attention ignorerait l'ordre des images.
         self.positions = nn.Parameter(
-            0.02 * torch.randn(self.longueur_historique + 1, dimension)
+            0.02 * torch.randn(self.longueur_historique, dimension)
         )
         bloc = nn.TransformerEncoderLayer(
             dimension, tetes, cachees, dropout=0.0, batch_first=True, norm_first=True,
