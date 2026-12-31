@@ -1,6 +1,7 @@
 """Prédiction d'une image à partir d'un historique et de la commande courante."""
 
 from collections.abc import Callable, Iterator
+from itertools import islice
 
 import torch
 from torch import Tensor
@@ -244,10 +245,44 @@ class WorldModel(Modele):
             return dataset.batchs_transitions(batch_size, rng)
         return dataset.batchs_sequences(batch_size, self._longueur, rng)
 
+    def _validation(self, dataset, batch_size, references):
+        """Avancer sur les observations réelles, avec une mémoire par épisode."""
+        if not getattr(self.dynamique, "a_une_memoire", False):
+            yield from super()._validation(dataset, batch_size, references)
+            return
+        episodes = iter(dataset.batchs_sequences(-1, -1))
+        taille = 1 if batch_size == -1 else batch_size
+        while parties := list(islice(episodes, taille)):
+            # Les parties terminées quittent la fin du lot, sans permuter les états.
+            parties.sort(key=lambda partie: partie[1].size(1), reverse=True)
+            historique = torch.cat([p[0] for p in parties])
+            commandes, cibles = (
+                torch.nn.utils.rnn.pad_sequence([p[i][0] for p in parties])
+                for i in (1, 2)
+            )
+            historique, commandes, cibles = self._vers_device(
+                (historique, commandes, cibles)
+            )
+            memoire = None
+            for pas in range(len(commandes)):
+                n = sum(p[1].size(1) > pas for p in parties)
+                historique = historique[:n]
+                cible = cibles[pas, :n]
+                _, images, memoire = self.predire(
+                    self.autoencodeur.encoder(historique), commandes[pas, :n],
+                    None if memoire is None else memoire[:n],
+                )
+                yield self._comparer(images[:, -1], historique, cible, references)
+                historique = torch.cat((historique[:, 1:], cible[:, None]), dim=1)
+
     def _comparaisons(self, batch, references):
         """Comparer la prédiction à la nouvelle image réelle et à deux repères."""
         historique, commandes, cible = batch
-        comparaisons = {"modele": (self(historique, commandes), cible)}
+        return self._comparer(self(historique, commandes), historique, cible, references)
+
+    def _comparer(self, prediction, historique, cible, references):
+        """Garder les mêmes repères en validation chronologique et indépendante."""
+        comparaisons = {"modele": (prediction, cible)}
         if references:
             comparaisons["copie"] = (historique[:, -1], cible)
             # La fenêtre décalée d'un pas convient aux deux modes d'encodage.
